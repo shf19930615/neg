@@ -1,0 +1,28 @@
+import { mountDemo, type HudRow, type Shell } from '../../_shared/web/shell'
+import api from '../api.json'
+import { demo } from '../demo'
+import { view } from '../view'
+import entitiesJson from '../data/entities.yaml'
+import tuningJson from '../data/tuning.yaml'
+
+const shell: Shell = mountDemo(demo, view, {
+  data: { tuning: tuningJson, entities: entitiesJson },
+  api,
+  hud: (world): HudRow[] => {
+    const g = world.blackboard.get('gestures') as Array<{ type: string; x: number; y: number }>
+    const held = world.blackboard.get('held') as string[]
+    return [
+      ['axes', `${world.input.axes.x},${world.input.axes.y}`],
+      ['held', held.join(',') || '-'],
+      ['pressed this tick', Object.entries(world.input.pressed).filter(([, v]) => v).map(([k]) => k).join(',') || '-'],
+      ['pointers down', Number(world.blackboard.get('pointersDown') ?? 0)],
+      ['in center (unblocked)', Number(world.blackboard.get('inCenter') ?? 0)],
+      ['gestures this tick', g.map((x) => `${x.type}@${Math.round(x.x)},${Math.round(x.y)}`).join(' ') || '-'],
+      ['counts', ['tap', 'longPress', 'swipe', 'pinch'].map((k) => `${k}:${world.blackboard.get(`count_${k}`) ?? 0}`).join(' ')],
+      ['flashes', Number(world.blackboard.get('flashes') ?? 0)],
+      ['cursor x', Number(world.blackboard.get('cursorX') ?? 0)],
+      ['tip', 'tap / hold / swipe / pinch on canvas · WASD move · Space flash'],
+    ]
+  },
+})
+void shell

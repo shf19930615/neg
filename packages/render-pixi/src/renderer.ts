@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Sprite, type IApplicationOptions } from 'pixi.js'
-import { Collider, Position, Visual, type EntityId, type World } from '@neg/engine'
+import { Collider, Position, UiRect, Visual, type EntityId, type World } from '@neg/engine'
 import type { Renderer } from '@neg/platform'
 import { TextureStore } from './textures'
 
@@ -40,18 +40,14 @@ interface View {
   sizeKey: string
 }
 
-function sizeOf(spec: VisualSpec, collider: { w: number; h: number; r: number } | undefined, r0: number, w0: number, h0: number): { w: number; h: number; r: number } {
+function sizeOf(spec: VisualSpec, collider: { w: number; h: number; r: number } | undefined, ui: { w: number; h: number } | undefined, r0: number, w0: number, h0: number): { w: number; h: number; r: number } {
   if (spec.type === 'circle') {
     const r = spec.radius ?? (collider && collider.r > 0 ? collider.r : r0)
     return { w: r * 2, h: r * 2, r }
   }
-  if (spec.type === 'rect') {
-    const w = spec.w ?? (collider && collider.w > 0 ? collider.w : w0)
-    const h = spec.h ?? (collider && collider.h > 0 ? collider.h : h0)
-    return { w, h, r: 0 }
-  }
-  const w = spec.w ?? (collider && collider.w > 0 ? collider.w : w0)
-  const h = spec.h ?? (collider && collider.h > 0 ? collider.h : h0)
+  // 控件（UiRect）按布局尺寸画；其次 spec 尺寸；再次 Collider；最后默认
+  const w = spec.w ?? ui?.w ?? (collider && collider.w > 0 ? collider.w : w0)
+  const h = spec.h ?? ui?.h ?? (collider && collider.h > 0 ? collider.h : h0)
   return { w, h, r: 0 }
 }
 
@@ -113,7 +109,8 @@ export class PixiRenderer implements Renderer {
       const spec = this.opts.visuals[v.key]
       if (!spec) return // 未注册的视觉键：不画
       const collider = world.get(id, Collider)
-      const size = sizeOf(spec, collider, 16, 32, 32)
+      const ui = world.get(id, UiRect)
+      const size = sizeOf(spec, collider, ui, 16, 32, 32)
       const sizeKey = `${size.w}x${size.h}`
       let view = this.views.get(id)
       if (!view || view.key !== v.key || view.spec !== spec || view.sizeKey !== sizeKey) {

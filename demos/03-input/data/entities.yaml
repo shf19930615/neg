@@ -1,0 +1,18 @@
+cursor:
+  components:
+    Position: { x: 200, y: 150 }
+    Velocity: { vx: 0, vy: 0 }
+    Visual: { key: cursor, z: 10 }
+    Tag: { value: cursor }
+pointer:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: pointer, z: 9 }
+    Tag: { value: pointer }
+    PointerTag: { id: 0 }
+fx:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: fxTap, z: 5 }
+    Tag: { value: fx }
+    Lifetime: { ticks: 40 }

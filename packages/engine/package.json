@@ -31,6 +31,16 @@
       "types": "./dist/probe/index.d.ts",
       "import": "./dist/probe/index.js",
       "default": "./dist/probe/index.js"
+    },
+    "./screen": {
+      "types": "./dist/screen/index.d.ts",
+      "import": "./dist/screen/index.js",
+      "default": "./dist/screen/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui/index.js",
+      "default": "./dist/ui/index.js"
     }
   },
   "files": [

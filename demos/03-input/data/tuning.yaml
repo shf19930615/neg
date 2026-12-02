@@ -1,0 +1,4 @@
+view: { w: 400, h: 300 }
+cursor: { speed: 120 }
+gesture: { tapTicks: 15, longPressTicks: 30, moveTol: 10, swipeMin: 50 }
+fxLife: 40

@@ -1,6 +1,6 @@
 # neg ENGINE_API
 
-引擎与工具 API 参考。每个 `## ` 章节可经 MCP `neg_docs({ topic })` 读取。签名以源码为准；本文件按批次补齐（当前：B0）。
+引擎与工具 API 参考。每个 `## ` 章节可经 MCP `neg_docs({ topic })` 读取。签名以源码为准；本文件按批次补齐（当前：B3）。
 
 ## core 数学 core/math
 
@@ -79,6 +79,15 @@ class InputManager { set(p)  beginTick()  state  snapshot()  restore(s) }
 // set 累积到下一 tick；pointers 整体替换；按住但缺席的指针自动补 released；松开的只留一个 tick
 ```
 
+## input 手势 input/gesture
+
+\uid=197609(shf19) gid=197609 groups=197609
+## screen 屏幕适配 screen
+
+\
+## ui 界面控件 ui
+
+\
 ## world 世界 world
 
 ```ts
@@ -139,6 +148,7 @@ KEY_AXES  KEY_BUTTONS  silentAudio
 
 ```ts
 type VisualSpec = { type:'circle'; color; radius?; stroke?; strokeWidth? } | { type:'rect'; color; w?; h?; stroke?; strokeWidth? } | { type:'sprite'; texture?; w?; h?; tint? }
+// rect 的尺寸优先级：spec.w/h → UiRect.w/h（控件按布局尺寸画）→ Collider → 32×32 默认
 type VisualRegistry = Record<string, VisualSpec>
 class PixiRenderer implements Renderer { constructor({ visuals, width, height, background?, enableFx?, textures?, resolution? })  sync(world, alpha)  shake(mag, frames)  stats(): RenderStats  resize  destroy }
 interface RenderStats { views; visible; batches }   // batches = batch 插件 flush 次数

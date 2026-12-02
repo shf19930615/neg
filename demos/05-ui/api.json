@@ -1,0 +1,199 @@
+{
+  "demo": "05-ui",
+  "modules": [
+    "ui"
+  ],
+  "total": 21,
+  "covered": 21,
+  "exports": [
+    {
+      "module": "ui",
+      "name": "ButtonState",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "SliderState",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "ToggleState",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UI_CANCEL",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UI_DOWN",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UI_EVENTS_KEY",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UI_TAP",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UI_UP",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiEvent",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiEventType",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiRect",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiRectData",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "buttonApply",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "dispatchUi",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "hitTest",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "layoutRect",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "layoutUi",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "sliderValueAt",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "toggleApply",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "uiEvents",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "uiSystem",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    }
+  ]
+}

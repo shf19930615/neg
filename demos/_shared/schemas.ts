@@ -1,5 +1,8 @@
 import { schemas as d_01_coreSchemas } from '../01-core/content'
 import { schemas as d_02_worldSchemas } from '../02-world/content'
+import { schemas as d_03_inputSchemas } from '../03-input/content'
+import { schemas as d_04_screenSchemas } from '../04-screen/content'
+import { schemas as d_05_uiSchemas } from '../05-ui/content'
 import type { SchemaMap } from '@neg/content'
 import { schemas as smoke } from '../00-smoke/content'
 
@@ -8,4 +11,7 @@ export const schemasByDemo: Record<string, SchemaMap> = {
   '00-smoke': smoke,
   '01-core': d_01_coreSchemas,
   '02-world': d_02_worldSchemas,
+  '03-input': d_03_inputSchemas,
+  '04-screen': d_04_screenSchemas,
+  '05-ui': d_05_uiSchemas,
 }

@@ -1,0 +1,42 @@
+panel:
+  components:
+    Position: { x: 200, y: 60 }
+    Visual: { key: panel, z: 1, space: screen }
+    UiRect: { interactive: true, ax: 0.5, ay: 0, oy: 60, w: 300, h: 100 }
+    Tag: { value: panel }
+button:
+  components:
+    Position: { x: 100, y: 60 }
+    Visual: { key: button, z: 3, space: screen }
+    UiRect: { interactive: true, ax: 0.25, ay: 0, oy: 60, w: 80, h: 30 }
+    Tag: { value: button }
+sliderTrack:
+  components:
+    Position: { x: 280, y: 50 }
+    Visual: { key: track, z: 2, space: screen }
+    UiRect: { interactive: true, ax: 0.7, ay: 0, oy: 50, w: 120, h: 8 }
+    Tag: { value: slider }
+sliderFill:
+  components:
+    Position: { x: 280, y: 50 }
+    Visual: { key: fill, z: 3, space: screen }
+    UiRect: { interactive: false, ax: 0.7, ay: 0, oy: 50, w: 48, h: 8 }
+    Tag: { value: fill }
+sliderThumb:
+  components:
+    Position: { x: 324, y: 50 }
+    Visual: { key: thumb, z: 4, space: screen }
+    UiRect: { interactive: false, ax: 0.7, ay: 0, ox: 44, oy: 50, w: 12, h: 16 }
+    Tag: { value: thumb }
+toggle:
+  components:
+    Position: { x: 100, y: 90 }
+    Visual: { key: toggle, z: 3, space: screen }
+    UiRect: { interactive: true, ax: 0.25, ay: 0, oy: 90, w: 44, h: 20 }
+    Tag: { value: toggle }
+dot:
+  components:
+    Position: { x: 200, y: 200 }
+    Velocity: { vx: 0, vy: 0 }
+    Visual: { key: dot, z: 2 }
+    Tag: { value: dot }

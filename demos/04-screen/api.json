@@ -1,0 +1,82 @@
+{
+  "demo": "04-screen",
+  "modules": [
+    "screen"
+  ],
+  "total": 8,
+  "covered": 8,
+  "exports": [
+    {
+      "module": "screen",
+      "name": "SCREEN_MODES",
+      "kind": "value",
+      "coveredIn": [
+        "04-screen"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "screen",
+      "name": "ScreenFit",
+      "kind": "type",
+      "coveredIn": [
+        "04-screen"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "screen",
+      "name": "ScreenMode",
+      "kind": "type",
+      "coveredIn": [
+        "04-screen"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "screen",
+      "name": "canvasToDesign",
+      "kind": "value",
+      "coveredIn": [
+        "04-screen"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "screen",
+      "name": "computeScreen",
+      "kind": "value",
+      "coveredIn": [
+        "04-screen"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "screen",
+      "name": "contentRect",
+      "kind": "value",
+      "coveredIn": [
+        "04-screen"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "screen",
+      "name": "designToCanvas",
+      "kind": "value",
+      "coveredIn": [
+        "04-screen"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "screen",
+      "name": "safeAreaToDesign",
+      "kind": "value",
+      "coveredIn": [
+        "04-screen"
+      ],
+      "ignored": false
+    }
+  ]
+}

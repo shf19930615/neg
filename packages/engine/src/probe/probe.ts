@@ -105,7 +105,12 @@ class ScriptDriver {
             existing.x = i.x
             existing.y = i.y
           } else this.pointers.push({ id: i.id, x: i.x, y: i.y, down: false })
-        } else if (existing) existing.down = false
+        } else if (existing) {
+          // 抬起事件也带坐标（浏览器 pointerup 如此）：先更新位置再标记松开，swipe 的终点才正确
+          existing.x = i.x
+          existing.y = i.y
+          existing.down = false
+        }
       }
     }
   }

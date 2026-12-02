@@ -1,0 +1,217 @@
+{
+  "demo": "03-input",
+  "modules": [
+    "input"
+  ],
+  "total": 23,
+  "covered": 23,
+  "exports": [
+    {
+      "module": "input",
+      "name": "Axes",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "BUTTONS",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "ButtonName",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "DEFAULT_GESTURE_CONFIG",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "GESTURE_EVENT",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "Gesture",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "GestureConfig",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "GestureState",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "GestureTrack",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "GestureType",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "InputManager",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "InputSnapshot",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "InputState",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "PartialInput",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "PointerInput",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "PointerState",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "clonePartial",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "emptyGestureState",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "gestureSystem",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "isEmptyInput",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "pointersIn",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "recognizeGestures",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "zeroInput",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    }
+  ]
+}

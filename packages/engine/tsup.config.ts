@@ -9,6 +9,8 @@ export default defineConfig({
     'src/input/index.ts',
     'src/world/index.ts',
     'src/probe/index.ts',
+    'src/screen/index.ts',
+    'src/ui/index.ts',
   ],
   format: ['esm'],
   dts: true,

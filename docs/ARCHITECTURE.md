@@ -1,6 +1,6 @@
 # neg 架构设计文档
 
-版本 0.1 · 状态：B0 完成 · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
+版本 0.3 · 状态：B3 完成 · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
 
 ## 0. 一句话
 
@@ -75,9 +75,7 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post →（
 | **B0 ✓** | 脚手架、三道防线、全部包、harness、覆盖率强制 | `00-smoke` |
 | **B1 ✓** | core | `01-core` |
 | **B2 ✓** | world + probe | `02-world` |
-| B1 | core：数学 / 随机 / 哈希 / 事件 / 时钟 / 层掩码 | `01-core` |
-| B2 | world + spatial + probe：快照/存档/querySolids | `02-world` |
-| B3 | input（手势）/ screen / ui（布局、阻挡、控件） | `03-input` `04-screen` `05-ui` |
+| **B3 ✓** | input（手势，时间基 = tick）/ screen（四种模式 + 安全区）/ ui（锚点布局、捕获与阻挡、控件状态机） | `03-input` `04-screen` `05-ui` |
 | B4 | collision（AABB/圆、层掩码、begin/stay/end、SpatialHash）/ physics（CharacterController2D：土狼/缓冲/可变跳） | `06-collision` `07-physics` |
 | B5 | tilemap（Tiled 解析、贪心合并碰撞体、瓦片动画）/ camera（跟随、钳位、多相机）/ tween（31 缓动） | `08-tilemap` `09-camera` `10-tween` |
 | B6 | animation / particles / render（L0 buildFrame：剔除、排序、统计） | `11-animation` `12-particles` `13-render` |
@@ -95,6 +93,8 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post →（
 | 写了没被调用的 Critic | eg | 没被 demo 覆盖的导出不允许存在 |
 | `@types/node` 经测试工程泄漏进 L0 | neg B0 反证 | 测试用独立 tsconfig，并以反证固定 |
 | 测试产物让 validate 读到错误的最新报告 | ge | 测试写临时目录（硬规则 14） |
+| tsx 加载的项目与工具层持有不同的引擎实例（组件注册表不共享） | neg B1 | demo.ts 必须导出 `components`，工具层创建 World 时显式注册 |
+| 游戏系统再次分发指针时事件已被消费 | neg B3 | `uiSystem` 把本 tick 事件写入 `uiEvents(world)`，系统只消费不再分发 |
 
 ## 10. 已知风险
 

@@ -1,0 +1,20 @@
+frame:
+  components:
+    Position: { x: 200, y: 150 }
+    Visual: { key: frame, z: 1, space: screen }
+    Tag: { value: frame }
+corner:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: corner, z: 5, space: screen }
+    Tag: { value: corner }
+safe:
+  components:
+    Position: { x: 200, y: 16 }
+    Visual: { key: safe, z: 3, space: screen }
+    Tag: { value: safe }
+content:
+  components:
+    Position: { x: 200, y: 150 }
+    Visual: { key: content, z: 2, space: screen }
+    Tag: { value: content }
