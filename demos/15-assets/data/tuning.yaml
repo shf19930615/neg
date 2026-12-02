@@ -1,0 +1,14 @@
+view: { w: 400, h: 300 }
+seed: 42
+placeholders:
+  - { key: phChecker, kind: checker, w: 24, h: 24, colors: [0x1e3a8a, 0x60a5fa], cell: 4 }
+  - { key: phNoise, kind: noise, w: 24, h: 24, colors: [0x111827, 0x374151] }
+  - { key: phSprite, kind: sprite, w: 24, h: 24, colors: [0x34d399, 0x065f46] }
+sheet: { cols: 4, rows: 4, frame: 16, margin: 1, spacing: 1 }   # 4×4 帧的精灵表 → 16 帧
+atlas: { maxW: 128, maxH: 128, padding: 1 }                       # 货架打包上限
+layout:
+  placeholders: { x: 40, y: 40, gap: 36 }
+  frames: { x: 30, y: 110, gap: 18 }
+  atlas: { x: 265, y: 178 }
+wav: { sampleRate: 11025 }
+storage: { prefix: '15-assets:' }

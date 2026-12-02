@@ -1,0 +1,17 @@
+sprite:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: phChecker, z: 1 }
+    Tag: { value: sprite }
+box:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: atlasBg, z: 0 }
+    UiRect: { interactive: false, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 128, h: 128, disabled: false }
+    Tag: { value: box }
+label:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: label, z: 5 }
+    Text: { text: '', size: 10, color: 0xcbd5e1, dx: 0, dy: 0 }
+    Tag: { value: label }

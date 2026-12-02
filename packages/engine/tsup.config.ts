@@ -20,6 +20,8 @@ export default defineConfig({
     'src/animation/index.ts',
     'src/particles/index.ts',
     'src/render/index.ts',
+    'src/audio/index.ts',
+    'src/assets/index.ts',
   ],
   format: ['esm'],
   dts: true,

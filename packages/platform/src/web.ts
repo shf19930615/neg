@@ -1,4 +1,5 @@
 import { isEmptyInput, type Axes, type ButtonName, type PartialInput, type PointerInput } from '@neg/engine'
+import { WebAudio } from './audio'
 import type { AnalyticsBridge, AudioBridge, InputBridge, LifecycleBridge, Platform, PlatformEnv, StorageBridge } from './types'
 
 /**
@@ -218,13 +219,15 @@ export interface WebPlatformOptions {
   win?: WindowLike
   doc?: ListenerTarget
   storage?: StorageLike
+  /** 音频上下文工厂（测试注入假上下文）；默认浏览器 AudioContext */
+  audioContext?: () => import('./audio').AudioContextLike
 }
 
 export class WebPlatform implements Platform {
   readonly env: PlatformEnv
   readonly input: WebInput
   readonly storage: WebStorage
-  readonly audio: AudioBridge = silentAudio
+  readonly audio: WebAudio
   readonly analytics: AnalyticsBridge = { event: (name, params) => console.debug('[analytics]', name, params ?? {}) }
   readonly lifecycle: LifecycleBridge
   readonly viewSize: { w: number; h: number }
@@ -245,6 +248,15 @@ export class WebPlatform implements Platform {
     }
     this.input = new WebInput(view)
     this.detach = this.input.attach(win, canvas)
+    this.audio = new WebAudio(opts.audioContext ? { context: opts.audioContext } : {})
+    // autoplay 策略：第一次按键 / 按下指针时解锁音频上下文
+    const unlock = (): void => {
+      void this.audio.unlock()
+      win.removeEventListener('keydown', unlock)
+      canvas.removeEventListener('pointerdown', unlock)
+    }
+    win.addEventListener('keydown', unlock)
+    canvas.addEventListener('pointerdown', unlock)
     this.storage = new WebStorage(opts.storage ?? (typeof localStorage !== 'undefined' ? localStorage : memoryStorage()))
     const hide: Array<() => void> = []
     const show: Array<() => void> = []

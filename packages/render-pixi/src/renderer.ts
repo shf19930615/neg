@@ -227,6 +227,12 @@ export class PixiRenderer implements Renderer {
     return { display, key, spec, sizeKey: `${size.w}x${size.h}|${textSize}|${textColor}|${text}` }
   }
 
+  /** 纹理 / 视觉注册表在首帧之后才就位时调用：销毁全部缓存视图，下一帧按新纹理重建 */
+  refresh(): void {
+    for (const view of this.views.values()) view.display.destroy()
+    this.views.clear()
+  }
+
   /** 震屏（纯表现）。deterministic / 截图模式下无效。 */
   shake(magnitude: number, frames = 10): void {
     if (!this.opts.enableFx) return

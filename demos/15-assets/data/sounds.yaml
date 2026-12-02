@@ -1,0 +1,4 @@
+jump: { kind: square, freq: 520, seconds: 0.12, decay: 12 }
+coin: { kind: sine, freq: 1040, seconds: 0.15, decay: 10 }
+hit: { kind: saw, freq: 140, seconds: 0.2, decay: 9 }
+wind: { kind: noise, freq: 0, seconds: 0.3, decay: 4, volume: 0.6 }

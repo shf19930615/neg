@@ -237,6 +237,42 @@ sortKey(z, id): number                                                    // 单
 compareItems(a, b): number
 ```
 
+## audio 音频 audio
+
+```ts
+BUSES = ['master', 'sfx', 'music'] as const      type Bus
+interface AudioSink { play(key, bus: Bus)  bgm(key | null)  setVolume(bus, v)  mute(bus, m) }   // 结构接口：SilentAudio / WebAudio 都满足
+interface AudioSettings { volume: Record<Bus, number>; muted: Record<Bus, boolean> }   PartialAudioSettings（attachAudio 用）
+defaultAudioSettings()                            // master 1 / sfx 0.8 / music 0.5，都不静音
+effectiveVolume(settings, bus)                    // master × bus；任一静音 → 0；钳位 [0,1]
+class SilentAudio implements AudioSink { log: AudioLogEntry[]  plays(key?)  entries(op)  clear() }   // 无头 / 测试：只记日志
+attachAudio(world, sink, settings?)               // 场景 setup：换 sink + 设初始设置（三条总线全部同步给 sink）
+setAudioSink(world, sink)  audioSinkOf(world)  audioSettings(world)  setVolume(world, bus, v)  setMuted(world, bus, m)
+requestSfx(world, key, bus = 'sfx')               // 入队；audioSystem 在本 tick 末尾处理
+requestBgm(world, key | null)                     // null = 停；同 key 不重复交付
+audioSystem({ autoUnlock? }): System               // 放 systems 最后：首次按钮 / 指针按下解锁；有效音量 0 或未解锁 → 丢弃
+// 公开键（进哈希 / 快照）：audioPlayed audioDropped bgm audioUnlocked audioVolume audioMuted；私有键 _audio（sink / 队列）
+// 浏览器壳：ready 后 setAudioSink(world, platform.audio) 并 platform.audio.load(key, synthAudio(spec))
+```
+
+## assets 资产 assets
+
+```ts
+interface AssetEntry { key; file; bytes? }   interface AssetManifest { version; images: AssetEntry[]; audio: AssetEntry[] }
+validateManifest(manifest, { files? }): ManifestIssue[]      // kind: bad-version / bad-key（小写 + / 分组）/ duplicate-key / unknown-ext（png；wav·ogg·mp3）/ missing-file / bad-bytes；非对象抛错
+interface PixelBuffer { w; h; data: Uint8ClampedArray }      // RGBA，与 ImageData 同构
+createPixels(w, h, fill?)  fillPixels  getPixel  setPixel(buf, x, y, color, alpha = 255)  getAlpha  hashPixels（FNV-1a → 8 hex）  pixelsEqual
+makePlaceholder(spec: { w; h; kind: 'checker' | 'noise' | 'sprite'; colors: [c0, c1]; cell? }, rng): PixelBuffer   // 同 seed 同哈希
+sliceSheet(sheet, frameW, frameH, { margin?, spacing? }): PixelBuffer[]          // 规则网格切帧
+packAtlas(items: { key; w; h }[], { maxW = 256; maxH = 256; padding = 1 }): { w; h; rects: AtlasRect[]; overflow }   // 货架打包，码元序稳定
+atlasOverlaps(rects): Array<[key, key]>              // 空 = 合法
+synthAudio({ seconds; kind: 'sine' | 'square' | 'saw' | 'noise'; freq; decay?; volume?; sampleRate? }, rng?): Float32Array   // noise 需 rng；volume ≤ 1 永不削波
+analyzeAudio(samples, sampleRate): { samples; seconds; peak; rms; clipped }    // clipped = |s| ≥ 1 的样本数
+encodeWav(samples, sampleRate): Uint8Array          wavInfo(bytes): { sampleRate; channels; bits; dataBytes }   // PCM 16 位单声道
+interface StorageLike { get  set  remove  keys?() }
+class MemoryStorage { get set remove keys() size clear() }   class PrefixStorage(inner, prefix) { get set remove keys() }   // 键前缀隔离；inner 无 keys → []
+```
+
 ## world 世界 world
 
 ```ts
@@ -282,7 +318,9 @@ interface AssertTools { world; events; eq（纯数据深度比较） near gt gte
 interface Platform { env; input; storage; audio; analytics; lifecycle; requestAnimationFrame; cancelAnimationFrame; viewSize }
 interface InputBridge { sample(): PartialInput  releaseAll() }
 interface StorageBridge { get  set  remove }
-interface AudioBridge { play(key)  bgm(key|null)  setVolume(bus, v)  mute(bus, m) }
+interface AudioBridge { play(key, bus?)  bgm(key|null)  setVolume(bus, v)  mute(bus, m) }
+class WebAudio implements AudioBridge { constructor({ context?, volume?, muted? })  unlock(): Promise<boolean>（用户手势里调）  load(key, samples)  play(key, bus)  bgm(key|null)  setVolume  mute  ready  state  played  keys()  destroy() }
+  // 增益图 source → bus gain → master gain → destination；unlock 前 load 暂存；音量 0 / 静音 / 未解锁不建源。WebPlatform 在首次 keydown / pointerdown 自动 unlock
 interface AnalyticsBridge { event(name, params?) }   interface LifecycleBridge { onHide(cb)  onShow(cb) }
 interface Renderer { init(canvas)  sync(world, alpha)  resize(w, h)  destroy() }
 interface Game { world; over; ready; frames; running; step(n?)  stepTo(tick)  render(alpha?)  start  stop  reload(data)  reloadKey(k, v)  data() }
@@ -305,7 +343,9 @@ class PixiRenderer implements Renderer { constructor({ visuals, width, height, b
                       cullMargin = 96（Infinity = 关闭剔除）  tiles: TileLayerViews  particleViews: ParticleViews }
 interface RenderStats { views; visible; culled; texts; batches }   // visible / culled / texts 来自 buildFrame；batches = batch 插件 flush 次数
 class ParticleViews { constructor(parent)  sync(world): drawn  size  destroy() }   // 每个发射器一个 Graphics；加色用 BLEND_MODES.ADD（v7 里是 1，不是 2）
-class TextureStore { solid(color)  checker(key, w, h, c1, c2, cell)  put(key, tex)  get(key)（缺→品红占位并警告一次）  keys()  destroy() }
+class TextureStore { solid(color)  checker(key, w, h, c1, c2, cell)  put(key, tex)  get(key)（缺→品红占位并警告一次）  keys()  destroy()
+                    fromPixels(key, buf: PixelBuffer, scale = 1)（L0 像素 → 纹理；scale > 1 最近邻放大） }
+PixiRenderer.refresh()   // 纹理在首帧后才就位（如 fromPixels 在 ready 之后）：销毁缓存视图，下一帧重建
 class TileLayerViews { sync(world, viewW, viewH): { layers; tiles } }   // TileLayer 实体 → 按相机范围画瓦片；DEFAULT_TILE_PALETTE / TilePalette
 // PixiRenderer：活动相机的中心 / 缩放应用到世界层（屏幕层不动）；多相机视口合成未实现
 ```

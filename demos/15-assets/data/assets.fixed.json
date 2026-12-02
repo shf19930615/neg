@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "images": [
+    { "key": "hero", "file": "images/hero.png", "bytes": 2048 },
+    { "key": "enemy/bad", "file": "images/bad.png" },
+    { "key": "tiles/ground", "file": "images/ground.png", "bytes": 512 }
+  ],
+  "audio": [
+    { "key": "hero/voice", "file": "audio/hero.wav" }
+  ]
+}

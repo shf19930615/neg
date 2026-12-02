@@ -1,6 +1,6 @@
 # neg 架构设计文档
 
-版本 0.6 · 状态：B6 完成 · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
+版本 0.7 · 状态：B7 完成 · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
 
 ## 0. 一句话
 
@@ -79,7 +79,7 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | **B4 ✓** | spatial（SpatialHash / StaticGrid）/ collision（层掩码、AABB·圆流形、begin/stay/end、World.step 集成）/ physics（CharacterController2D 精确扫掠：土狼 / 缓冲 / 可变跳；TopDownController2D） | `06-collision` `07-physics` |
 | **B5 ✓** | tilemap（Tiled 解析、贪心合并碰撞、瓦片动画、可见范围、TileLayer 组件）/ camera（跟随、钳位、世界↔屏幕、优先级；多相机合成属表现层未实现）/ tween（31 缓动、sequence/parallel、repeat/yoyo） | `08-tilemap` `09-camera` `10-tween` |
 | **B6 ✓** | animation（Clip / Animator、帧边界容差、anim:end 一次）/ particles（SoA ParticleSim、预设、rate 累计器、隔离 rng 流、configOf 记忆化）/ render（Text 组件、buildFrame 剔除·排序·统计）；render-pixi 用 buildFrame 驱动、PIXI.Text、ParticleViews | `11-animation` `12-particles` `13-render` |
-| B7 | audio（总线、SilentAudio 日志、WebAudio）/ assets + storage（占位符、图集、合成、校验） | `14-audio` `15-assets` |
+| **B7 ✓** | audio（BUSES / AudioSink / SilentAudio 日志 / audioSystem：手势解锁·音量·静音·计数进哈希）/ assets（validateManifest 6 类问题、PixelBuffer、makePlaceholder、sliceSheet、packAtlas、synthAudio·analyzeAudio·encodeWav、MemoryStorage·PrefixStorage）；platform `WebAudio` 桥（假上下文可测）；render-pixi `fromPixels` + `refresh()`；loadProject 现在用 content.ts 的 schema 校验数据 | `14-audio` `15-assets` |
 | B8 | `99-showcase`；文档；skills；全部门禁 | `99-showcase` |
 
 每批闸门：`pnpm check`（typecheck + lint + 测试 + 反证）、`neg probe --all`、`neg coverage` 100%、`neg screenshot --all` + `visual-diff`、有约束的 demo `neg simulate` + `validate` 全绿。
@@ -104,6 +104,10 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | configOf 每次返回新对象 → 系统误判"配置变了"每 tick 重建 sim，粒子永远只有 1 个 | neg B6 | 派生配置按参数记忆化（同一对象 = 没变）；probe 断言发射数精确值 |
 | Pixi v7 `BLEND_MODES.ADD = 1`，写成魔法数 2（MULTIPLY）→ 加色粒子在深色底上几乎不可见，而所有测试都绿 | neg B6 | 表现层用枚举不写魔法数；截图必须人眼看一次（教训 1 的再次体现） |
 | 统计口径：texts 只数可见条目；probe 把"全部文字"当成期望 | neg B6 | 断言写清口径，并用 items 反算互证（stats.texts = items 里带 text 的数量） |
+| 浏览器里 yaml 被 zod 拒绝（noise 的 freq 0），无头 probe 却全绿 —— loadProject 对 demo 不套 schema | neg B7 | loadProject 从 content.ts 取 schemas（与 vite 插件同一份）；坏数据在两侧同时炸 |
+| 首帧用品红占位画过后纹理才上传（fromPixels 在 ready 之后）→ 视图缓存永远不换 | neg B7 | PixiRenderer.refresh() 显式重建；表现层"晚到的资源"必须配一次重建 |
+| Float32 存储 0.8 → 0.8000000119，"peak ≤ 音量"差 1e-8 失败 | neg B7 | 断言带 Float32 容差（1e-6）；引擎承诺是"不削波"而不是"位相等" |
+| 音频计数放私有键会让 restore 后哈希与首次运行不一致；sink 名放公开键会让浏览器与无头哈希不一致 | neg B7 | 逻辑状态（计数 / bgm / 解锁 / 设置）进公开键，表现信息（sink 对象 / sink 名）进私有键 |
 
 ## 10. 已知风险
 

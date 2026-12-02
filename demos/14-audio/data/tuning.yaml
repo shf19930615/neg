@@ -1,0 +1,11 @@
+view: { w: 400, h: 300 }
+audio:
+  volume: { master: 0.8, sfx: 0.8, music: 0.5 }
+  step: 0.1
+  metroEvery: 15          # 每 15 tick 请求一次 tick 音（未解锁 / 静音时丢弃）
+pads:                     # 四个触控板：点击 / 按键触发音效（sfx 总线）
+  - { key: jump, x: 30, y: 190, w: 80, h: 50, color: 0x60a5fa }
+  - { key: coin, x: 120, y: 190, w: 80, h: 50, color: 0xfbbf24 }
+  - { key: hit, x: 210, y: 190, w: 80, h: 50, color: 0xf472b6 }
+  - { key: blip, x: 300, y: 190, w: 80, h: 50, color: 0x34d399 }
+bars: { x: 60, y0: 60, gap: 30, maxW: 140, h: 12 }   # 三条音量条（master / sfx / music）

@@ -12,7 +12,9 @@ import { demo as d_10_tween } from '../10-tween/demo'
 import { demo as d_11_animation } from '../11-animation/demo'
 import { demo as d_12_particles } from '../12-particles/demo'
 import { demo as d_13_render } from '../13-render/demo'
+import { demo as d_14_audio } from '../14-audio/demo'
+import { demo as d_15_assets } from '../15-assets/demo'
 import type { DemoDef } from '@neg/core-api'
 
 /** 全部 demo 的登记表（hub 页与 vite 多页入口都以它为准）。新增 demo 在这里加一行。 */
-export const allDemos: DemoDef[] = [smoke, d_01_core, d_02_world, d_03_input, d_04_screen, d_05_ui, d_06_collision, d_07_physics, d_08_tilemap, d_09_camera, d_10_tween, d_11_animation, d_12_particles, d_13_render]
+export const allDemos: DemoDef[] = [smoke, d_01_core, d_02_world, d_03_input, d_04_screen, d_05_ui, d_06_collision, d_07_physics, d_08_tilemap, d_09_camera, d_10_tween, d_11_animation, d_12_particles, d_13_render, d_14_audio, d_15_assets]

@@ -84,6 +84,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 
 ## 当前状态
 
+- **B7 ✓ 14-audio / 15-assets**：audio 2/2、assets 5/5、platform WebAudio 3/3；L0 只"请求"声音，audioSystem 决定交付；WebAudio 桥在 platform；`loadProject` 用 content.ts 的 schema 校验数据（与 vite 插件同一份）
 - **B6 ✓ 11-animation / 12-particles / 13-render**：animation 3/3、particles 3/3、render 2/2；render-pixi 用 buildFrame 剔除、PIXI.Text、ParticleViews；加色粒子用 BLEND_MODES.ADD（不是 2）
 - **B5 ✓ 08-tilemap / 09-camera / 10-tween**：tilemap 24/24、camera 10/10、tween 6/6；render-pixi 支持相机变换与 TileLayer 瓦片
 - **B4 ✓ 06-collision / 07-physics**：spatial 2/2、collision 12/12、physics 7/7；World.step 集成碰撞求解；控制器精确扫掠；eg 手感四件套全部在 demo 里复现
@@ -91,4 +92,4 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **B2 ✓ 02-world**：world 37/37 + probe 11/11；`_` 私有键不进哈希/快照；demo 内嵌套 probe 展示 DSL
 - **B1 ✓ 01-core**：core 35/35；`AssertTools.eq` 改为纯数据深度比较；demo 须导出 `components`（tsx 加载的项目与工具层可能持有不同引擎实例，显式转交）
 - **B0 ✓ 脚手架 + 纪律 + 工具链 + harness**：engine 骨架（core/input/world/probe）、content、platform、render-pixi、core-api、tools（CLI + MCP + 截图 + visual-diff）；`demos/00-smoke`；分层反证 45/45；浏览器截图哈希 = 无头哈希；pixelmatch 差异 0。
-- 下一步：B7 audio/assets，B8 showcase —— 见 `docs/ARCHITECTURE.md §路线图`。
+- 下一步：B8 showcase（99-showcase、WORKFLOW.md、skills） —— 见 `docs/ARCHITECTURE.md §路线图`。

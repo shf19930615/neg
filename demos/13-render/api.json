@@ -161,7 +161,8 @@
       "coveredIn": [
         "00-smoke",
         "08-tilemap",
-        "13-render"
+        "13-render",
+        "15-assets"
       ],
       "ignored": false
     },
@@ -172,7 +173,8 @@
       "coveredIn": [
         "00-smoke",
         "08-tilemap",
-        "13-render"
+        "13-render",
+        "15-assets"
       ],
       "ignored": false
     }

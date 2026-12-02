@@ -1,0 +1,5 @@
+# 资产目录里实际存在的文件（validateManifest 的 missing-file 依据）
+- images/hero.png
+- images/bad.png
+- images/ground.png
+- audio/hero.wav

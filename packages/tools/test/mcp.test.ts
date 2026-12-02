@@ -95,7 +95,7 @@ describe.skipIf(!hasDist)('neg MCP server over stdio', () => {
     const core = r.modules.find((m) => m.module === 'core')!
     expect(core.total).toBeGreaterThan(10)
     const platform = r.modules.find((m) => m.module === '@neg/platform')!
-    expect(platform.owners).toEqual(['00-smoke'])
+    expect(platform.owners).toEqual(['00-smoke', '14-audio']) // harness + WebAudio 桥
     expect(platform.uncovered).toEqual([]) // 认领的模块必须 100%
     expect(r.summary).toContain('API coverage')
     expect(r.ok).toBe(r.modules.every((m) => m.uncovered.length === 0 || m.owners.length === 0)) // 未认领模块靠豁免放行，认领的必须全覆盖

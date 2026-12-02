@@ -1,0 +1,6 @@
+jump: { kind: square, freq: 520, seconds: 0.12, decay: 12 }
+coin: { kind: sine, freq: 1040, seconds: 0.15, decay: 10 }
+hit: { kind: saw, freq: 140, seconds: 0.2, decay: 9 }
+blip: { kind: sine, freq: 660, seconds: 0.08, decay: 18 }
+tick: { kind: square, freq: 880, seconds: 0.05, decay: 30 }
+theme: { kind: saw, freq: 110, seconds: 1.0, decay: 0.5, volume: 0.5 }

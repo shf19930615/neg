@@ -1,4 +1,5 @@
 import { Texture, type IRenderer } from 'pixi.js'
+import type { PixelBuffer } from '@neg/engine'
 
 /**
  * 纹理库：按 key 存取 PIXI 纹理。
@@ -65,6 +66,33 @@ export class TextureStore {
       console.warn(`[neg:render] texture "${key}" missing — using magenta placeholder`)
     }
     return this.fallback()
+  }
+
+  /** L0 PixelBuffer（RGBA，与 ImageData 同构）→ 纹理；scale > 1 时最近邻放大（像素风）。缺失 2d 上下文 → 品红占位 */
+  fromPixels(key: string, buf: PixelBuffer, scale = 1): Texture {
+    const existing = this.textures.get(key)
+    if (existing) return existing
+    const src = this.document.createElement('canvas')
+    src.width = buf.w
+    src.height = buf.h
+    const sctx = src.getContext('2d')
+    if (!sctx) return this.fallback()
+    const img = sctx.createImageData(buf.w, buf.h)
+    img.data.set(buf.data)
+    sctx.putImageData(img, 0, 0)
+    let out: HTMLCanvasElement | OffscreenCanvas = src
+    if (scale !== 1) {
+      out = this.document.createElement('canvas')
+      out.width = buf.w * scale
+      out.height = buf.h * scale
+      const octx = out.getContext('2d')
+      if (!octx) return this.fallback()
+      octx.imageSmoothingEnabled = false
+      octx.drawImage(src, 0, 0, out.width, out.height)
+    }
+    const tex = Texture.from(out)
+    this.textures.set(key, tex)
+    return tex
   }
 
   private fallback(): Texture {

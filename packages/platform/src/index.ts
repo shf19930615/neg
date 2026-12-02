@@ -11,3 +11,5 @@ export {
 } from './web'
 export type { ListenerTarget, CanvasLike, WindowLike, StorageLike, KeyLike, PointerLike, WebPlatformOptions } from './web'
 export { startGame } from './bootstrap'
+export { WebAudio, browserAudioContext } from './audio'
+export type { AudioContextLike, AudioBufferLike, AudioBufferSourceLike, GainLike, AudioNodeLike, WebAudioOptions, AudioContextFactory } from './audio'

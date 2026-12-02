@@ -1,0 +1,407 @@
+{
+  "demo": "15-assets",
+  "modules": [
+    "assets",
+    "@neg/render-pixi"
+  ],
+  "total": 43,
+  "covered": 43,
+  "exports": [
+    {
+      "module": "assets",
+      "name": "AssetEntry",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "AssetManifest",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "Atlas",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "AtlasItem",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "AtlasRect",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "AudioAnalysis",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ManifestIssue",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ManifestIssueKind",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "MemoryStorage",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "PixelBuffer",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "PlaceholderKind",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "PlaceholderSpec",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "PrefixStorage",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "StorageLike",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "SynthKind",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "SynthOptions",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "WavInfo",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "analyzeAudio",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "atlasOverlaps",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "createPixels",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "encodeWav",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "fillPixels",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "getAlpha",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "getPixel",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "hashPixels",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "makePlaceholder",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "packAtlas",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "pixelsEqual",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "setPixel",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "sliceSheet",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "synthAudio",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "validateManifest",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "wavInfo",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "DEFAULT_TILE_PALETTE",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "ParticleViews",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "PixiRenderer",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke",
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "PixiRendererOptions",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "RenderStats",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TextureStore",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke",
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TileLayerViews",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TilePalette",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "VisualRegistry",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap",
+        "13-render",
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "VisualSpec",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap",
+        "13-render",
+        "15-assets"
+      ],
+      "ignored": false
+    }
+  ]
+}

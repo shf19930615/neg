@@ -127,7 +127,12 @@ async function loadProjectInto(project: Project, bust?: number): Promise<void> {
     project.demo = demo
     project.scenes = { [demo.id]: demo.scene }
     project.bots = demo.bots ?? (pick<Bot>(demoMod, 'bots') as Record<string, Bot>)
-    const schemas = pickSingle<SchemaMap>(demoMod, 'schemas') ?? {}
+    // demo 的 schema 约定在 content.ts（与 vite 插件用的是同一份）：无头也必须校验，否则坏数据只会在浏览器里炸
+    let schemas = pickSingle<SchemaMap>(demoMod, 'schemas')
+    if (!schemas || Object.keys(schemas).length === 0) {
+      const contentFile = existsSync(resolve(dir, 'content.ts')) ? resolve(dir, 'content.ts') : resolve(dir, cfg.content)
+      schemas = pickSingle<SchemaMap>(await loadModule(contentFile, bust), 'schemas') ?? {}
+    }
     project.schemas = schemas
     project.content = loadDataDir(resolve(dir, cfg.dataDir), schemas)
     project.constraints = demo.constraints ?? pickSingle<Constraints>(demoMod, 'constraints')

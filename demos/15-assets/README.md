@@ -1,0 +1,10 @@
+# 15-assets — Assets：清单校验 / 占位符 / 图集 / 合成音效 / 存储
+
+覆盖模块：`assets`、`@neg/render-pixi`。
+
+- 浏览器：`neg dev --demo 15-assets` → 三个占位符（checker / noise / sprite，同 seed 同像素）、4×4 精灵表切出的 16 帧（逐帧放大轮播）、货架打包的图集（底框 = 实际占用尺寸）、每帧合成音效的峰值、WAV 头信息；按 A 记一次点击写进 `localStorage`（带前缀），刷新页面 visits +1 仍在
+- 无头：`neg probe --demo 15-assets` → `manifest_three_issues`（assets.json 预置 bad-key / duplicate-key / missing-file；修好的清单 0 问题；空对象 / 非对象 / bytes / 扩展名）/ `placeholder_determinism`（同 seed 同哈希、逐像素相等、不同 seed 不同、checker / sprite 像素与透明、像素工具）/ `sheet_and_atlas`（16 帧哈希互异、重切一致、图集无重叠且在范围内、打包确定性、overflow、帧轮播）/ `synth_wav`（每个音效 peak ≤ 音量上限、0 削波、时长；WAV 44 字节头 + 16 位；wavInfo）/ `storage_roundtrip`（MemoryStorage / PrefixStorage 往返、损坏 JSON 回默认、前缀隔离、按键写回）
+- 表现层：`TextureStore.fromPixels` 把 L0 `PixelBuffer` 上传为纹理；壳把 `_storage` 换成 `WebStorage` 的前缀包装
+- 截图：`neg screenshot --demo 15-assets` / `neg visual-diff --demo 15-assets --update`
+
+API 覆盖表由 `neg coverage --write` 生成到 `api.json`。

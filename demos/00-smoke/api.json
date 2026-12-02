@@ -6,8 +6,8 @@
     "@neg/content",
     "@neg/content/vite"
   ],
-  "total": 46,
-  "covered": 46,
+  "total": 55,
+  "covered": 55,
   "exports": [
     {
       "module": "@neg/platform",
@@ -24,6 +24,51 @@
       "kind": "type",
       "coveredIn": [
         "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "AudioBufferLike",
+      "kind": "type",
+      "coveredIn": [
+        "14-audio"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "AudioBufferSourceLike",
+      "kind": "type",
+      "coveredIn": [
+        "14-audio"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "AudioContextFactory",
+      "kind": "type",
+      "coveredIn": [
+        "14-audio"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "AudioContextLike",
+      "kind": "type",
+      "coveredIn": [
+        "14-audio"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "AudioNodeLike",
+      "kind": "type",
+      "coveredIn": [
+        "14-audio"
       ],
       "ignored": false
     },
@@ -51,6 +96,15 @@
       "kind": "value",
       "coveredIn": [
         "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "GainLike",
+      "kind": "type",
+      "coveredIn": [
+        "14-audio"
       ],
       "ignored": false
     },
@@ -182,6 +236,24 @@
     },
     {
       "module": "@neg/platform",
+      "name": "WebAudio",
+      "kind": "value",
+      "coveredIn": [
+        "14-audio"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "WebAudioOptions",
+      "kind": "type",
+      "coveredIn": [
+        "14-audio"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
       "name": "WebInput",
       "kind": "value",
       "coveredIn": [
@@ -222,6 +294,15 @@
       "kind": "type",
       "coveredIn": [
         "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "browserAudioContext",
+      "kind": "value",
+      "coveredIn": [
+        "14-audio"
       ],
       "ignored": false
     },
@@ -325,7 +406,8 @@
       "coveredIn": [
         "00-smoke",
         "08-tilemap",
-        "13-render"
+        "13-render",
+        "15-assets"
       ],
       "ignored": false
     },
@@ -336,7 +418,8 @@
       "coveredIn": [
         "00-smoke",
         "08-tilemap",
-        "13-render"
+        "13-render",
+        "15-assets"
       ],
       "ignored": false
     },

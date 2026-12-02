@@ -86,6 +86,16 @@
       "types": "./dist/render/index.d.ts",
       "import": "./dist/render/index.js",
       "default": "./dist/render/index.js"
+    },
+    "./audio": {
+      "types": "./dist/audio/index.d.ts",
+      "import": "./dist/audio/index.js",
+      "default": "./dist/audio/index.js"
+    },
+    "./assets": {
+      "types": "./dist/assets/index.d.ts",
+      "import": "./dist/assets/index.js",
+      "default": "./dist/assets/index.js"
     }
   },
   "files": [

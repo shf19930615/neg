@@ -1,0 +1,23 @@
+metro:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: metro, z: 3 }
+    Tag: { value: metro }
+label:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: label, z: 5 }
+    Text: { text: '', size: 10, color: 0xcbd5e1, dx: 0, dy: 0 }
+    Tag: { value: label }
+pad:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: pad_jump, z: 1 }
+    UiRect: { interactive: false, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 80, h: 50, disabled: false }
+    Tag: { value: pad }
+bar:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: barBg, z: 1 }
+    UiRect: { interactive: false, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 140, h: 12, disabled: false }
+    Tag: { value: bar }
