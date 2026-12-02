@@ -218,8 +218,9 @@ class ParticleSim {                                                       // SoA
   ageOf(i)                                                                // 0 = 刚出生 … 1 = 即将消失；越界 / 无寿命 → 1
 }
 particlesOf(world): Array<{ id; sim; cfg }>                               // 表现层读取
+particleCount(world): number                                                   // 当前粒子总数（私有键 _particlesCount：表现态，不进哈希）
 particleSystem(): System                                                  // sim 阶段；rate 累计器在 _particleAcc；rng 流 'particles'（进哈希）；blackboard 'particles' = 总数
-// 粒子坐标不进哈希（表现态）；随机流进哈希 → 同 seed 回放时发射一致
+// 粒子坐标 / 总数不进哈希（表现态）；随机流与发射累计器（公开键 particleAcc）进哈希 → 同 seed 回放时发射一致、restore 后相位不漂移
 ```
 
 ## render 渲染帧 render

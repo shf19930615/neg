@@ -1,4 +1,4 @@
-import { Emitter, PRESETS, ParticleSim, Position, Rng, Visual, configOf, defineProbe, particlesOf, type EmitterData, type ParticleConfig, type Probe, type World } from '@neg/engine'
+import { Emitter, PRESETS, ParticleSim, Position, Rng, Visual, configOf, defineProbe, particleCount, particlesOf, type EmitterData, type ParticleConfig, type Probe, type World } from '@neg/engine'
 import { tuning } from './demo'
 
 interface S {
@@ -54,7 +54,7 @@ export const probes: Probe<S>[] = [
       t.gt(fountain.vy[0]!, -200, '初速在 speed 区间内')
       t.lt(fountain.vy[0]!, -100, '喷泉 vy 为负')
       t.between(fountain.ageOf(0), 0.001, 0.05, 'age ∈ (0, 0.05)：已推进 1 tick')
-      t.eq(t.world.blackboard.get('particles'), fountain.count + simOf(t.world, s.fire).count, "blackboard 'particles' = 各 sim 之和")
+      t.eq(particleCount(t.world), fountain.count + simOf(t.world, s.fire).count, "blackboard 'particles' = 各 sim 之和")
     },
   }),
   defineProbe({
@@ -69,7 +69,7 @@ export const probes: Probe<S>[] = [
       const fire = t.world.get(s.fire, Emitter)!
       t.eq([fire.active, t.world.get(s.fountain, Emitter)!.active], [false, false], 'B 暂停：连续发射器 active=false')
       t.eq(t.world.blackboard.get('paused'), true, 'HUD paused')
-      t.eq(t.world.blackboard.get('particles'), 0, '暂停后最长寿命（fountain 1.4 s = 84 tick）过后全部消失')
+      t.eq(particleCount(t.world), 0, '暂停后最长寿命（fountain 1.4 s = 84 tick）过后全部消失')
       t.eq([simOf(t.world, s.fire).count, simOf(t.world, s.fountain).count], [0, 0], '两个 sim 都空')
       t.between(Number(t.world.blackboard.get('peak')), 30, 90, '暂停前粒子峰值在 30..90')
       t.eq(t.world.blackboard.get('bursts'), 0, '暂停后自动烟花也停')
@@ -162,7 +162,7 @@ export const probes: Probe<S>[] = [
       // 世界里的 sim：三个发射器各一个
       t.eq(particlesOf(t.world).length, 3, 'particlesOf = 3 个 sim')
       t.gt(simOf(t.world, s.fire).count, 0, 'fire 30 tick 后有粒子')
-      t.eq(t.world.blackboard.get('particles'), particlesOf(t.world).reduce((n, e) => n + e.sim.count, 0), "blackboard 'particles' = 总数")
+      t.eq(particleCount(t.world), particlesOf(t.world).reduce((n, e) => n + e.sim.count, 0), "blackboard 'particles' = 总数")
     },
   }),
 ]

@@ -1,0 +1,6 @@
+shoot: { kind: square, freq: 720, seconds: 0.05, decay: 28, volume: 0.3 }
+hit: { kind: saw, freq: 180, seconds: 0.12, decay: 12, volume: 0.5 }
+explode: { kind: noise, freq: 0, seconds: 0.3, decay: 8, volume: 0.7 }
+powerup: { kind: sine, freq: 880, seconds: 0.2, decay: 8, volume: 0.5 }
+gameover: { kind: saw, freq: 90, seconds: 0.8, decay: 3, volume: 0.5 }
+theme: { kind: saw, freq: 110, seconds: 1.2, decay: 0.4, volume: 0.35 }

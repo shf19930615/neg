@@ -1,0 +1,41 @@
+---
+name: build
+description: 按设计实现系统 / 场景 / 视图：L0 逻辑进 demo.ts 的 defineSystem，表现只进 web/main.ts 与 view.ts。含 neg API 的语义红线（坐标、时序、快照范围、UI 布局、纹理时序）。用于写代码时。
+---
+
+# build —— 先无头，再表现
+
+## 顺序（Headless first）
+
+1. `demo.ts`：`defineScene({ systems: [...], setup(world), isOver })`。逻辑只碰 L0：组件 / blackboard / `world.data` / `world.rng` / `world.events`。
+2. `neg probe --demo <id>`：每个系统至少一条带数字的断言（见 `/playtest`）。
+3. `view.ts`（VisualRegistry 纯数据）+ `web/main.ts`（壳：纹理 / 音频 sink / fx）。只有 `web/*.ts` 能碰 DOM。
+4. `neg screenshot` + 人眼看一次图。
+
+## 加引擎模块时
+
+`packages/engine/src/<m>/index.ts`（只导出 demo 能触及的 API）→ `node tools/gen-demo.mjs NN-name "标题" <m>` → 写 demo / probes / tests → `neg coverage --write`。引擎零依赖、`lib: [ES2022]`、`types: []`；测试放 `test/`（独立 tsconfig，可用 node 类型）。
+
+## 语义红线（文档没写、不写就会咬）
+
+1. **probe 的 `f` 是 1 起的步序号**：`f: 1` 的输入在第一步之前注入，系统在第一步看到 `world.tick === 0`。切换 clip / 状态发生在系统里 → 第一次"推进"在下一步。
+2. **`pressed` / `released` 是单 tick 边沿**；`buttons` 是按住态。连发用 `buttons`，触发动作用 `pressed`。同一 `f` 先 down 再 up 等于没按。
+3. **Rect 的 x/y 是左上角，实体的 Position 是中心**；`buildTileColliders` 给的是左上角矩形 → spawn 在 `(x + w/2, y + h/2)`。
+4. **Visual 尺寸优先级**：`spec.w/h → UiRect.w/h → Collider → 默认 32`。动态宽度的条（血条 / 音量条）用 `UiRect.w`，并把 Position 挪到 `left + w/2`（渲染以中心画）。
+5. **UiRect 布局 = root 的 (ax, ay) 锚点 + (ox, oy) 偏移**，与 Position 无关：`ox = 控件中心 x - root.w·ax`。UI 事件经 `uiEvents(world)` 消费（`uiSystem` 已分发，不要再 dispatch）。
+6. **`world.query` 回调里不 spawn / despawn / 增删组件**：先收集，循环外执行。碰撞在 post 之后求解，处理伤害放在下一 tick 的 `pre` 系统，队列用**公开键**（进哈希 / 快照）。
+7. **进哈希的必须可还原**：逻辑状态放组件或公开 blackboard 键；`_` 前缀 = 私有（不进哈希 / 快照）。凡是会**消耗 rng 的相位**（如粒子发射累计器）必须是公开键，否则 restore 后随机流分叉。表现态总数（如粒子数）放私有键。
+8. **restore 不含闭包**：TweenManager / 控制器放 `_` 私有键并把状态镜像进组件；由 tween 驱动的**哈希状态**无法精确还原 → 哈希相关的视觉用 tick 的纯函数（`flashUntil` / `zoomUntil`），tween 只驱动不进哈希的表现（壳里的震屏）。
+9. **随机只经 `world.rng.stream(name)`**；表现层随机必须 `eslint-disable-next-line` 并写理由（截图 / deterministic 模式下 fx 关闭）。
+10. **浏览器包不能含 core-api**：demo 逻辑层只 `import type` `DemoDef`；`design/constraints.ts` 由 `loadProject` 按约定读取，不要在 demo.ts import。
+11. **首帧之后才就位的纹理要 `renderer.refresh()`**（`fromPixels` 在 `game.ready` 后上传 → 已缓存的视图永远不换）。加色粒子用 `BLEND_MODES.ADD`（Pixi v7 里是 1，不是 2）。
+12. **组件以名字为身份**：demo.ts 导出 `components = [...]`；内置名（Position/Velocity/Collider/Visual/Tag…）不可重复定义。
+
+## 常见错误
+
+| 错误 | 症状 | 正确 |
+|---|---|---|
+| 在 demo.ts 里 import `@neg/core-api` 的值 | 浏览器 "Invalid or unexpected token" | 只 `import type` |
+| `configOf` 式派生配置每次新对象 | 系统误判"配置变了"每 tick 重建 | 按参数记忆化 |
+| 帧推进不容浮点误差 | 换帧晚 1 tick，probe 数字对不上 | `1e-9` 容差（animation 已处理） |
+| 把 sink 名 / 粒子数放公开键 | 浏览器与无头哈希不一致 | 放 `_` 私有键 |

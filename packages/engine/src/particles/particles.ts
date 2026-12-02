@@ -119,7 +119,15 @@ export class ParticleSim {
 }
 
 const SIMS = '_particles'
-const ACC = '_particleAcc'
+/** 发射累计器：公开键（进哈希 / 快照）—— 否则 restore 后发射相位漂移，'particles' 随机流会分叉 */
+const ACC = 'particleAcc'
+/** 当前粒子总数（私有：表现层 / HUD 读） */
+const COUNT = '_particlesCount'
+
+/** 当前粒子总数（HUD / 测试读取） */
+export function particleCount(world: World): number {
+  return Number(world.blackboard.get(COUNT) ?? 0)
+}
 
 function sims(world: World): Map<EntityId, ParticleSim> {
   let m = world.blackboard.get(SIMS) as Map<EntityId, ParticleSim> | undefined
@@ -152,7 +160,7 @@ export function configOf(e: EmitterData): ParticleConfig {
 export function particleSystem(): System {
   return defineSystem('sim', 'particles', (world, dt) => {
     const m = sims(world)
-    const acc = (world.blackboard.get(ACC) as Map<EntityId, number> | undefined) ?? new Map<EntityId, number>()
+    const acc: Record<string, number> = { ...((world.blackboard.get(ACC) as Record<string, number> | undefined) ?? {}) }
     const rng = world.rng.stream('particles')
     world.query(Position, Emitter, (id, p, e) => {
       let sim = m.get(id)
@@ -162,17 +170,21 @@ export function particleSystem(): System {
         m.set(id, sim)
       }
       if (e.active && cfg.rate > 0) {
-        const a = (acc.get(id) ?? 0) + cfg.rate * dt
+        const a = (acc[id] ?? 0) + cfg.rate * dt
         const n = Math.floor(a)
-        acc.set(id, a - n)
+        acc[id] = a - n
         if (n > 0) sim.emit(p.x, p.y, n, rng)
       }
       sim.update(dt)
     })
-    for (const id of [...m.keys()]) if (!world.alive(id)) m.delete(id)
+    for (const id of [...m.keys()]) if (!world.alive(id)) {
+      m.delete(id)
+      delete acc[id]
+    }
     world.blackboard.set(ACC, acc)
+    // 总数是表现态（sim 不进快照）：放私有键，否则 restore 后它与首次运行的哈希不一致
     let total = 0
     for (const sim of m.values()) total += sim.count
-    world.blackboard.set('particles', total)
+    world.blackboard.set(COUNT, total)
   })
 }

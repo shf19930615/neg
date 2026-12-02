@@ -1,0 +1,40 @@
+---
+name: ship
+description: 收尾与提交：所有门禁、api.json 与基线更新、文档同步（ENGINE_API / ARCHITECTURE / CLAUDE 状态）、提交信息格式、哪些产物不进仓库。用于一个批次或功能收尾。
+---
+
+# ship —— 完成的定义
+
+一个批次"完成"= 下面每一行都有输出证据，而不是"应该没问题"。
+
+## 清单
+
+1. `corepack pnpm check` exit 0（typecheck / lint / build / vitest / 分层反证 45/45）
+2. `corepack pnpm neg probe --all` → 17 个 demo 全绿，每个 probe `deterministic: true`
+3. `corepack pnpm neg coverage --write` → 21 模块 100%，`demos/*/api.json` 已更新（coverage.test 会比对）
+4. `corepack pnpm neg screenshot --all` + 每个 demo `neg visual-diff --demo <id>` 0 像素；新 demo / 改了表现 → `--update` 基线并**人眼看图**
+5. 有 constraints 的 demo：`neg simulate` + `neg validate` 全绿、`unfalsifiable: []`
+6. MCP 冒烟：`packages/tools/test/mcp.test.ts`（真实 stdio：list / run / probe / coverage / screenshot / session_*）
+7. 文档：新 API 进 `docs/ENGINE_API.md` 对应章节；`docs/ARCHITECTURE.md` 路线图打勾 + 新教训进 §9 表；`CLAUDE.md` 当前状态更新
+8. `git status`：`reports/baseline/` 之外的 reports 产物被忽略；没有临时脚本（`_fix.cjs`、`_dbg.*`）
+
+## 提交信息
+
+```
+B<N>: <标题> —— <一句话>
+
+- <模块 / demo 清单与要点>
+- 测试 X/X、分层反证 45/45、coverage N 模块 100%、<k> 个 demo visual-diff 0 像素
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+```
+
+## 不要提交
+
+- `reports/shots/`、`reports/diff/`、`reports/*.simulate.*`（本地产物；`.gitignore` 已覆盖，但别手工 `git add -f`）
+- 临时调试文件、`_dbg.test.ts`
+- 带私钥 / token 的任何配置
+
+## 提交后
+
+更新 `CLAUDE.md` 当前状态的"下一步"；如果这一批关闭了 `coverage.ignore.json` 里的豁免，删掉条目（B8 后它必须是 `{}`）。

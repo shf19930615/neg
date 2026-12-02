@@ -1,0 +1,86 @@
+# WORKFLOW —— 从一句想法到可提交的批次
+
+版本 1.0 · 本文是操作手册；设计原理见 `ARCHITECTURE.md`，API 见 `ENGINE_API.md`，硬规则见 `CLAUDE.md`。
+
+## 一句话
+
+**设计是数据，验收是 probe，平衡是报告，完成是门禁。** 六个技能（`.claude/skills/`）各管一段，每段的产物都能被工具读取：
+
+```
+/design ──▶ data/*.yaml + content.ts + entities + design/constraints.ts + bots
+   │
+   ▼
+/build ───▶ demo.ts（L0 系统）→ view.ts → web/main.ts；每个系统先过 probe
+   │
+   ▼
+/playtest ─▶ probes.ts（带数字的断言 + 回放）→ neg probe / vitest / screenshot / visual-diff
+   │
+   ▼
+/balance ──▶ neg simulate（N 局 × bots）→ 只改 yaml → 真实区间写进 constraints → neg validate
+   │
+   ▼
+/review ───▶ 14 条硬规则逐条给证据 + 全部门禁
+   │
+   ▼
+/ship ─────▶ api.json / 基线 / 文档同步 → 提交
+```
+
+## 0 · 开工前
+
+```bash
+corepack pnpm install && corepack pnpm build      # tests / CLI / MCP 都依赖 dist
+corepack pnpm neg list demos                       # 有哪些 demo
+corepack pnpm neg dev --demo 99-showcase           # 浏览器里看一眼最终形态
+```
+
+读 `CLAUDE.md`（14 条硬规则）与 `docs/ARCHITECTURE.md §9`（记录在案的教训）。
+
+## 1 · design：把"好玩"写成可证伪的句子
+
+- 数值进 `data/tuning.yaml`，schema 进 `content.ts`，实体进 `data/entities.yaml`。
+- 设计约束进 `design/constraints.ts`：每条 `c('metric', { bot, note })` 都是一句可证伪的话（"乱按的玩家中位存活 30 s–2 min"）。先放占位区间，**等 simulate 出数据再写真实区间**。
+- bots 进 `bots.ts`：random（基线）/ 有技能的 / 站桩 —— 三种玩家。
+- 新模块？`packages/engine/src/<m>/` → `node tools/gen-demo.mjs NN-name "标题" <m>`，模块必须有认领它的 demo。
+
+## 2 · build：先无头，再表现
+
+1. `defineScene` 里的系统只碰 L0。伤害 / 击杀这类"碰撞之后"的逻辑放下一 tick 的 `pre` 系统，队列用公开键。
+2. `neg probe --demo <id>` 看到带数字的绿。
+3. 再写 `view.ts` / `web/main.ts`；首帧后才上传的纹理要 `renderer.refresh()`；浏览器包不能含 core-api。
+4. `neg screenshot` + **人眼看图**。
+
+## 3 · playtest：弱断言放过了不可见的岛
+
+每个 probe 必含三类断言：对手是谁（`collisionPairCount`）、事件对账（`eventCount` vs 计数键）、回放（`snapshot → N → restore → N → 同哈希`）。`runProbeTwice` 的 `deterministic: true` 是免费的。
+
+## 4 · balance：指标绿在有 bug 的游戏上也全绿
+
+```bash
+corepack pnpm neg simulate --demo <id> --bots random,dodge,camper --runs 20 --ticks 18000
+corepack pnpm neg validate --demo <id>
+```
+
+读 `ticks_p50`（存活）、`score_mean`（正反馈）、`*_rate`（是否真的结束）。只改 yaml；区间最后写一次；`unfalsifiable` 必须为空。范本：`demos/99-showcase/design/constraints.ts` 与 `/balance` 技能里的两次迭代表。
+
+## 5 · review：证据，不是印象
+
+`/review` 清单：全部门禁 + 14 条规则逐条证据 + 教训表自问"这次会不会重踩"。
+
+## 6 · ship：完成的定义
+
+`/ship` 清单：check / probe / coverage / visual-diff / validate / MCP 冒烟 / 文档同步 / 提交信息格式 / 不提交的产物。
+
+## 附：命令速查
+
+| 目的 | 命令 |
+|---|---|
+| 全部门禁 | `corepack pnpm check` |
+| 反证分层 | `corepack pnpm verify:layering` |
+| 跑一个 bot | `corepack pnpm neg run --demo 99-showcase --bot dodge --ticks 600 --seed 1` |
+| 看 inspect | `corepack pnpm neg inspect --demo 99-showcase --tick 120 --query "Position & Tag"` |
+| probes | `corepack pnpm neg probe --demo <id> [--all]` |
+| 覆盖率 | `corepack pnpm neg coverage [--write]` |
+| 平衡 | `corepack pnpm neg simulate ...` → `corepack pnpm neg validate --demo <id>` |
+| 截图 | `corepack pnpm neg screenshot --demo <id>` → `corepack pnpm neg visual-diff --demo <id> [--update]` |
+| 文本化调试器 | MCP：`neg_session_open → input → step → snapshot → step → restore → inspect` |
+| API 文档 | MCP `neg_docs({ topic })` / `docs/ENGINE_API.md` |

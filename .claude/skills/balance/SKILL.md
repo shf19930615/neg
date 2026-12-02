@@ -1,0 +1,38 @@
+---
+name: balance
+description: 平衡闭环：确定性 bot → neg simulate（N 局 / bot）→ 读报告 → 只改 data/*.yaml → 重跑 → neg validate 对照 design/constraints.ts；不可证伪检查；区间是人的决策。用于调难度与经济。
+---
+
+# balance —— 指标绿在有 bug 的游戏上也全绿
+
+ge 的教训：平衡闭环跑在"蹭墙扣血"的 bug 上，指标全绿。所以闭环的第一步永远是**先有能抓 bug 的 probe**（见 `/playtest`），再谈数值。
+
+## 闭环
+
+```bash
+# 1. 三个 bot 代表三种玩家：random（乱按）/ 有技能的（dodge）/ 站桩（camper）
+corepack pnpm neg simulate --demo 99-showcase --bots random,dodge,camper --runs 20 --ticks 18000
+#    → reports/<demo>-<stamp>.simulate.{json,md}：每个 blackboard 指标的 mean/min/p10/p50/p90/max、ticks_*、*_rate
+# 2. 读报告：ticks_p50 是存活时长；score_mean / kills_mean 是正反馈；*_rate 是"有多少局真的结束"
+# 3. 只改 data/tuning.yaml（敌人速度 / 波次 / 道具位置……），不改 constraints
+# 4. 重跑 simulate，直到数值满足设计表述
+# 5. 把真实区间写进 design/constraints.ts（note 写报告日期与数值）
+corepack pnpm neg validate --demo 99-showcase          # exit 1 = 某条不满足或有不可证伪阈值
+```
+
+## 读约束的方式
+
+- `c('ticks_p50', { bot: 'random' }).between(1800, 7200)`：乱按的玩家 30 s–2 min 内死掉。
+- `ticks_*` 的阈值 ≥ `maxTicks` → **不可证伪**（等于没写）；`validate` 会列出。
+- 所有 bot 都 N 命即死时，`hits_mean` 分不出技能 —— 用 `ticks_p50` / `score_mean` 当技能信号。
+- `*_rate` 指标（布尔键）：`gameOver_rate > 0.9` = 游戏一定会结束。
+
+## 实例（99-showcase 的两次迭代）
+
+| 迭代 | 改动 | random p50 | dodge p50 | 结论 |
+|---|---|---|---|---|
+| 0 | 道具落在玩家头上、无追踪 | 8558 | 18000（75% 活满） | 站桩能白拿回血 → 太容易 |
+| 1 | dart 横向追踪 1.4/s、波次 ×2 | 1247 | 1489 | 所有人 20 s 内死 → 太难 |
+| 2 | 追踪 0.25/s、dart 权重 0.4、道具随机位置 | 3547 | 9266 | 乱按 59 s、会躲 154 s、最终都被淹没 ✓ |
+
+调的是 yaml；区间只在最后写一次，然后**不再动**（CLAUDE.md 规则 12：AI 不得为了 validate 通过而放宽约束）。

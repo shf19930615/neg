@@ -13,6 +13,7 @@ import { schemas as d_12_particlesSchemas } from '../12-particles/content'
 import { schemas as d_13_renderSchemas } from '../13-render/content'
 import { schemas as d_14_audioSchemas } from '../14-audio/content'
 import { schemas as d_15_assetsSchemas } from '../15-assets/content'
+import { schemas as d_99_showcaseSchemas } from '../99-showcase/content'
 import type { SchemaMap } from '@neg/content'
 import { schemas as smoke } from '../00-smoke/content'
 
@@ -34,4 +35,5 @@ export const schemasByDemo: Record<string, SchemaMap> = {
   '13-render': d_13_renderSchemas,
   '14-audio': d_14_audioSchemas,
   '15-assets': d_15_assetsSchemas,
+  '99-showcase': d_99_showcaseSchemas,
 }

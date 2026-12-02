@@ -1,0 +1,22 @@
+view: { w: 400, h: 300 }
+player:
+  x: 200            # 出生点（底部中央）
+  y: 260
+  speed: 180        # px/s
+  radius: 6
+  hp: 3             # 命 = 血量
+  fireCooldown: 9   # tick（≈ 6.7 发/秒）
+  invulnTicks: 60   # 受伤后的无敌时间
+bullet: { speed: 360, w: 3, h: 10, spreadVx: 70, spreadTicks: 600, rapidTicks: 600 }
+waves: { every: 210, sizeBase: 4, sizePerWave: 1, speedPerWave: 8, maxEnemies: 24 }
+enemies:
+  grunt: { hp: 1, speed: 55, wobble: 18, score: 10, radius: 8, weight: 1, homing: 0 }
+  tank:  { hp: 3, speed: 32, wobble: 6,  score: 30, radius: 11, weight: 0.5, homing: 0 }
+  dart:  { hp: 1, speed: 110, wobble: 30, score: 20, radius: 6, weight: 0.4, homing: 0.25 }   # dart 会横向追踪玩家
+powerups: { every: 600, speed: 60, radius: 7, colors: { heal: 0x34d399, rapid: 0xfbbf24, spread: 0x60a5fa } }   # 位置随机（不再落在玩家头上）
+fx: { flashTicks: 8, zoomTicks: 18, zoomAmount: 0.04, shakeAmount: 4 }
+ui:
+  panel: { x: 8, y: 8, w: 150, h: 58 }
+  button: { x: 112, y: 40, w: 40, h: 20 }      # 重开按钮（面板内）
+  slider: { x: 16, y: 52, w: 88, h: 8, min: 0, max: 1, value: 0.5 }   # music 音量
+sprites: { seed: 7, size: 16 }

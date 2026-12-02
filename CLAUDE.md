@@ -18,7 +18,7 @@ neg 是一个 **AI-first 的 2D 游戏引擎**（无头、确定性、数据驱�
 9. **数据驱动**：平衡数值、实体模板放 `data/*.yaml`（zod schema 在 `content.ts`）；系统里不出现可调魔法数字，一律 `world.data.get()`。
 10. **每个模块一个 demo，覆盖全部 API**：新模块必须同时有认领它的 `demos/<NN-name>`（`modules: [...]`），`neg coverage` 100% 才允许合入。临时豁免写 `demos/coverage.ignore.json`（必须带 `reason` 与 `until`）。
 11. **闭环可验证**：系统合入前须有单元测试或 probe；涉及表现的有截图基线（`neg visual-diff`）。
-12. **约束不可证伪**：`design/constraints.ts` 的区间必须来自真实 `neg simulate` 报告（note 写依据）；阈值超出 `maxTicks` 的规则会被 `neg validate` 标记为不可证伪；AI 不得为了让 validate 通过而放宽约束 —— 写报告交给人。
+12. **约束不可证伪**：`design/constraints.ts` 的区间必须来自真实 `neg simulate` 报告（note 写依据）；阈值超出 `maxTicks` 的规则会被 `neg validate` 标记为不可证伪；AI 不得为了让 validate 通过而放宽约束 —— 调数值（yaml）是平衡工作，改区间是人的决策。demo.ts 不要 import 约束文件（它依赖 core-api，不能进浏览器包；`loadProject` 按约定路径读取）。
 13. **bot 必须确定性**：随机只用 `ctx.rng`；有记忆的 bot 实现 `reset()`。
 14. **报告不污染**：测试写临时目录，不要往 `reports/` 写 fixture 产物（否则 `neg validate` 会读到错误的"最新报告"）。
 
@@ -27,6 +27,7 @@ neg 是一个 **AI-first 的 2D 游戏引擎**（无头、确定性、数据驱�
 ```
 docs/ARCHITECTURE.md   蓝图：分层、强制机制、确定性契约、demo×coverage 主线、路线图（权威）
 docs/ENGINE_API.md     引擎与工具 API 参考（MCP neg_docs 的数据源；每个模块一个 ## 章节）
+docs/WORKFLOW.md       操作手册：design → build → playtest → balance → review → ship，每段对应的技能与命令
 CLAUDE.md              本文件
 packages/engine        L0 @neg/engine：src/<module>/（core input world probe …）零依赖
 packages/render-pixi   L1 Renderer 接口的 PixiJS v7 实现
@@ -38,6 +39,7 @@ demos/                 @neg/demos：vite 多页；每个模块一个 demo；_sha
 tools/verify-layering.mjs   分层反证（内存虚拟探针 + ESLint lintText）
 tools/gen-demo.mjs          新建 demo 脚手架
 .mcp.json              注册 neg MCP server（改了 packages 必须 build，否则 MCP 跑旧代码）
+.claude/skills/        design / build / playtest / balance / review / ship（build 里有 neg API 的 12 条语义红线）
 reports/               reports/baseline/ 提交；shots/ diff/ *.simulate.* 本地产物
 ```
 
@@ -84,6 +86,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 
 ## 当前状态
 
+- **B8 ✓ 99-showcase + WORKFLOW.md + 6 个 skill**：太空射击集成全部模块；probes 含 snapshot→600→restore→600 同哈希；constraints 区间来自 20 局 simulate 报告（random 中位 59 s、dodge 154 s）；validate 全绿、无不可证伪阈值
 - **B7 ✓ 14-audio / 15-assets**：audio 2/2、assets 5/5、platform WebAudio 3/3；L0 只"请求"声音，audioSystem 决定交付；WebAudio 桥在 platform；`loadProject` 用 content.ts 的 schema 校验数据（与 vite 插件同一份）
 - **B6 ✓ 11-animation / 12-particles / 13-render**：animation 3/3、particles 3/3、render 2/2；render-pixi 用 buildFrame 剔除、PIXI.Text、ParticleViews；加色粒子用 BLEND_MODES.ADD（不是 2）
 - **B5 ✓ 08-tilemap / 09-camera / 10-tween**：tilemap 24/24、camera 10/10、tween 6/6；render-pixi 支持相机变换与 TileLayer 瓦片
@@ -92,4 +95,4 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **B2 ✓ 02-world**：world 37/37 + probe 11/11；`_` 私有键不进哈希/快照；demo 内嵌套 probe 展示 DSL
 - **B1 ✓ 01-core**：core 35/35；`AssertTools.eq` 改为纯数据深度比较；demo 须导出 `components`（tsx 加载的项目与工具层可能持有不同引擎实例，显式转交）
 - **B0 ✓ 脚手架 + 纪律 + 工具链 + harness**：engine 骨架（core/input/world/probe）、content、platform、render-pixi、core-api、tools（CLI + MCP + 截图 + visual-diff）；`demos/00-smoke`；分层反证 45/45；浏览器截图哈希 = 无头哈希；pixelmatch 差异 0。
-- 下一步：B8 showcase（99-showcase、WORKFLOW.md、skills） —— 见 `docs/ARCHITECTURE.md §路线图`。
+- 路线图 B0–B8 全部完成。后续方向见 `docs/ARCHITECTURE.md §8`（微信适配、资产管线端到端、tween 数据化、`neg new` 模板）。工作流见 `docs/WORKFLOW.md`。

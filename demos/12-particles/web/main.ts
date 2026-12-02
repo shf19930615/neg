@@ -1,3 +1,4 @@
+import { particleCount } from '@neg/engine'
 import { mountDemo, type HudRow, type Shell } from '../../_shared/web/shell'
 import api from '../api.json'
 import { demo } from '../demo'
@@ -9,7 +10,7 @@ const shell: Shell = mountDemo(demo, view, {
   data: { tuning: tuningJson, entities: entitiesJson },
   api,
   hud: (world): HudRow[] => [
-    ['particles', Number(world.blackboard.get('particles') ?? 0)],
+    ['particles', particleCount(world)],
     ['fire / fountain / burst', `${String(world.blackboard.get('fireCount'))} / ${String(world.blackboard.get('fountainCount'))} / ${String(world.blackboard.get('burstCount'))}`],
     ['bursts', Number(world.blackboard.get('bursts') ?? 0)],
     ['peak', Number(world.blackboard.get('peak') ?? 0)],

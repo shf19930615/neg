@@ -1,0 +1,2 @@
+engine: { frames: 4, fps: 8, loop: true }     # 玩家引擎灯：驱动轻微缩放脉冲
+spawn: { frames: 6, fps: 12, loop: false }    # 敌人入场：从 0.4 长到 1

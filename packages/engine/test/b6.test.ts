@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Rng } from '../src/core/rng'
 import { ANIM_END_EVENT, Animator, advanceAnimator, animationSystem, clipDuration, playAnimator, type AnimatorData, type Clip } from '../src/animation/animation'
-import { Emitter, ParticleSim, PRESETS, configOf, particlesOf, particleSystem } from '../src/particles/particles'
+import { Emitter, ParticleSim, PRESETS, configOf, particleCount, particlesOf, particleSystem } from '../src/particles/particles'
 import { Text, buildFrame, compareItems, sortKey, type FrameItem } from '../src/render/render'
 import { Position, Visual, createWorld, defineScene } from '../src/world'
 import { Camera, activeCamera } from '../src/camera/camera'
@@ -129,9 +129,9 @@ describe('particles', () => {
     })
     const w = createWorld(scene, { seed: 3 })
     w.step()
-    expect(w.blackboard.get('particles')).toBe(0) // 30/s × 1/60 s = 0.5 → 累计器未满 1
+    expect(particleCount(w)).toBe(0) // 30/s × 1/60 s = 0.5 → 累计器未满 1
     for (let i = 0; i < 39; i++) w.step() // 共 40 tick → 20 个（寿命 ≥ 0.8s = 48 tick，尚无死亡）
-    expect(w.blackboard.get('particles')).toBe(20)
+    expect(particleCount(w)).toBe(20)
     const list = particlesOf(w)
     expect(list).toHaveLength(3) // 三个发射器各一个 sim（含不发射的）
     expect(list.map((p) => p.sim.count).sort((a, b) => a - b)).toEqual([0, 0, 20])
@@ -154,7 +154,7 @@ describe('particles', () => {
     w.despawn(dead)
     w.step()
     expect(particlesOf(w)).toHaveLength(2)
-    expect(w.blackboard.get('particles')).toBe(0)
+    expect(particleCount(w)).toBe(0)
   })
 })
 

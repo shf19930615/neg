@@ -135,7 +135,8 @@ async function loadProjectInto(project: Project, bust?: number): Promise<void> {
     }
     project.schemas = schemas
     project.content = loadDataDir(resolve(dir, cfg.dataDir), schemas)
-    project.constraints = demo.constraints ?? pickSingle<Constraints>(demoMod, 'constraints')
+    // 约束按约定在 design/constraints.ts（demo.ts 不 import 它：它依赖 core-api，不能进浏览器包）
+    project.constraints = demo.constraints ?? pickSingle<Constraints>(demoMod, 'constraints') ?? pickSingle<Constraints>(await loadModule(resolve(dir, cfg.constraints), bust), 'constraints')
     project.components = [...(demo.components ?? []), ...(Array.isArray(demoMod['components']) ? (demoMod['components'] as ComponentDefBase[]) : [])]
   } else {
     const scenesMod = await loadModule(resolve(dir, cfg.scenes), bust)

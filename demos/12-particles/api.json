@@ -3,8 +3,8 @@
   "modules": [
     "particles"
   ],
-  "total": 8,
-  "covered": 8,
+  "total": 9,
+  "covered": 9,
   "exports": [
     {
       "module": "particles",
@@ -54,6 +54,15 @@
     {
       "module": "particles",
       "name": "configOf",
+      "kind": "value",
+      "coveredIn": [
+        "12-particles"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "particles",
+      "name": "particleCount",
       "kind": "value",
       "coveredIn": [
         "12-particles"
