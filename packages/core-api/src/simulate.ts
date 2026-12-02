@@ -1,4 +1,4 @@
-import type { SceneDef } from '@neg/engine'
+import type { ComponentDefBase, SceneDef } from '@neg/engine'
 import { runHeadless, type RunOptions } from './runner'
 import { resolveBot, type Bot } from './bots'
 import { formatValidationMarkdown, type ValidationResultLike } from './format'
@@ -19,6 +19,7 @@ export interface SimulateOptions {
   ticks?: number
   stopWhen?: RunOptions['stopWhen']
   data?: Record<string, unknown>
+  components?: readonly ComponentDefBase[]
 }
 
 export type Scalar = number | boolean | string
@@ -112,7 +113,7 @@ export function simulate(opts: SimulateOptions): SimulateResult {
     const bot = resolveBot(opts.bots, name)
     const summaries: RunSummary[] = []
     for (let i = 0; i < runs; i++) {
-      const r = runHeadless({ scene: opts.scene, sceneKey: opts.sceneKey, projectName: opts.projectName, data: opts.data, seed: seedStart + i, ticks, bot, stopWhen: opts.stopWhen })
+      const r = runHeadless({ scene: opts.scene, sceneKey: opts.sceneKey, projectName: opts.projectName, data: opts.data, seed: seedStart + i, ticks, bot, stopWhen: opts.stopWhen, components: opts.components })
       summaries.push({ seed: r.seed, bot: r.bot ?? name, ticks: r.ticks, stoppedEarly: r.stoppedEarly, hash: r.hash, entities: r.entities, blackboard: r.blackboard, eventCounts: r.eventCounts, collisionPairs: r.collisionPairs })
       for (const k of Object.keys(r.blackboard)) metrics.add(k)
     }

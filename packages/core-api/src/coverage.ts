@@ -304,7 +304,7 @@ export function formatCoverage(result: CoverageResult): string {
     const mark = m.ok ? '✓' : '✗'
     const owners = m.owners.length > 0 ? m.owners.join(',') : '(无 demo 认领)'
     lines.push(`  ${mark} ${m.module}  ${m.covered}/${m.total}${m.ignored > 0 ? ` (+${m.ignored} ignored)` : ''}  ← ${owners}`)
-    const wholeModuleIgnored = m.ignored > 0 && m.ignored === m.total
+    const wholeModuleIgnored = m.ignored > 0 && m.covered === 0
     if (wholeModuleIgnored) {
       lines.push(`      ~ 整模块豁免：${m.exports[0]?.ignoreReason ?? ''}`)
       continue

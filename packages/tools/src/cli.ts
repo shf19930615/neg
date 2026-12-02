@@ -101,7 +101,7 @@ async function main(): Promise<void> {
       const scene = getScene(p, local.scene ?? defaultSceneKey(p))
       const bot = local.bot ? p.bots[local.bot] : null
       if (local.bot && !bot) throw new Error(`unknown bot "${local.bot}"; known: ${Object.keys(p.bots).join(', ') || '(none)'}`)
-      const r = runHeadless({ scene, sceneKey: local.scene ?? defaultSceneKey(p), projectName: p.name, data: p.content, seed: local.seed, ticks: local.ticks, bot, hashEvery: local.hashEvery, eventTail: local.eventTail, record: local.record !== undefined })
+      const r = runHeadless({ scene, sceneKey: local.scene ?? defaultSceneKey(p), projectName: p.name, data: p.content, components: p.components, seed: local.seed, ticks: local.ticks, bot, hashEvery: local.hashEvery, eventTail: local.eventTail, record: local.record !== undefined })
       if (typeof local.record === 'string') writeJson(local.record, r.record)
       emit(r)
     })
@@ -122,7 +122,7 @@ async function main(): Promise<void> {
       const key = local.scene ?? defaultSceneKey(p)
       const bot = local.bot ? p.bots[local.bot] : null
       if (local.bot && !bot) throw new Error(`unknown bot "${local.bot}"`)
-      emit(inspectRun({ scene: getScene(p, key), sceneKey: key, projectName: p.name, data: p.content, seed: local.seed, tick: local.tick, query: local.query, limit: local.limit, bot }))
+      emit(inspectRun({ scene: getScene(p, key), sceneKey: key, projectName: p.name, data: p.content, components: p.components, seed: local.seed, tick: local.tick, query: local.query, limit: local.limit, bot }))
     })
 
   // ── replay ───────────────────────────────────────────────────────────────
@@ -136,7 +136,7 @@ async function main(): Promise<void> {
       const p = await loadProject(projectDir(o))
       const key = local.scene ?? defaultSceneKey(p)
       const record = JSON.parse(readFileSync(local.file, 'utf8')) as Parameters<typeof replayRecord>[1]
-      emit(replayRecord(getScene(p, key), record, { data: p.content }))
+      emit(replayRecord(getScene(p, key), record, { data: p.content, components: p.components }))
     })
 
   // ── probe ────────────────────────────────────────────────────────────────
@@ -152,7 +152,7 @@ async function main(): Promise<void> {
       for (const d of dirs) {
         const p = await loadProject(d.dir)
         if (!p.demo) throw new Error(`${d.dir} has no demo.ts`)
-        const report = runDemoProbes(p.demo, { data: p.content })
+        const report = runDemoProbes(p.demo, { data: p.content, components: p.components })
         ok &&= report.ok
         reports.push(report)
       }
@@ -178,7 +178,7 @@ async function main(): Promise<void> {
       const key = local.scene ?? defaultSceneKey(p)
       const names = local.bots ?? Object.keys(p.bots)
       if (names.length === 0) throw new Error('project has no bots')
-      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs: local.runs, ticks: local.ticks, seedStart: local.seedStart, data: p.content })
+      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs: local.runs, ticks: local.ticks, seedStart: local.seedStart, data: p.content, components: p.components })
       const written = writeSimulateReport(o.root, result, p.demo?.id ?? key)
       emit({ ok: true, report: written.json, markdown: written.md, bots: result.bots.map((b) => ({ bot: b.bot, stats: b.stats })), maxTicks: result.maxTicks, runsPerBot: result.runsPerBot })
     })

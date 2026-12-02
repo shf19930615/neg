@@ -1,0 +1,325 @@
+{
+  "demo": "01-core",
+  "modules": [
+    "core"
+  ],
+  "total": 35,
+  "covered": 35,
+  "exports": [
+    {
+      "module": "core",
+      "name": "ALL_LAYERS",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "Accumulator",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "EventBus",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "EventHandler",
+      "kind": "type",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "FIXED_DT",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "GameEvent",
+      "kind": "type",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "HashState",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "Layered",
+      "kind": "type",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "Rect",
+      "kind": "type",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "Rng",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "RngStreams",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "TAU",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "Vec2",
+      "kind": "type",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "add",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "approxEq",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "clamp",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "damp",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "dist",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "dot",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "hashString",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "hashString64",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "layer",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "len",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "lerp",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "masksMatch",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "rectContains",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "rectFromCenter",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "rectsOverlap",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "scale",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "secToTick",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "sign",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "stableStringify",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "sub",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "tickToSec",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "core",
+      "name": "v2",
+      "kind": "value",
+      "coveredIn": [
+        "01-core"
+      ],
+      "ignored": false
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-export type HudRow = [label: string, value: string | number]
+export type HudRow = [label: string, value: string | number | boolean | null]
 
 const cache = new Map<string, string>()
 
@@ -15,7 +15,7 @@ export function renderHud(el: HTMLElement, rows: HudRow[]): void {
       row.innerHTML = `<span class="hud-label"></span><span class="hud-value"></span>`
       el.appendChild(row)
     }
-    const text = typeof value === 'number' ? String(Math.round(value * 1000) / 1000) : value
+    const text = typeof value === 'number' ? String(Math.round(value * 1000) / 1000) : value === null ? '-' : String(value)
     if (cache.get(id) !== text) {
       cache.set(id, text)
       ;(row.querySelector('.hud-label') as HTMLElement).textContent = label

@@ -1,0 +1,14 @@
+orbiter:
+  components:
+    Position: { x: 0, y: 0 }
+    Velocity: { vx: 0, vy: 0 }
+    Collider: { shape: circle, r: 4, layer: 1, mask: 0 }
+    Visual: { key: orbiter, z: 2 }
+    Tag: { value: orbiter }
+    Orbit: { ring: 0, phase: 0, radius: 60, speed: 1 }
+follower:
+  components:
+    Position: { x: 200, y: 150 }
+    Velocity: { vx: 0, vy: 0 }
+    Visual: { key: follower, z: 5 }
+    Tag: { value: follower }

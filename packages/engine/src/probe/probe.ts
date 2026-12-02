@@ -1,8 +1,10 @@
 import type { GameEvent } from '../core/events'
 import type { ButtonName, PointerInput, PartialInput } from '../input/input'
+import { stableStringify } from '../core/hash'
+import { isPlainData } from '../world/world'
 import { createWorld } from '../world/scene'
 import { Tag } from '../world/components'
-import type { SceneDef, World } from '../world'
+import type { ComponentDefBase, SceneDef, World } from '../world'
 
 /**
  * probe = 可执行的场景脚本：setup → 按 tick 注入脚本化输入 → 逐步推进 → expect 断言。
@@ -30,6 +32,8 @@ export interface ProbeContext {
   scene: SceneDef
   seed?: number
   data?: Record<string, unknown>
+  /** 项目定义的组件（工具层转交，保证 spawnFrom 模板可用） */
+  components?: readonly ComponentDefBase[]
   /** 提前停止条件（默认 scene.isOver） */
   stopWhen?: (world: World) => boolean
 }
@@ -122,7 +126,7 @@ class ScriptDriver {
 
 export function runProbe<S>(probe: Probe<S>, ctx: ProbeContext): ProbeResult {
   const seed = probe.seed ?? ctx.seed ?? 0
-  const world = createWorld(ctx.scene, { seed, data: ctx.data })
+  const world = createWorld(ctx.scene, { seed, data: ctx.data, components: ctx.components })
   const events: GameEvent[] = []
   const pairs = new Map<string, number>()
   world.events.onAny((e: GameEvent) => {
@@ -222,11 +226,13 @@ function makeTools(
   const push = (ok: boolean, label: string, detail?: string): void => {
     out.push(ok ? { ok, label } : { ok, label, detail })
   }
-  const fmt = (v: unknown): string => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v))
+  const fmt = (v: unknown): string => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : typeof v === 'object' && v !== null ? stableStringify(v) : String(v))
+  // eq：纯数据（数组/对象）按深度比较，其余按 Object.is
+  const same = (a: unknown, e: unknown): boolean => (isPlainData(a) && isPlainData(e) ? stableStringify(a) === stableStringify(e) : Object.is(a, e))
   return {
     world,
     events,
-    eq: (a, e, l) => push(Object.is(a, e) || a === e, l, `expected ${fmt(e)}, got ${fmt(a)}`),
+    eq: (a, e, l) => push(same(a, e), l, `expected ${fmt(e)}, got ${fmt(a)}`),
     near: (a, e, eps, l) => push(Math.abs(a - e) <= eps, l, `expected ${fmt(e)} ± ${eps}, got ${fmt(a)}`),
     gt: (a, e, l) => push(a > e, l, `expected > ${fmt(e)}, got ${fmt(a)}`),
     gte: (a, e, l) => push(a >= e, l, `expected >= ${fmt(e)}, got ${fmt(a)}`),

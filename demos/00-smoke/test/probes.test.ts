@@ -9,7 +9,7 @@ describe('00-smoke probes', () => {
     const p = await loadProject(DIR)
     expect(p.kind).toBe('demo')
     expect(p.demo?.id).toBe('00-smoke')
-    const report = runDemoProbes(p.demo!, { data: p.content })
+    const report = runDemoProbes(p.demo!, { data: p.content, components: p.components })
     expect(report.ok).toBe(true)
     expect(report.probes.length).toBeGreaterThanOrEqual(2)
     for (const r of report.probes) expect(r.deterministic).toBe(true)

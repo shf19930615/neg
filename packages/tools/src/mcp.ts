@@ -105,7 +105,7 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
       const key = scene ?? defaultSceneKey(p)
       const b = bot ? p.bots[bot] : null
       if (bot && !b) throw new Error(`unknown bot "${bot}"`)
-      return text(runHeadless({ scene: getScene(p, key), sceneKey: key, projectName: p.name, data: p.content, seed, ticks, bot: b ?? null, hashEvery, eventTail, record }))
+      return text(runHeadless({ scene: getScene(p, key), sceneKey: key, projectName: p.name, data: p.content, components: p.components, seed, ticks, bot: b ?? null, hashEvery, eventTail, record }))
     },
   )
 
@@ -127,7 +127,7 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
       const key = scene ?? defaultSceneKey(p)
       const b = bot ? p.bots[bot] : null
       if (bot && !b) throw new Error(`unknown bot "${bot}"`)
-      return text(inspectRun({ scene: getScene(p, key), sceneKey: key, projectName: p.name, data: p.content, seed, tick, query, limit, bot: b }))
+      return text(inspectRun({ scene: getScene(p, key), sceneKey: key, projectName: p.name, data: p.content, components: p.components, seed, tick, query, limit, bot: b }))
     },
   )
 
@@ -139,7 +139,7 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
       const key = scene ?? defaultSceneKey(p)
       const rec = record ?? (file ? JSON.parse(readFileSync(file, 'utf8')) : null)
       if (!rec) throw new Error('provide `record` (object) or `file`')
-      return text(replayRecord(getScene(p, key), rec as InputRecord, { data: p.content }))
+      return text(replayRecord(getScene(p, key), rec as InputRecord, { data: p.content, components: p.components }))
     },
   )
 
@@ -151,13 +151,13 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
         const out = []
         for (const d of listDemos(rootDir)) {
           const p = await loadProject(d.dir)
-          if (p.demo) out.push(runDemoProbes(p.demo, { data: p.content }))
+          if (p.demo) out.push(runDemoProbes(p.demo, { data: p.content, components: p.components }))
         }
         return text({ ok: out.every((r) => r.ok), reports: out })
       }
       const p = await load({ demo, project })
       if (!p.demo) throw new Error('project has no demo.ts')
-      return text(runDemoProbes(p.demo, { data: p.content }))
+      return text(runDemoProbes(p.demo, { data: p.content, components: p.components }))
     },
   )
 
@@ -169,7 +169,7 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
       const key = defaultSceneKey(p)
       const names = bots ?? Object.keys(p.bots).join(',')
       if (!names) throw new Error('project has no bots')
-      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs, ticks, seedStart, data: p.content })
+      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs, ticks, seedStart, data: p.content, components: p.components })
       const written = writeSimulateReport(rootDir, result, p.demo?.id ?? key)
       return text({ report: written.json, markdown: written.md, bots: result.bots.map((b) => ({ bot: b.bot, stats: b.stats })), maxTicks: result.maxTicks, runsPerBot: result.runsPerBot })
     },
@@ -248,7 +248,7 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
       const key = scene ?? defaultSceneKey(p)
       const b = bot ? p.bots[bot] : null
       if (bot && !b) throw new Error(`unknown bot "${bot}"`)
-      const world = createProjectWorld(getScene(p, key), seed ?? 0, p.content)
+      const world = createProjectWorld(getScene(p, key), seed ?? 0, p.content, p.components)
       const id = `s${++sessionCounter}`
       sessions.set(id, { world, project: p, bot: b ?? null, botRng: b ? new Rng(botSeed(b.name, seed ?? 0)) : null, snapshot: null })
       return text({ sessionId: id, scene: key, tick: world.tick, hash: world.hash(), bot: bot ?? null })

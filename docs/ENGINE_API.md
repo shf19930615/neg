@@ -112,7 +112,7 @@ type ScriptedInput = { f, type:'key', button, phase } | { f, type:'pointer', id,
 runProbe(probe, { scene, seed?, data?, stopWhen? }): ProbeResult
 runProbeTwice(probe, ctx): { a, b, deterministic }
 formatProbeReport(r)
-interface AssertTools { world; events; eq near gt gte lt lte between truthy falsy hashEquals noErrors
+interface AssertTools { world; events; eq（纯数据深度比较） near gt gte lt lte between truthy falsy hashEquals noErrors
                         eventCount(type, filter?) countAtLeast countAtMost collisionPairCount(tagA, tagB) }
 ```
 

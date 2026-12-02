@@ -1,4 +1,4 @@
-import { runProbeTwice, type Probe, type ProbeTwiceResult, type SceneDef } from '@neg/engine'
+import { runProbeTwice, type ComponentDefBase, type Probe, type ProbeTwiceResult, type SceneDef } from '@neg/engine'
 import type { Bot } from './bots'
 import type { Constraints } from './constraints'
 
@@ -14,6 +14,8 @@ export interface DemoDef {
   modules: string[]
   /** 额外计入 API 覆盖率的源码文件（相对本 demo 目录）。harness demo 用它认领 _shared 里的壳。 */
   includes?: string[]
+  /** demo 定义的组件（工具层创建 World 时显式注册 —— tsx 加载的项目与工具层可能持有不同的引擎实例） */
+  components?: readonly ComponentDefBase[]
   scene: SceneDef
   /** VisualRegistry（纯数据；类型来自 @neg/render-pixi，core-api 不依赖它） */
   view?: Record<string, unknown>
@@ -34,9 +36,10 @@ export interface DemoProbeReport {
 }
 
 /** 跑 demo 的全部 probes，每个跑两遍比对哈希（确定性回归）。 */
-export function runDemoProbes(demo: DemoDef, opts: { data?: Record<string, unknown>; seed?: number } = {}): DemoProbeReport {
+export function runDemoProbes(demo: DemoDef, opts: { data?: Record<string, unknown>; seed?: number; components?: readonly ComponentDefBase[] } = {}): DemoProbeReport {
   const probes = demo.probes ?? []
-  const results = probes.map((p) => runProbeTwice(p, { scene: demo.scene, data: opts.data, seed: opts.seed }))
+  const components = opts.components ?? demo.components
+  const results = probes.map((p) => runProbeTwice(p, { scene: demo.scene, data: opts.data, seed: opts.seed, components }))
   return {
     id: demo.id,
     ok: results.every((r) => r.a.ok && r.b.ok && r.deterministic),

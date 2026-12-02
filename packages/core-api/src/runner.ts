@@ -1,5 +1,5 @@
 import {
-  Tag, createWorld, isEmptyInput, clonePartial, Rng, type GameEvent, type PartialInput, type SceneDef, type World,
+  Tag, createWorld, isEmptyInput, clonePartial, Rng, type ComponentDefBase, type GameEvent, type PartialInput, type SceneDef, type World,
 } from '@neg/engine'
 import { botSeed, findSelf, type Bot, type BotContext } from './bots'
 
@@ -20,6 +20,7 @@ export interface RunOptions {
   record?: boolean
   stopWhen?: (world: World) => boolean
   eventTail?: number
+  components?: readonly ComponentDefBase[]
   /** 运行结束后回调活世界（inspect 导出用；不要跨命令持有） */
   onWorld?: (world: World) => void
 }
@@ -56,13 +57,13 @@ export interface RunResult {
   record?: InputRecord
 }
 
-export function createProjectWorld(scene: SceneDef, seed: number, data?: Record<string, unknown>): World {
-  return createWorld(scene, { seed, data })
+export function createProjectWorld(scene: SceneDef, seed: number, data?: Record<string, unknown>, components?: readonly ComponentDefBase[]): World {
+  return createWorld(scene, { seed, data, components })
 }
 
 export function runHeadless(opts: RunOptions): RunResult {
   const seed = opts.seed ?? 0
-  const world = createProjectWorld(opts.scene, seed, opts.data)
+  const world = createProjectWorld(opts.scene, seed, opts.data, opts.components)
   const bot = opts.bot ?? null
   const ctx: BotContext | null = bot ? { rng: new Rng(botSeed(bot.name, seed)), skill: bot.skill ?? 0.5, tick: 0 } : null
   if (bot?.reset && ctx) bot.reset({ rng: ctx.rng, skill: ctx.skill })
@@ -142,8 +143,8 @@ export interface ReplayResult {
 }
 
 /** 回放录制输入：不跑 bot，只按 tick 注入记录的 PartialInput。任一检查点不一致 → divergedAt。 */
-export function replayRecord(scene: SceneDef, record: InputRecord, opts: { stopAtDivergence?: boolean; data?: Record<string, unknown> } = {}): ReplayResult {
-  const world = createProjectWorld(scene, record.seed, opts.data)
+export function replayRecord(scene: SceneDef, record: InputRecord, opts: { stopAtDivergence?: boolean; data?: Record<string, unknown>; components?: readonly ComponentDefBase[] } = {}): ReplayResult {
+  const world = createProjectWorld(scene, record.seed, opts.data, opts.components)
   const checkpoints: ReplayResult['checkpoints'] = []
   let divergedAt: number | null = null
   const byTick = new Map<number, PartialInput>()

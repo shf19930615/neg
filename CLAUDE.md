@@ -68,7 +68,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **加引擎模块**：`packages/engine/src/<m>/`（index.ts 只导出 demo 能触及的 API）→ `node tools/gen-demo.mjs NN-name "标题" <m>` → 写 demo / probes / tests → `neg coverage --write` → 删掉 `coverage.ignore.json` 里对应条目。
 - **加组件**：`defineComponent<T>('Name', 默认值工厂)`；内置组件用 `defineBuiltin`（仅在 engine 内）。组件数据必须是 JSON 可往返的纯数据。
 - **加系统**：`defineSystem(stage, 'Name', (world, dt) => ...)` 放进场景 `systems`（同 stage 内顺序即执行顺序）。
-- **加 demo**：`demos/<NN-name>/`（demo.ts / bots.ts / probes.ts / view.ts / content.ts / data / web/main.ts / index.html / test / README），在 `_shared/demos.ts` 与 `_shared/schemas.ts` 各登记一行。
+- **加 demo**：`demos/01-core` 是模板（demo.ts / bots.ts / probes.ts / view.ts / content.ts / data / web/main.ts / index.html / test / README）；**demo.ts 必须导出 `components = [...]`**（工具层创建 World 时显式注册）；在 `_shared/demos.ts` 与 `_shared/schemas.ts` 各登记一行。
 - **加 / 改数值**：只改 `data/*.yaml`；改完跑 `neg probe` + `neg simulate` + `neg validate`。
 - **改引擎**：必须有对应单元测试；任何会让既有哈希失效的改动要同步更新 demo 测试期望并说明原因。
 - **CLI 与 MCP 共用 core-api**，不要让两边行为分叉；MCP 的 stdout 是传输通道，日志只能写 stderr。
@@ -84,5 +84,6 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 
 ## 当前状态
 
+- **B1 ✓ 01-core**：core 35/35； 改为纯数据深度比较；demo 须导出 `components`（tsx 加载的项目与工具层可能持有不同引擎实例，显式转交）
 - **B0 ✓ 脚手架 + 纪律 + 工具链 + harness**：engine 骨架（core/input/world/probe）、content、platform、render-pixi、core-api、tools（CLI + MCP + 截图 + visual-diff）；`demos/00-smoke`；分层反证 45/45；浏览器截图哈希 = 无头哈希；pixelmatch 差异 0。
 - 下一步：B1 `01-core`，B2 `02-world`（含 probe 模块），B3 input/screen/ui …… 见 `docs/ARCHITECTURE.md §路线图`。

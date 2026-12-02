@@ -1,4 +1,4 @@
-import type { World } from '@neg/engine'
+import type { ComponentDefBase, World } from '@neg/engine'
 import { runHeadless } from './runner'
 import type { Bot } from './bots'
 
@@ -18,6 +18,7 @@ export interface InspectOptions {
   limit?: number
   bot?: Bot | null
   data?: Record<string, unknown>
+  components?: readonly ComponentDefBase[]
 }
 
 export interface InspectResult {
@@ -42,7 +43,7 @@ export function inspectRun(opts: InspectOptions): InspectResult {
   const holder: { world: World | null } = { world: null }
   const r = runHeadless({
     scene: opts.scene, sceneKey: opts.sceneKey, projectName: opts.projectName, data: opts.data,
-    seed: opts.seed ?? 0, ticks: tick, bot: opts.bot ?? null, stopWhen: () => false,
+    seed: opts.seed ?? 0, ticks: tick, bot: opts.bot ?? null, stopWhen: () => false, components: opts.components,
     onWorld: (w) => { holder.world = w },
   })
   const rowsAll = holder.world ? holder.world.dump(names, limit + 1) : []

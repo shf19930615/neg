@@ -20,6 +20,8 @@ export interface WorldOptions {
   data?: Record<string, unknown>
   eventLogSize?: number
   maxEventsPerTick?: number
+  /** 显式注册的组件（工具层从项目自己的引擎实例里读出来转交；同名覆盖内置） */
+  components?: readonly ComponentDefBase[]
 }
 
 export interface EntityTemplate {
@@ -107,6 +109,7 @@ export class World {
     this.events = new EventBus(() => this.tick, opts.eventLogSize ?? 1024, opts.maxEventsPerTick ?? 10_000)
     this.data = new DataStore(opts.data)
     for (const d of registeredComponents()) this.registry.set(d.name, d as AnyComponentFactory)
+    for (const d of opts.components ?? []) this.registry.set(d.name, d as AnyComponentFactory)
     this.systemsByStage = { pre: [], sim: [], post: [], cleanup: [] }
     for (const s of opts.systems ?? []) this.systemsByStage[s.stage].push(s)
     opts.setup?.(this)

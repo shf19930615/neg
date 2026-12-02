@@ -162,8 +162,8 @@ const DIR = fileURLToPath(new URL('..', import.meta.url))
 describe('${id} probes', () => {
   it('全部 probe 通过且两次哈希一致', async () => {
     const p = await loadProject(DIR)
-    const report = runDemoProbes(p.demo!, { data: p.content })
-    expect(report.ok, JSON.stringify(report.probes.map((r) => r.a.assertions.concat(r.a.errors)))).toBe(true)
+    const report = runDemoProbes(p.demo!, { data: p.content, components: p.components })
+    expect(report.ok, JSON.stringify(report.probes.map((r) => ({ id: r.a.id, assertions: r.a.assertions, errors: r.a.errors })))).toBe(true)
   })
 })
 `)
@@ -171,7 +171,7 @@ describe('${id} probes', () => {
 write('README.md', `# ${id} — ${title}\n\n覆盖模块：${modules.map((m) => '`' + m + '`').join('、')}。\n\n- 浏览器：\`neg dev --demo ${id}\`\n- 无头：\`neg probe --demo ${id}\`\n- 截图：\`neg screenshot --demo ${id}\` / \`neg visual-diff --demo ${id} --update\`\n\nAPI 覆盖表由 \`neg coverage --write\` 生成到 \`api.json\`。\n`)
 
 // 登记
-const varName = id.replace(/[^a-zA-Z0-9]/g, '_')
+const varName = 'd_' + id.replace(/[^a-zA-Z0-9]/g, '_')
 const demosFile = join(root, 'demos', '_shared', 'demos.ts')
 let demosSrc = readFileSync(demosFile, 'utf8')
 demosSrc = demosSrc.replace("import type { DemoDef } from '@neg/core-api'", `import { demo as ${varName} } from '../${id}/demo'\nimport type { DemoDef } from '@neg/core-api'`)

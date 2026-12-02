@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { tsImport } from 'tsx/esm/api'
 import { loadDataDir, type SchemaMap } from '@neg/content'
+import type { ComponentDefBase } from '@neg/engine'
 import type { Constraints } from './constraints'
 import type { Bot } from './bots'
 import type { DemoDef } from './demos'
@@ -34,6 +35,8 @@ export interface Project {
   schemas: SchemaMap
   constraints: Constraints | null
   demo: DemoDef | null
+  /** 项目定义的组件（demo.ts / src/components.ts 导出），创建 World 时显式注册 */
+  components: ComponentDefBase[]
   version: number
 }
 
@@ -100,6 +103,7 @@ export async function loadProject(dir: string): Promise<Project> {
     schemas: {},
     constraints: null,
     demo: null,
+    components: [],
     version: 0,
   }
   await loadProjectInto(project)
@@ -127,6 +131,7 @@ async function loadProjectInto(project: Project, bust?: number): Promise<void> {
     project.schemas = schemas
     project.content = loadDataDir(resolve(dir, cfg.dataDir), schemas)
     project.constraints = demo.constraints ?? pickSingle<Constraints>(demoMod, 'constraints')
+    project.components = [...(demo.components ?? []), ...(Array.isArray(demoMod['components']) ? (demoMod['components'] as ComponentDefBase[]) : [])]
   } else {
     const scenesMod = await loadModule(resolve(dir, cfg.scenes), bust)
     if (!scenesMod) throw new Error(`scenes module not found: ${resolve(dir, cfg.scenes)} (or add ${cfg.demo})`)
@@ -138,6 +143,8 @@ async function loadProjectInto(project: Project, bust?: number): Promise<void> {
     project.schemas = pickSingle<SchemaMap>(contentMod, 'schemas') ?? {}
     project.content = loadDataDir(resolve(dir, cfg.dataDir), project.schemas)
     project.constraints = pickSingle<Constraints>(await loadModule(resolve(dir, cfg.constraints), bust), 'constraints')
+    const compMod = await loadModule(resolve(dir, cfg.components), bust)
+    project.components = Array.isArray(compMod?.['components']) ? (compMod!['components'] as ComponentDefBase[]) : []
   }
   project.version++
 }

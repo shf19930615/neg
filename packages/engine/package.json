@@ -7,13 +7,35 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./core": { "types": "./dist/core/index.d.ts", "import": "./dist/core/index.js" },
-    "./input": { "types": "./dist/input/index.d.ts", "import": "./dist/input/index.js" },
-    "./world": { "types": "./dist/world/index.d.ts", "import": "./dist/world/index.js" },
-    "./probe": { "types": "./dist/probe/index.d.ts", "import": "./dist/probe/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js",
+      "default": "./dist/core/index.js"
+    },
+    "./input": {
+      "types": "./dist/input/index.d.ts",
+      "import": "./dist/input/index.js",
+      "default": "./dist/input/index.js"
+    },
+    "./world": {
+      "types": "./dist/world/index.d.ts",
+      "import": "./dist/world/index.js",
+      "default": "./dist/world/index.js"
+    },
+    "./probe": {
+      "types": "./dist/probe/index.d.ts",
+      "import": "./dist/probe/index.js",
+      "default": "./dist/probe/index.js"
+    }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
