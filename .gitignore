@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+*.log
+.DS_Store
+Thumbs.db
+
+# reports: 只提交视觉回归基线，其余（截图/报告/差异图）是本地产物
+reports/*
+!reports/.gitkeep
+!reports/baseline/
+reports/baseline/tmp-*

@@ -1,0 +1,26 @@
+{
+  "name": "@neg/render-pixi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "neg L1 表现层：Renderer 接口的 PixiJS v7 实现（形状 / 精灵 / 文字 / 插值 / 屏幕空间层 / fx）",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@neg/engine": "workspace:*",
+    "@neg/platform": "workspace:*",
+    "pixi.js": "catalog:"
+  },
+  "devDependencies": {
+    "tsup": "catalog:",
+    "typescript": "catalog:"
+  }
+}

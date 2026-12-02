@@ -1,0 +1,99 @@
+# neg 架构设计文档
+
+版本 0.1 · 状态：B0 完成 · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
+
+## 0. 一句话
+
+一个 **AI 可独立操作的 2D 游戏引擎**（无头、确定性、全状态可观测、数据驱动），验收单位是 **demo**：每个引擎模块有一个可运行 demo，覆盖该模块全部公开 API，由工具强制。
+
+## 1. 三个前代各取什么
+
+| 前代 | 取 | 不取 |
+|---|---|---|
+| ege | "每个模块一个 demo"的验收方式；Autopilot 式无头验收；实战红线 | 约束靠 README 自觉；工作流三度重写；design.db 过度工程 |
+| eg | 分层由类型系统强制 + 反证；确定性哈希；场景脚本（→ probe）；"没被使用的代码不许存在" | 自研渲染器；内嵌 LLM agent 循环（Critic 死代码） |
+| ge | 无头 L0 + Renderer 接口 + PixiJS；CLI + MCP；设计约束即代码；YAML+zod 内容层；文档诚实 | 约束只到 tsconfig（Math.random 漏网）；平衡闭环跑在有 bug 的游戏上指标全绿 |
+
+## 2. 分层与强制
+
+```
+demos/<id>/            L0 逻辑（demo/bots/probes/view/content/test）+ web/*.ts（DOM）
+packages/tools         L4  neg CLI · MCP server · screenshot(Playwright) · visual-diff(pixelmatch) · dev
+packages/core-api      L4  loadProject(tsx) · runHeadless · replay · bots · probes · simulate · constraints · coverage
+packages/platform      L3  Platform 接口 · WebPlatform · FixedStepLoop · startGame
+packages/content       L2  YAML → zod → 数据表 · negContent vite 插件（热重载）
+packages/render-pixi   L1  Renderer 接口的 PixiJS v7 实现（形状/精灵/文字；插值；屏幕空间层）
+packages/engine        L0  零依赖：core · input · world · probe ·（后续 collision physics tilemap camera tween animation particles render audio assets）
+```
+
+依赖只能向下。**三道防线**（`pnpm verify:layering` 45 项反证，每一类违规都必须"失败得正确"）：
+
+1. **tsconfig**：L0 工程 `lib: [ES2022]`（无 dom）、`types: []`、独立 `tsconfig.test.json`（测试不能用同一个 project —— `@types/node` 会泄漏进 src，这条是反证跑出来的）。效果：`document/window/fetch/console/process/Buffer/setTimeout/performance/node:fs/@neg/platform` 在 L0 全是"不存在的名字"。
+2. **eslint**：`no-restricted-properties`（`Math.random/Date.now/performance.now`，tsconfig 挡不住）+ `no-restricted-globals`（DOM/定时器）+ `no-restricted-imports`（engine 禁一切 `@neg/*`；逻辑层禁表现层**值**导入，`allowTypeImports`）。表现层/平台层可用 DOM 但仍禁非确定性 —— 合法破例必须 `eslint-disable-next-line` 并写理由。
+3. **反证**：`tools/verify-layering.mjs` 用 TypeScript 编译器 API 在**内存**里放虚拟探针（不往源码树写文件），只看探针文件的 diagnostics；ESLint 用 `lintText` 对字符串断言。还包含"应通过"用例，诚实记录每层的边界。
+
+## 3. 确定性契约
+
+- 固定 dt = 1/60；逻辑只走 `world.tick`；`Accumulator` 把帧时间转成步数（追帧上限 5，epsilon 防 16.7ms 抖动帧漏步）。
+- 随机只经 `world.rng.stream(name)`（mulberry32，命名流，`snapshot/restore`）。
+- `world.hash()`：tick + 实体（id 升序、组件名排序，`stableStringify`）+ blackboard 纯数据 + 全部 rng 流状态 → 16 hex。
+- 同运行时内同 seed + 同输入 → 哈希逐 tick 一致（`neg probe` 每个场景跑两遍比对；`replayRecord` 校验检查点）。跨 Node↔Chromium 不保证（`Math.sin/cos` 1 ulp）；B0 实测 00-smoke 浏览器截图哈希 = 无头哈希（该场景无三角函数）。
+- **快照**：`snapshot/restore` 覆盖 ECS 存储、blackboard 纯数据、rng、tick、nextId、输入、data；不含闭包（事件 handler / 系统内部状态）。要可回滚的逻辑状态必须进组件或 blackboard（硬规则 6）。
+- bot 随机：`hashString(bot.name) ^ seed ^ 0x9e3779b9`，浏览器 `startGame` 与无头 `runHeadless` 同一派生 → 同 seed 截图与运行一致。
+
+## 4. 组件以名字为身份
+
+`defineComponent(name, defaults)` 的工厂**就是** def，名字是身份。原因：CLI/MCP 用 tsx 运行时加载项目源码，工具层与项目可能拿到不同的模块实例；按名字存储让 `spawnFrom('rect')` 的 yaml 模板与内置组件在任何加载方式下一致。全局注册表只追加、同名后者覆盖（热重载语义）；每个 World 创建时拷贝一份。内置名保留。
+
+## 5. 系统管线
+
+```
+snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post →（碰撞：B4）→ events.flush → cleanup → despawn.flush → tick++
+```
+
+`spawn` 立即生效；`despawn` 延迟到 tick 末（之后 `alive()` 立即 false）。`query` 迭代最小存储、按插入顺序；规则：回调内不改结构（硬规则 8）。
+
+## 6. demo × 覆盖率主线
+
+- `demos/<NN-name>/demo.ts` 导出 `DemoDef { id, title, modules, includes?, scene, view, bots, probes, constraints?, screenshot }`。
+- 一个 demo 既是**浏览器页**（`_shared/web/shell.ts`：WebPlatform + PixiRenderer + startGame + HUD + "API 覆盖"面板 + `window.__neg` 调试句柄），也是**无头场景**（`neg probe` / `neg run` / `neg inspect` / `neg simulate`），还有**截图基线**（`neg visual-diff`）。
+- **覆盖率强制**（`@neg/core-api/coverage.ts`）：TS 编译器 API 枚举每个 barrel 的导出（展开 `export *`，区分 value/type）→ 扫描 demo 全部源码的标识符（类型位置的引用也算；属性访问只认 `import * as M from '@neg/...'`）→ 任一导出未被触及即 `ok=false`、退出码 1。同一份数据写进 `demos/<id>/api.json` 供页面面板使用，`demos/_shared/coverage.test.ts` 让它成为 vitest 闸门。
+- 没被 demo 认领的模块必须出现在 `demos/coverage.ignore.json`（带 `reason` + `until`，过期即失败）。**没有 demo 的模块不允许合入。**
+- probe（`@neg/engine/probe`）：`defineProbe({ id, ticks, inputs, setup, expect })`，脚本化输入（key/pointer 按 tick；方向键同时驱动轴，与平台键盘映射一致），`AssertTools`（eq/near/gt/between/hashEquals/noErrors/eventCount/collisionPairCount）。`runProbeTwice` 是确定性回归。
+
+## 7. 工具层
+
+- **CLI `neg`**：list / run / inspect / replay / probe / simulate / validate / coverage / screenshot / visual-diff / dev。所有输出单行 JSON；出错 stderr `{error}` 退出 1。
+- **MCP `neg_*`**：Claude Code 原生调用。`neg_session_*` 维持活 World：open → input → step → inspect → snapshot → step → restore = 文本化调试器。`neg_screenshot` 直接返回 PNG。`neg_docs` 读 `docs/ENGINE_API.md` 的 `## ` 章节。
+- **设计约束**：`defineConstraints(name, c => c('ticks_p50', {bot}).between(a,b))` → `neg validate` 逐条 pass/fail，并标记不可证伪规则（阈值超出 `maxTicks`）。
+- **报告**：`reports/<demo>-<stamp>.simulate.{json,md}` / `.validate.md`；`latestReport` 按前缀取最新；测试必须用临时 root（硬规则 14）。
+
+## 8. 路线图（批次即闸门）
+
+| 批 | 内容 | demo |
+|---|---|---|
+| **B0 ✓** | 脚手架、三道防线、全部包、harness、覆盖率强制 | `00-smoke` |
+| B1 | core：数学 / 随机 / 哈希 / 事件 / 时钟 / 层掩码 | `01-core` |
+| B2 | world + spatial + probe：快照/存档/querySolids | `02-world` |
+| B3 | input（手势）/ screen / ui（布局、阻挡、控件） | `03-input` `04-screen` `05-ui` |
+| B4 | collision（AABB/圆、层掩码、begin/stay/end、SpatialHash）/ physics（CharacterController2D：土狼/缓冲/可变跳） | `06-collision` `07-physics` |
+| B5 | tilemap（Tiled 解析、贪心合并碰撞体、瓦片动画）/ camera（跟随、钳位、多相机）/ tween（31 缓动） | `08-tilemap` `09-camera` `10-tween` |
+| B6 | animation / particles / render（L0 buildFrame：剔除、排序、统计） | `11-animation` `12-particles` `13-render` |
+| B7 | audio（总线、SilentAudio 日志、WebAudio）/ assets + storage（占位符、图集、合成、校验） | `14-audio` `15-assets` |
+| B8 | `99-showcase`；文档；skills；全部门禁 | `99-showcase` |
+
+每批闸门：`pnpm check`（typecheck + lint + 测试 + 反证）、`neg probe --all`、`neg coverage` 100%、`neg screenshot --all` + `visual-diff`、有约束的 demo `neg simulate` + `validate` 全绿。
+
+## 9. 记录在案的教训（变成规则）
+
+| 教训 | 来源 | 规则 |
+|---|---|---|
+| 弱断言放过了完全不可见的岛 | ege | 视觉断言必须像素/节点级（`visual-diff` + `buildFrame.stats`） |
+| 指标绿在"蹭墙扣血"的 bug 上 | ge | probe 必含 `collisionPairCount` 与事件计数；能问"是谁撞了谁" |
+| 写了没被调用的 Critic | eg | 没被 demo 覆盖的导出不允许存在 |
+| `@types/node` 经测试工程泄漏进 L0 | neg B0 反证 | 测试用独立 tsconfig，并以反证固定 |
+| 测试产物让 validate 读到错误的最新报告 | ge | 测试写临时目录（硬规则 14） |
+
+## 10. 已知风险
+
+PixiJS `Text` 依赖 canvas 栅格化（微信需 weapp-adapter）；多相机需 GL viewport/scissor（SwiftShader 下可能回退 RenderTexture）；跨运行时哈希不保证；Playwright Chromium 用缓存回退 + `NEG_CHROMIUM_PATH`；tween/粒子不进哈希（流隔离，文档写明）。

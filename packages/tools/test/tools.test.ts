@@ -1,0 +1,121 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { PNG } from 'pngjs'
+import { describe, expect, it } from 'vitest'
+import { diffPng, latestReport, readReport, shotName, writeSimulateReport, writeValidationReport } from '../src'
+
+const HERE = fileURLToPath(new URL('.', import.meta.url))
+const ROOT = resolve(HERE, '..', '..', '..')
+const CLI = join(HERE, '..', 'dist', 'cli.js')
+const FIXTURE = join(ROOT, 'packages', 'core-api', 'test', 'fixtures', 'demo-fixture')
+const hasDist = existsSync(CLI)
+
+function png(path: string, w: number, h: number, fill: (x: number, y: number) => [number, number, number, number]): void {
+  const img = new PNG({ width: w, height: h })
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [r, g, b, a] = fill(x, y)
+    const i = (y * w + x) * 4
+    img.data[i] = r!
+    img.data[i + 1] = g!
+    img.data[i + 2] = b!
+    img.data[i + 3] = a!
+  }
+  writeFileSync(path, PNG.sync.write(img))
+}
+
+describe('visual-diff', () => {
+  it('相同图片差异 0；一个像素不同 → 比例 1/16；超限失败；尺寸不同失败', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'neg-diff-'))
+    const a = join(dir, 'a.png')
+    const b = join(dir, 'b.png')
+    const c = join(dir, 'c.png')
+    png(a, 4, 4, () => [255, 0, 0, 255])
+    png(b, 4, 4, () => [255, 0, 0, 255])
+    png(c, 4, 4, (x, y) => (x === 0 && y === 0 ? [0, 0, 0, 255] : [255, 0, 0, 255]))
+    const same = diffPng(a, b, join(dir, 'd1.png'))
+    expect(same.diffPixels).toBe(0)
+    expect(same.ok).toBe(true)
+    expect(existsSync(same.diffImage)).toBe(true)
+    const one = diffPng(a, c, join(dir, 'd2.png'))
+    expect(one.diffPixels).toBe(1)
+    expect(one.ratio).toBeCloseTo(1 / 16)
+    expect(one.ok).toBe(false) // 0.1% 上限
+    expect(diffPng(a, c, join(dir, 'd3.png'), { maxRatio: 0.5 }).ok).toBe(true)
+    const small = join(dir, 'small.png')
+    png(small, 2, 2, () => [255, 0, 0, 255])
+    expect(diffPng(a, small, join(dir, 'd4.png'))).toMatchObject({ ok: false, reason: expect.stringContaining('size mismatch') })
+    expect(shotName('01-x', 300, 'bot', 7)).toBe('01-x-300-bot-7')
+    expect(shotName('01-x', 300, null, undefined)).toBe('01-x-300-0')
+  })
+})
+
+describe('reports', () => {
+  it('simulate / validate 写盘；latestReport 按前缀取最新；readReport 往返', () => {
+    const root = mkdtempSync(join(tmpdir(), 'neg-reports-'))
+    const sim = { project: 'p', scene: 's', runsPerBot: 2, maxTicks: 100, metrics: ['ticks'], bots: [{ bot: 'a', skill: 0.5, runs: [], stats: { ticks_p50: 50 } }] }
+    const w1 = writeSimulateReport(root, sim, 'demo-a')
+    expect(existsSync(w1.json)).toBe(true)
+    expect(readFileSync(w1.md, 'utf8')).toContain('| a |')
+    const w2 = writeSimulateReport(root, sim, 'demo-b')
+    expect(latestReport(root, 'demo-a')).toBe(w1.json)
+    expect(latestReport(root, 'demo-b')).toBe(w2.json)
+    expect(latestReport(root, 'demo-c')).toBeNull()
+    expect(readReport(w1.json).scene).toBe('s')
+    const v = writeValidationReport(root, { pass: true, name: 'n', scene: 's', results: [] }, 'demo-a')
+    expect(existsSync(v)).toBe(true)
+    expect(readFileSync(v, 'utf8')).toContain('✅')
+  })
+})
+
+describe.skipIf(!hasDist)('neg CLI (dist)', () => {
+  const run = (args: string[], root: string): unknown => JSON.parse(execFileSync(process.execPath, [CLI, '--root', root, '--project', FIXTURE, ...args], { encoding: 'utf8', cwd: ROOT }))
+
+  it('list / run / inspect / probe / simulate / validate', () => {
+    const root = mkdtempSync(join(tmpdir(), 'neg-cli-'))
+    const scenes = run(['list', 'scenes'], root) as Array<{ key: string }>
+    expect(scenes[0]?.key).toBe('fixture')
+    const bots = run(['list', 'bots'], root) as Array<{ name: string }>
+    expect(bots.map((b) => b.name)).toEqual(['runner', 'lazy'])
+    const r = run(['run', '--ticks', '30', '--seed', '1', '--bot', 'runner'], root) as { ticks: number; hash: string; bot: string }
+    expect(r.ticks).toBe(30)
+    expect(r.bot).toBe('runner')
+    expect(r.hash).toHaveLength(16)
+    const insp = run(['inspect', '--tick', '10', '--query', 'Position & Tag', '--limit', '2'], root) as { rows: unknown[]; tick: number }
+    expect(insp.tick).toBe(10)
+    expect(insp.rows).toHaveLength(1)
+    const pr = run(['probe'], root) as { ok: boolean; demos: Array<{ ok: boolean }> }
+    expect(pr.ok).toBe(true)
+    const sm = run(['simulate', '--bots', 'runner', '--runs', '2', '--ticks', '300'], root) as { bots: Array<{ stats: Record<string, number> }>; report: string }
+    expect(sm.bots[0]?.stats.ticks_p50).toBe(101)
+    expect(existsSync(sm.report)).toBe(true)
+    const v = run(['validate'], root) as { pass: boolean; unfalsifiable: string[] }
+    expect(v.pass).toBe(true)
+    expect(v.unfalsifiable).toHaveLength(1)
+  })
+
+  it('出错：stderr JSON + 退出码 1', () => {
+    const root = mkdtempSync(join(tmpdir(), 'neg-cli-'))
+    let stderr = ''
+    let code = 0
+    try {
+      execFileSync(process.execPath, [CLI, '--root', root, '--project', FIXTURE, 'run', '--bot', 'nope'], { encoding: 'utf8', cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] })
+    } catch (err) {
+      const e = err as { stderr: string; status: number }
+      stderr = e.stderr
+      code = e.status
+    }
+    expect(code).toBe(1)
+    expect(JSON.parse(stderr.trim().split('\n').pop()!)).toEqual({ error: expect.stringContaining('unknown bot') })
+  })
+
+  it('coverage --root 指向仓库：结构正确（未达标时退出码 1 但仍输出 JSON）', () => {
+    const r = spawnSync(process.execPath, [CLI, '--root', ROOT, 'coverage'], { encoding: 'utf8', cwd: ROOT })
+    const cov = JSON.parse(r.stdout) as { modules: Array<{ module: string; total: number }>; ok: boolean }
+    expect(cov.modules.map((m) => m.module)).toEqual(expect.arrayContaining(['core', 'input', 'world', 'probe', '@neg/platform', '@neg/render-pixi', '@neg/content']))
+    expect(cov.modules.find((m) => m.module === 'core')!.total).toBeGreaterThan(10)
+    expect(r.status).toBe(cov.ok ? 0 : 1)
+  })
+})

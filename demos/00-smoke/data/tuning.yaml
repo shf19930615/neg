@@ -1,0 +1,12 @@
+# 00-smoke 调参：改这个文件 → neg dev 页面热重载（不整页刷新）
+view:
+  w: 400
+  h: 300
+rect:
+  speed: 120   # px/s 向右
+  spin: 2      # rad/s
+  size: 32
+circle:
+  x: 200
+  y: 150
+  r: 40

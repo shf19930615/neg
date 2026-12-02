@@ -1,0 +1,27 @@
+{
+  "name": "@neg/core-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "neg L4 操作层：CLI 与 MCP 共用 —— 项目加载(tsx)、无头运行、回放、bot、inspect、simulate、设计约束、demo 探针、API 覆盖率",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@neg/content": "workspace:*",
+    "@neg/engine": "workspace:*",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsup": "catalog:"
+  }
+}

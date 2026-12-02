@@ -1,0 +1,99 @@
+import { FixedStepLoop, WebInput, WebPlatform, WebStorage, startGame, type Game } from '@neg/platform'
+import { PixiRenderer, TextureStore, type RenderStats, type VisualRegistry } from '@neg/render-pixi'
+import type { DemoDef } from '@neg/core-api'
+import type { World } from '@neg/engine'
+import { renderApiPanel, type ApiInfo } from './panel'
+import { renderHud, type HudRow } from './hud'
+
+/**
+ * demo 浏览器壳：canvas + HUD + "API 覆盖"面板 + startGame + window.__neg 调试句柄 + yaml 热重载。
+ * 契约（neg screenshot 依赖）：<canvas id="game">、window.__neg.isReady、window.__neg.stepTo(tick)。
+ * URL 参数：deterministic=1（不启动循环，供截图）、seed=、bot=。
+ */
+
+export interface ShellOptions {
+  data?: Record<string, unknown>
+  hud?: (world: World, game: Game, stats: RenderStats) => HudRow[]
+  api?: ApiInfo
+  /** 额外注册的纹理（sprite 视觉用） */
+  textures?: TextureStore
+}
+
+export type { HudRow, ApiInfo }
+
+export interface Shell {
+  demo: DemoDef
+  game: Game
+  platform: WebPlatform
+  input: WebInput
+  storage: WebStorage
+  renderer: PixiRenderer
+  textures: TextureStore
+  canvas: HTMLCanvasElement
+  /** HUD 节流循环（FixedStepLoop 的第二个真实用例） */
+  hudLoop: FixedStepLoop
+  /** 手动重启（整页重载，回到初始世界） */
+  restart: () => void
+}
+
+declare global {
+  interface Window {
+    __neg?: Game & { isReady: boolean; version: string }
+  }
+}
+
+export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOptions = {}): Shell {
+  const params = new URLSearchParams(location.search)
+  const seed = Number(params.get('seed') ?? demo.screenshot?.seed ?? 0)
+  const botKey = params.get('bot') ?? demo.screenshot?.bot ?? null
+  const deterministic = params.get('deterministic') === '1'
+  const canvas = document.getElementById('game') as HTMLCanvasElement | null
+  if (!canvas) throw new Error('demo page needs <canvas id="game">')
+  const viewSize = demo.viewSize ?? { w: 800, h: 600 }
+  canvas.width = viewSize.w
+  canvas.height = viewSize.h
+  canvas.style.width = `${viewSize.w}px`
+  canvas.style.height = `${viewSize.h}px`
+
+  const platform = new WebPlatform(canvas, viewSize)
+  const textures = opts.textures ?? new TextureStore()
+  const renderer = new PixiRenderer({ visuals: view, width: viewSize.w, height: viewSize.h, background: demo.background, enableFx: !deterministic, textures })
+  const bot = botKey ? (demo.bots?.[botKey] ?? null) : null
+  const game: Game = startGame({ platform, scene: demo.scene, renderer, canvas, data: opts.data, seed, bot, deterministic })
+
+  const handle: Window['__neg'] = Object.assign(game, { isReady: false, version: '0.1.0' })
+  window.__neg = handle
+  void game.ready.then(() => {
+    handle.isReady = true
+    document.title = `${demo.id} ✓ ${demo.title}`
+  })
+
+  if (opts.api) renderApiPanel(document.getElementById('api'), opts.api)
+
+  const hudEl = document.getElementById('hud')
+  // HUD 用独立的 FixedStepLoop 节流（每渲染帧一次，但不进模拟）
+  const hudLoop = new FixedStepLoop(platform, () => {
+    if (!opts.hud || !hudEl) return
+    renderHud(hudEl, [
+      ['tick', game.world.tick],
+      ['hash', game.world.hash().slice(0, 8)],
+      ['frames', game.frames],
+      ['batches', renderer.stats().batches],
+      ...opts.hud(game.world, game, renderer.stats()),
+    ])
+  })
+  if (opts.hud && hudEl) void game.ready.then(() => hudLoop.start())
+
+  import.meta.hot?.on('neg:content', (payload: { key: string; value: unknown }) => {
+    game.reloadKey(payload.key, payload.value)
+    console.info('[neg:content] reloaded', payload.key)
+  })
+  import.meta.hot?.on('neg:content-error', (payload: { key: string; message: string }) => {
+    console.error('[neg:content] invalid (old data kept):', payload.message)
+  })
+
+  const restart = (): void => {
+    location.reload()
+  }
+  return { demo, game, platform, input: platform.input, storage: platform.storage, renderer, textures, canvas, hudLoop, restart }
+}

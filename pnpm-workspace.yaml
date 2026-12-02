@@ -1,0 +1,29 @@
+packages:
+  - packages/*
+  - demos
+
+# 集中管理依赖版本，各 package 用 "catalog:" 引用
+catalog:
+  '@types/node': ^24
+  typescript: ^5.9
+  tsup: ^8
+  vitest: ^3
+  tsx: ^4
+  zod: ^3.25
+  yaml: ^2
+  vite: ^7
+  pixi.js: ^7.4
+  playwright: ^1
+  pixelmatch: ^7
+  '@types/pixelmatch': ^7
+  pngjs: ^7
+  '@types/pngjs': ^6
+  eslint: ^9
+  '@eslint/js': ^9
+  typescript-eslint: ^8
+  commander: ^13
+  '@modelcontextprotocol/sdk': ^1
+
+# esbuild（tsup 依赖）需要 postinstall 校验二进制
+allowBuilds:
+  esbuild: true

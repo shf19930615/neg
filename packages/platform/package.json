@@ -1,0 +1,25 @@
+{
+  "name": "@neg/platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "neg L3 平台层：Platform 接口、WebPlatform（键盘/指针/存储/生命周期）、固定步长循环、startGame",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@neg/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsup": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -1,0 +1,88 @@
+# CLAUDE.md — 本仓库对所有 AI 会话的约束
+
+neg 是一个 **AI-first 的 2D 游戏引擎**（无头、确定性、数据驱动）和一套 **以 demo 为验收单位的自动开发工作流**。
+目标：让 AI 独立创建、运行、观测、测试、修改、打包一款游戏；商业目标：微信小游戏与 Steam（v1 只做 Web）。
+
+开始任何工作前先读 `docs/ARCHITECTURE.md`（蓝图）。需要 API 时读 `docs/ENGINE_API.md`，或 MCP `neg_docs({ topic })`。
+
+## 硬规则（违反即打回）
+
+1. **Headless first**：任何功能先在 Node 无头可运行、可测试，再接渲染。
+2. **L0 纯净**：`packages/engine` 零依赖，禁止 DOM / Node / 定时器 / `Math.random` / `Date.now` / `performance.now`。这由 tsconfig（lib 无 dom、types []）+ eslint + `pnpm verify:layering` 反证强制，不靠自觉。
+3. **demo 的逻辑层也是 L0**：`demos/<id>/demo.ts|bots.ts|probes.ts|view.ts|content.ts|test/*.ts` 没有 DOM、没有非确定性；只有 `web/*.ts` 能碰 DOM（`tsconfig.web.json`）。逻辑层只能 `import type` 表现层类型，不能 import 值。
+4. **单一时钟**：逻辑只用 `world.tick`（固定 1/60 s）；渲染插值是表现层的事；帧时间来自平台 rAF 回调参数。
+5. **种子随机**：逻辑随机只经 `world.rng.stream(name)`；表现层随机不得触碰逻辑流（要破例须 `eslint-disable-next-line` 并写理由）。
+6. **逻辑状态进哈希**：要可回放 / 可快照的状态必须放在组件或 `blackboard` 里（纯数据）；控制器等对象的状态请每 tick 镜像进组件，否则回放验证不到它。
+7. **组件以名字为身份**：项目内组件名唯一且稳定；内置名（`Position/Velocity/Collider/Visual/Tag`…）保留，`defineComponent` 碰到会抛错。
+8. **不要在 `world.query` 回调里 spawn / despawn / 增删组件**：先收集，循环外执行；不要用 remove+add 改变组件。
+9. **数据驱动**：平衡数值、实体模板放 `data/*.yaml`（zod schema 在 `content.ts`）；系统里不出现可调魔法数字，一律 `world.data.get()`。
+10. **每个模块一个 demo，覆盖全部 API**：新模块必须同时有认领它的 `demos/<NN-name>`（`modules: [...]`），`neg coverage` 100% 才允许合入。临时豁免写 `demos/coverage.ignore.json`（必须带 `reason` 与 `until`）。
+11. **闭环可验证**：系统合入前须有单元测试或 probe；涉及表现的有截图基线（`neg visual-diff`）。
+12. **约束不可证伪**：`design/constraints.ts` 的区间必须来自真实 `neg simulate` 报告（note 写依据）；阈值超出 `maxTicks` 的规则会被 `neg validate` 标记为不可证伪；AI 不得为了让 validate 通过而放宽约束 —— 写报告交给人。
+13. **bot 必须确定性**：随机只用 `ctx.rng`；有记忆的 bot 实现 `reset()`。
+14. **报告不污染**：测试写临时目录，不要往 `reports/` 写 fixture 产物（否则 `neg validate` 会读到错误的"最新报告"）。
+
+## 仓库地图
+
+```
+docs/ARCHITECTURE.md   蓝图：分层、强制机制、确定性契约、demo×coverage 主线、路线图（权威）
+docs/ENGINE_API.md     引擎与工具 API 参考（MCP neg_docs 的数据源；每个模块一个 ## 章节）
+CLAUDE.md              本文件
+packages/engine        L0 @neg/engine：src/<module>/（core input world probe …）零依赖
+packages/render-pixi   L1 Renderer 接口的 PixiJS v7 实现
+packages/platform      L3 Platform 接口、WebPlatform、FixedStepLoop、startGame
+packages/content       L2 YAML → zod → 数据表；negContent vite 插件（热重载）
+packages/core-api      L4 操作层：loadProject(tsx) / runHeadless / replay / bots / probes / simulate / constraints / coverage
+packages/tools         L4 neg CLI、MCP server（neg_* 工具）、截图(Playwright)、visual-diff(pixelmatch)、dev server
+demos/                 @neg/demos：vite 多页；每个模块一个 demo；_shared/ 壳与工具
+tools/verify-layering.mjs   分层反证（内存虚拟探针 + ESLint lintText）
+tools/gen-demo.mjs          新建 demo 脚手架
+.mcp.json              注册 neg MCP server（改了 packages 必须 build，否则 MCP 跑旧代码）
+reports/               reports/baseline/ 提交；shots/ diff/ *.simulate.* 本地产物
+```
+
+分层依赖只能向下：engine ← content/platform ← core-api ← tools；render-pixi 依赖 engine + platform 接口；demos 依赖全部（逻辑层只能 type-import 表现层）。
+
+## 命令
+
+```bash
+corepack pnpm install
+corepack pnpm build                 # 按依赖顺序构建（tests / MCP / CLI 都依赖 dist）
+corepack pnpm check                 # typecheck + lint + build + 全部测试 + 分层反证 —— 提交前必须全绿
+corepack pnpm neg list demos        # 有哪些 demo
+corepack pnpm neg probe --all       # 每个 demo 的 probes（两次哈希一致）
+corepack pnpm neg coverage --write  # API 覆盖率 100% + 生成 demos/<id>/api.json
+corepack pnpm neg run --demo 00-smoke --bot spinner --ticks 120 --seed 1
+corepack pnpm neg inspect --demo 00-smoke --tick 60 --query "Position & Tag"
+corepack pnpm neg screenshot --all  # 确定性截图（Playwright Chromium）
+corepack pnpm neg visual-diff --demo 00-smoke [--update]
+corepack pnpm neg dev               # vite dev server（data/*.yaml 热重载）
+corepack pnpm verify:layering       # 分层反证
+corepack pnpm mcp                   # 启动 MCP server（通常由 .mcp.json 自动拉起）
+```
+
+MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / neg_simulate / neg_validate / neg_coverage / neg_screenshot / neg_visual_diff / neg_session_open|step|input|snapshot|restore|close`。会话 = 文本化调试器：open → input → step → inspect → snapshot → step → restore。
+
+## 新增东西的约定
+
+- **加引擎模块**：`packages/engine/src/<m>/`（index.ts 只导出 demo 能触及的 API）→ `node tools/gen-demo.mjs NN-name "标题" <m>` → 写 demo / probes / tests → `neg coverage --write` → 删掉 `coverage.ignore.json` 里对应条目。
+- **加组件**：`defineComponent<T>('Name', 默认值工厂)`；内置组件用 `defineBuiltin`（仅在 engine 内）。组件数据必须是 JSON 可往返的纯数据。
+- **加系统**：`defineSystem(stage, 'Name', (world, dt) => ...)` 放进场景 `systems`（同 stage 内顺序即执行顺序）。
+- **加 demo**：`demos/<NN-name>/`（demo.ts / bots.ts / probes.ts / view.ts / content.ts / data / web/main.ts / index.html / test / README），在 `_shared/demos.ts` 与 `_shared/schemas.ts` 各登记一行。
+- **加 / 改数值**：只改 `data/*.yaml`；改完跑 `neg probe` + `neg simulate` + `neg validate`。
+- **改引擎**：必须有对应单元测试；任何会让既有哈希失效的改动要同步更新 demo 测试期望并说明原因。
+- **CLI 与 MCP 共用 core-api**，不要让两边行为分叉；MCP 的 stdout 是传输通道，日志只能写 stderr。
+
+## 不要做的事
+
+- 不要在 L0 引入任何 npm 运行时依赖（engine 零依赖）。
+- 不要把测试放进 L0 的 tsconfig（`@types/node` 会泄漏进 src，让 `process` 悄悄可用）—— 用 `tsconfig.test.json`。
+- 不要为了"通用"预先加没人用的系统：引擎能力由 demo 需求拉动。
+- 不要在未 build 的情况下跑测试或 MCP。
+- 不要期望跨运行时（Node ↔ Chromium）哈希一致：`Math.sin/cos` 可能差 1 ulp；同一运行时内保证一致。
+- 不要把 `tween` / 粒子等表现态放进哈希范围却不写明（它们的 rng 流隔离）。
+
+## 当前状态
+
+- **B0 ✓ 脚手架 + 纪律 + 工具链 + harness**：engine 骨架（core/input/world/probe）、content、platform、render-pixi、core-api、tools（CLI + MCP + 截图 + visual-diff）；`demos/00-smoke`；分层反证 45/45；浏览器截图哈希 = 无头哈希；pixelmatch 差异 0。
+- 下一步：B1 `01-core`，B2 `02-world`（含 probe 模块），B3 input/screen/ui …… 见 `docs/ARCHITECTURE.md §路线图`。

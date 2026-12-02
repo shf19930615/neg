@@ -1,0 +1,40 @@
+{
+  "name": "@neg/tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "neg L4 工具层：neg CLI、MCP server（Claude Code 原生驾驭引擎）、截图（Playwright）、视觉回归（pixelmatch）、dev server",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": { "neg": "./dist/cli.js" },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./cli": "./dist/cli.js",
+    "./mcp": "./dist/mcp.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "catalog:",
+    "@neg/content": "workspace:*",
+    "@neg/core-api": "workspace:*",
+    "@neg/engine": "workspace:*",
+    "commander": "catalog:",
+    "pixelmatch": "catalog:",
+    "playwright": "catalog:",
+    "pngjs": "catalog:",
+    "tsx": "catalog:",
+    "vite": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pixelmatch": "catalog:",
+    "@types/pngjs": "catalog:",
+    "tsup": "catalog:",
+    "typescript": "catalog:"
+  }
+}

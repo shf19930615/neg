@@ -1,0 +1,382 @@
+{
+  "demo": "00-smoke",
+  "modules": [
+    "@neg/platform",
+    "@neg/render-pixi",
+    "@neg/content",
+    "@neg/content/vite"
+  ],
+  "total": 41,
+  "covered": 41,
+  "exports": [
+    {
+      "module": "@neg/platform",
+      "name": "AnalyticsBridge",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "AudioBridge",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "BotLike",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "CanvasLike",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "FixedStepLoop",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "Game",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "GameOptions",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "InputBridge",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "KEY_AXES",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "KEY_BUTTONS",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "KeyLike",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "LifecycleBridge",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "ListenerTarget",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "Platform",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "PlatformEnv",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "PointerLike",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "Renderer",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "StorageBridge",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "StorageLike",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "WebInput",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "WebPlatform",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "WebPlatformOptions",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "WebStorage",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "WindowLike",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "silentAudio",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "startGame",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "PixiRenderer",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "PixiRendererOptions",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "RenderStats",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TextureStore",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "VisualRegistry",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "VisualSpec",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "SchemaMap",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "dataKey",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "formatZodError",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "loadDataDir",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "loadYamlFile",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "parseYaml",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "validateData",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content/vite",
+      "name": "NegContentOptions",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content/vite",
+      "name": "negContent",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    }
+  ]
+}

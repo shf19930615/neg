@@ -1,0 +1,65 @@
+import { Position, Visual, Tag, Velocity, defineScene, defineSystem, type World } from '@neg/engine'
+import type { DemoDef } from '@neg/core-api'
+import { round3, wrap } from '../_shared/kit'
+import type { TuningData } from './content'
+import { bots } from './bots'
+import { probes } from './probes'
+import { view } from './view'
+
+/**
+ * 00-smoke —— harness 冒烟：平台层（WebPlatform / startGame / FixedStepLoop）、
+ * 渲染后端（PixiRenderer / TextureStore）、内容层（zod schema / vite 插件）。
+ * 一个向右滚动并自转的方块 + 一个静态圆 + 一个屏幕空间棋盘格精灵。bot 按住右键让它更快。
+ */
+
+export function tuning(world: World): TuningData {
+  return world.data.get<TuningData>('tuning')
+}
+
+export const scene = defineScene({
+  name: 'smoke',
+  systems: [
+    defineSystem('sim', 'spin', (world, dt) => {
+      const spin = tuning(world).rect.spin
+      world.query(Visual, (_id, v) => {
+        if (v.key === 'rect') v.rotation += spin * dt
+      })
+    }),
+    defineSystem('sim', 'move', (world, dt) => {
+      const t = tuning(world)
+      const speed = t.rect.speed * (world.input.axes.x > 0 ? 2 : 1)
+      world.query(Position, Velocity, (_id, p, v) => {
+        v.vx = speed
+        p.x = wrap(p.x + v.vx * dt, t.view.w)
+      })
+    }),
+    defineSystem('cleanup', 'stats', (world) => {
+      world.query(Position, Visual, Tag, (_id, p, v, tag) => {
+        if (tag.value !== 'rect') return
+        world.blackboard.set('rotation', round3(v.rotation))
+        world.blackboard.set('rectX', round3(p.x))
+      })
+    }),
+  ],
+  setup(world) {
+    const t = tuning(world)
+    world.spawnFrom('rect', { Position: { x: 0, y: 60 }, Velocity: { vx: t.rect.speed, vy: 0 } })
+    world.spawnFrom('circle', { Position: { x: t.circle.x, y: t.circle.y }, Collider: { r: t.circle.r } })
+    world.spawn(Visual({ key: 'checker', z: 5, space: 'screen' }), Position({ x: 16, y: 16 }), Tag({ value: 'badge' }))
+  },
+})
+
+export const demo: DemoDef = {
+  id: '00-smoke',
+  title: 'Smoke：平台层 + 渲染后端 + 内容层',
+  modules: ['@neg/platform', '@neg/render-pixi', '@neg/content', '@neg/content/vite'],
+  // smoke = harness demo：_shared 里的浏览器壳（WebPlatform / startGame / PixiRenderer 的真实接线）计入覆盖
+  includes: ['../_shared/web/shell.ts', '../_shared/web/hud.ts', '../_shared/web/panel.ts', '../_shared/web/vite-env.d.ts'],
+  scene,
+  view,
+  viewSize: { w: 400, h: 300 },
+  background: 0x1a1d23,
+  bots,
+  probes,
+  screenshot: { tick: 120, seed: 1, bot: 'spinner' },
+}

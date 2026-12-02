@@ -1,0 +1,103 @@
+import type { EntityId, PartialInput, Rng, SceneDef, World } from '@neg/engine'
+
+/**
+ * 平台抽象层（PAL）：L0 不感知平台；浏览器 / 微信 / Steam 各实现一份。
+ * 表现层（Renderer）接口也定义在这里，bootstrap 只认接口。
+ */
+
+export interface PlatformEnv {
+  target: 'web' | 'wechat' | 'steam'
+  language: string
+  pixelRatio: number
+  screen: { w: number; h: number }
+  /** 物理像素安全区；平台不提供时为 null */
+  safeArea: { x: number; y: number; w: number; h: number } | null
+}
+
+/** 每个 tick 采样一次：返回当前按住态 + 指针集合（整体替换）。 */
+export interface InputBridge {
+  sample(): PartialInput
+  /** 松开全部按下的键/指针（失焦、切换场景、bot 结束时） */
+  releaseAll(): void
+}
+
+export interface StorageBridge {
+  get(key: string): string | null
+  set(key: string, value: string): void
+  remove(key: string): void
+}
+
+export interface AudioBridge {
+  play(key: string): void
+  bgm(key: string | null): void
+  setVolume(bus: string, v: number): void
+  mute(bus: string, m: boolean): void
+}
+
+export interface AnalyticsBridge {
+  event(name: string, params?: Record<string, unknown>): void
+}
+
+export interface LifecycleBridge {
+  onHide(cb: () => void): void
+  onShow(cb: () => void): void
+}
+
+export interface Renderer {
+  init(canvas: HTMLCanvasElement): Promise<void> | void
+  /** 每渲染帧：读 L0 状态（按 alpha 插值）→ 显示。不得回写 L0。 */
+  sync(world: World, alpha: number): void
+  resize(w: number, h: number): void
+  destroy(): void
+}
+
+export interface Platform {
+  readonly env: PlatformEnv
+  readonly input: InputBridge
+  readonly storage: StorageBridge
+  readonly audio: AudioBridge
+  readonly analytics: AnalyticsBridge
+  readonly lifecycle: LifecycleBridge
+  requestAnimationFrame(cb: (ts: number) => void): number
+  cancelAnimationFrame(handle: number): void
+  readonly viewSize: { w: number; h: number }
+}
+
+/** 浏览器侧 bot（与 @neg/core-api 的 Bot 结构一致） */
+export interface BotLike {
+  readonly name: string
+  readonly selfTag?: string
+  decide(world: World, self: EntityId | null, ctx: { rng: Rng; tick: number }): PartialInput
+  reset?(ctx: { rng: Rng }): void
+}
+
+export interface GameOptions {
+  platform: Platform
+  scene: SceneDef
+  renderer: Renderer
+  canvas: HTMLCanvasElement
+  data?: Record<string, unknown>
+  seed?: number
+  bot?: BotLike | null
+  /** 不启动循环，只允许 stepTo(tick) 精确推进 —— 截图与视觉回归的基础 */
+  deterministic?: boolean
+  maxCatchUp?: number
+  onFrame?: (game: Game) => void
+}
+
+export interface Game {
+  readonly world: World
+  readonly over: boolean
+  readonly ready: Promise<void>
+  readonly frames: number
+  /** 固定步长循环是否在跑 */
+  readonly running: boolean
+  step(n?: number): void
+  stepTo(tick: number): { tick: number; hash: string }
+  render(alpha?: number): void
+  start(): void
+  stop(): void
+  reload(data: Record<string, unknown>): void
+  reloadKey(key: string, value: unknown): void
+  data(): Record<string, unknown>
+}

@@ -1,0 +1,474 @@
+import { FIXED_DT } from '../core/time'
+import { HashState, stableStringify } from '../core/hash'
+import { rectsOverlap, type Rect } from '../core/math'
+import { ALL_LAYERS } from '../core/layers'
+import { RngStreams } from '../core/rng'
+import { EventBus, type GameEvent } from '../core/events'
+import { InputManager, type InputState, type InputSnapshot, type PartialInput } from '../input/input'
+import { registeredComponents, type AnyComponentFactory, type ComponentDefBase, type ComponentInstance } from './component'
+import { Collider, Position, type ColliderData, type ColliderShape, type PositionData } from './components'
+import { DataStore } from './data'
+import { STAGES, type EntityId, type Stage, type System } from './types'
+
+export type Store = Map<EntityId, unknown>
+
+export interface WorldOptions {
+  seed?: number
+  fixedDt?: number
+  systems?: readonly System[]
+  setup?: (world: World) => void
+  data?: Record<string, unknown>
+  eventLogSize?: number
+  maxEventsPerTick?: number
+}
+
+export interface EntityTemplate {
+  components: Record<string, Record<string, unknown>>
+}
+
+/** querySolids 的返回项：位置 + 形状 + 层掩码。 */
+export interface SolidInfo {
+  id: EntityId
+  x: number
+  y: number
+  shape: ColliderShape
+  w: number
+  h: number
+  r: number
+  layer: number
+  mask: number
+  static: boolean
+}
+
+export interface WorldStats {
+  tick: number
+  entities: number
+  components: Record<string, number>
+}
+
+export interface WorldSnapshot {
+  version: 1
+  tick: number
+  nextId: number
+  /** 组件名 → [(实体 id, 数据), …] */
+  stores: Record<string, Array<[EntityId, unknown]>>
+  /** 实体 id → 组件名列表 */
+  members: Array<[EntityId, string[]]>
+  blackboard: Record<string, unknown>
+  rng: Record<string, number>
+  input: InputSnapshot
+  data: Record<string, unknown>
+}
+
+/** 可被快照 / 哈希的值：JSON 可往返的纯数据（有限数字、无类实例、无 Map/Set/函数）。 */
+export function isPlainData(v: unknown, depth = 0): boolean {
+  if (depth > 8) return false
+  if (v === null) return true
+  if (typeof v === 'object') {
+    if (Array.isArray(v)) return v.every((x) => isPlainData(x, depth + 1))
+    const o = v as object
+    if (Object.getPrototypeOf(o) !== Object.prototype) return false
+    return Object.values(o).every((x) => isPlainData(x, depth + 1))
+  }
+  if (typeof v === 'number') return Number.isFinite(v)
+  return typeof v === 'string' || typeof v === 'boolean'
+}
+
+function clonePlain<T>(v: T): T {
+  return JSON.parse(JSON.stringify(v)) as T
+}
+
+export class World {
+  tick = 0
+
+  readonly seed: number
+  readonly fixedDt: number
+  readonly rng: RngStreams
+  readonly events: EventBus
+  readonly data: DataStore
+  /** 系统间共享的非实体状态。约定：`_` 前缀 = 内部键，不进指标导出。要可快照的值必须是纯数据。 */
+  readonly blackboard = new Map<string, unknown>()
+
+  private readonly inputManager = new InputManager()
+  private readonly registry = new Map<string, AnyComponentFactory>()
+  private readonly stores = new Map<string, Store>()
+  private readonly members = new Map<EntityId, Set<string>>()
+  private readonly systemsByStage: Record<Stage, System[]>
+  private nextId: EntityId = 1
+  private readonly despawnQueue: EntityId[] = []
+  private readonly despawnSet = new Set<EntityId>()
+
+  static readonly stages: readonly Stage[] = STAGES
+
+  constructor(opts: WorldOptions = {}) {
+    this.seed = opts.seed ?? 0
+    this.fixedDt = opts.fixedDt ?? FIXED_DT
+    this.rng = new RngStreams(this.seed)
+    this.events = new EventBus(() => this.tick, opts.eventLogSize ?? 1024, opts.maxEventsPerTick ?? 10_000)
+    this.data = new DataStore(opts.data)
+    for (const d of registeredComponents()) this.registry.set(d.name, d as AnyComponentFactory)
+    this.systemsByStage = { pre: [], sim: [], post: [], cleanup: [] }
+    for (const s of opts.systems ?? []) this.systemsByStage[s.stage].push(s)
+    opts.setup?.(this)
+  }
+
+  // ── 输入 ───────────────────────────────────────────────────────────────────
+
+  get input(): InputState {
+    return this.inputManager.state
+  }
+
+  setInput(p: PartialInput): void {
+    this.inputManager.set(p)
+  }
+
+  // ── 组件注册 ───────────────────────────────────────────────────────────────
+
+  registerComponents(...defs: ComponentDefBase[]): void {
+    for (const d of defs) this.registry.set(d.name, d as AnyComponentFactory)
+  }
+
+  // ── 实体 ───────────────────────────────────────────────────────────────────
+
+  /** 立即生效：本 tick 即可 get / query。 */
+  spawn(...instances: ComponentInstance[]): EntityId {
+    const id = this.nextId++
+    for (const inst of instances) this.put(id, inst)
+    if (!this.members.has(id)) this.members.set(id, new Set())
+    return id
+  }
+
+  /** 从 data.entities 的模板生成；overrides 按组件名浅合并。 */
+  spawnFrom(name: string, overrides: Record<string, Record<string, unknown>> = {}): EntityId {
+    const templates = this.data.get<Record<string, EntityTemplate>>('entities')
+    const tpl = templates[name]
+    if (!tpl) throw new Error(`spawnFrom: unknown entity template "${name}"; known: ${Object.keys(templates).join(', ') || '(none)'}`)
+    const instances: ComponentInstance[] = []
+    for (const [compName, compData] of Object.entries(tpl.components)) {
+      const factory = this.registry.get(compName)
+      if (!factory) throw new Error(`spawnFrom("${name}"): component "${compName}" is not defined`)
+      instances.push(factory({ ...compData, ...overrides[compName] } as Record<string, unknown>))
+    }
+    return this.spawn(...instances)
+  }
+
+  add(id: EntityId, ...instances: ComponentInstance[]): void {
+    if (!this.alive(id)) throw new Error(`add: entity ${id} is not alive`)
+    for (const inst of instances) this.put(id, inst)
+  }
+
+  remove(id: EntityId, def: ComponentDefBase): void {
+    this.stores.get(def.name)?.delete(id)
+    this.members.get(id)?.delete(def.name)
+  }
+
+  /** 延迟到 tick 末执行；之后 alive() 立即为 false。 */
+  despawn(id: EntityId): void {
+    if (!this.members.has(id) || this.despawnSet.has(id)) return
+    this.despawnQueue.push(id)
+    this.despawnSet.add(id)
+  }
+
+  alive(id: EntityId): boolean {
+    return this.members.has(id) && !this.despawnSet.has(id)
+  }
+
+  get<C>(id: EntityId, def: ComponentDefBase<C>): C | undefined {
+    return this.stores.get(def.name)?.get(id) as C | undefined
+  }
+
+  has(id: EntityId, ...defs: ComponentDefBase[]): boolean {
+    const m = this.members.get(id)
+    if (!m) return false
+    for (const d of defs) if (!m.has(d.name)) return false
+    return true
+  }
+
+  count(def: ComponentDefBase): number {
+    return this.stores.get(def.name)?.size ?? 0
+  }
+
+  /** 全部实体 id，升序。 */
+  ids(): EntityId[] {
+    return [...this.members.keys()].sort((a, b) => a - b)
+  }
+
+  // ── 查询 ───────────────────────────────────────────────────────────────────
+
+  query<A>(a: ComponentDefBase<A>, fn: (id: EntityId, a: A) => void): void
+  query<A, B>(a: ComponentDefBase<A>, b: ComponentDefBase<B>, fn: (id: EntityId, a: A, b: B) => void): void
+  query<A, B, C>(a: ComponentDefBase<A>, b: ComponentDefBase<B>, c: ComponentDefBase<C>, fn: (id: EntityId, a: A, b: B, c: C) => void): void
+  query<A, B, C, D>(a: ComponentDefBase<A>, b: ComponentDefBase<B>, c: ComponentDefBase<C>, d: ComponentDefBase<D>, fn: (id: EntityId, a: A, b: B, c: C, d: D) => void): void
+  query(...args: unknown[]): void {
+    const fn = args.pop() as (id: EntityId, ...data: unknown[]) => void
+    const names = (args as ComponentDefBase[]).map((d) => d.name)
+    this.queryRaw(names, fn)
+  }
+
+  /**
+   * 按组件名查询。迭代最小的存储、按插入顺序；其余存储按 id 取。
+   * 确定性规则：不要在回调里 spawn / despawn / 增删组件（先收集，循环外执行）；不要用 remove+add 改变组件。
+   */
+  queryRaw(names: readonly string[], fn: (id: EntityId, ...data: unknown[]) => void): void {
+    const n = names.length
+    if (n === 0) {
+      for (const id of this.ids()) fn(id)
+      return
+    }
+    const stores: Store[] = []
+    for (const name of names) {
+      const s = this.stores.get(name)
+      if (!s) return
+      stores.push(s)
+    }
+    let minIdx = 0
+    for (let i = 1; i < n; i++) if (stores[i]!.size < stores[minIdx]!.size) minIdx = i
+    const smallest = stores[minIdx]!
+    if (n === 1) {
+      for (const [id, a] of smallest) fn(id, a)
+      return
+    }
+    if (minIdx === 0) {
+      const s1 = stores[1]!, s2 = stores[2]!, s3 = stores[3]!
+      if (n === 2) {
+        for (const [id, a] of smallest) {
+          const b = s1.get(id)
+          if (b !== undefined) fn(id, a, b)
+        }
+      } else if (n === 3) {
+        for (const [id, a] of smallest) {
+          const b = s1.get(id)
+          if (b === undefined) continue
+          const c = s2.get(id)
+          if (c !== undefined) fn(id, a, b, c)
+        }
+      } else {
+        for (const [id, a] of smallest) {
+          const b = s1.get(id)
+          if (b === undefined) continue
+          const c = s2.get(id)
+          if (c === undefined) continue
+          const d = s3.get(id)
+          if (d !== undefined) fn(id, a, b, c, d)
+        }
+      }
+      return
+    }
+    // 最小存储不是第一个：先取第一个组件，再按名字顺序补齐
+    const first = stores[0]!
+    const row: unknown[] = new Array(n)
+    row[minIdx] = undefined
+    for (const [id, v] of smallest) {
+      const a = first.get(id)
+      if (a === undefined) continue
+      let ok = true
+      for (let i = 1; i < n; i++) {
+        if (i === minIdx) continue
+        const x = stores[i]!.get(id)
+        if (x === undefined) {
+          ok = false
+          break
+        }
+        row[i] = x
+      }
+      if (!ok) continue
+      row[minIdx] = v
+      if (n === 2) fn(id, a, row[1]!)
+      else if (n === 3) fn(id, a, row[1]!, row[2]!)
+      else fn(id, a, row[1]!, row[2]!, row[3]!)
+    }
+  }
+
+  /** 与矩形相交的碰撞体（静态 + 动态），可按层掩码过滤。 */
+  querySolids(rect: Rect, mask: number = ALL_LAYERS): SolidInfo[] {
+    const out: SolidInfo[] = []
+    this.queryRaw([Position.name, Collider.name], (id, p, c) => {
+      const pd = p as PositionData
+      const cd = c as ColliderData
+      if ((mask & cd.layer) === 0) return
+      const hw = cd.shape === 'aabb' ? cd.w / 2 : cd.r
+      const hh = cd.shape === 'aabb' ? cd.h / 2 : cd.r
+      if (!rectsOverlap(rect, { x: pd.x - hw, y: pd.y - hh, w: hw * 2, h: hh * 2 })) return
+      out.push({ id, x: pd.x, y: pd.y, shape: cd.shape, w: cd.w, h: cd.h, r: cd.r, layer: cd.layer, mask: cd.mask, static: cd.static })
+    })
+    return out
+  }
+
+  // ── 运行 ───────────────────────────────────────────────────────────────────
+
+  step(n = 1): void {
+    for (let i = 0; i < n; i++) this.stepOnce()
+  }
+
+  private stepOnce(): void {
+    this.snapshotPrev()
+    this.inputManager.beginTick()
+    this.runStage('pre')
+    this.runStage('sim')
+    this.runStage('post')
+    this.events.flush()
+    this.runStage('cleanup')
+    this.flushDespawns()
+    this.tick++
+  }
+
+  private snapshotPrev(): void {
+    const store = this.stores.get(Position.name)
+    if (!store) return
+    for (const p of store.values()) {
+      const d = p as PositionData
+      d.px = d.x
+      d.py = d.y
+    }
+  }
+
+  private runStage(stage: Stage): void {
+    for (const s of this.systemsByStage[stage]) s.fn(this, this.fixedDt)
+  }
+
+  private flushDespawns(): void {
+    if (this.despawnQueue.length === 0) return
+    for (const id of this.despawnQueue) {
+      const names = this.members.get(id)
+      if (names) for (const n of names) this.stores.get(n)?.delete(id)
+      this.members.delete(id)
+    }
+    this.despawnQueue.length = 0
+    this.despawnSet.clear()
+  }
+
+  private put(id: EntityId, inst: ComponentInstance): void {
+    const name = inst.def.name
+    let store = this.stores.get(name)
+    if (!store) {
+      store = new Map()
+      this.stores.set(name, store)
+    }
+    store.set(id, inst.data)
+    let m = this.members.get(id)
+    if (!m) {
+      m = new Set()
+      this.members.set(id, m)
+    }
+    m.add(name)
+  }
+
+  // ── 可观测 / 可回滚 ────────────────────────────────────────────────────────
+
+  /** blackboard 里可序列化的条目（含 `_` 私有键；哈希需要完整状态）。 */
+  plainBlackboard(): Record<string, unknown> {
+    const out: Record<string, unknown> = {}
+    for (const k of [...this.blackboard.keys()].sort()) {
+      const v = this.blackboard.get(k)
+      if (isPlainData(v)) out[k] = v
+    }
+    return out
+  }
+
+  /** 状态哈希（16 位十六进制）：tick + 实体（id 升序、组件名排序）+ blackboard + 全部随机流状态。 */
+  hash(): string {
+    const h = new HashState()
+    h.update(this.tick)
+    for (const id of this.ids()) {
+      h.update(id)
+      const names = [...(this.members.get(id) ?? [])].sort()
+      for (const n of names) {
+        h.updateString(n)
+        h.updateString(stableStringify(this.stores.get(n)?.get(id)))
+      }
+    }
+    h.updateString(stableStringify(this.plainBlackboard()))
+    h.updateString(stableStringify(this.rng.snapshot()))
+    return h.digest()
+  }
+
+  /** 内存快照（结构克隆）：用于分支调试、回滚。不含闭包（事件 handler / 系统状态），restore 后发 `snapshot:restored`。 */
+  snapshot(): WorldSnapshot {
+    const stores: Record<string, Array<[EntityId, unknown]>> = {}
+    for (const [name, store] of this.stores) stores[name] = [...store.entries()].map(([id, d]) => [id, clonePlain(d)])
+    const members: Array<[EntityId, string[]]> = []
+    for (const [id, names] of this.members) members.push([id, [...names].sort()])
+    return {
+      version: 1,
+      tick: this.tick,
+      nextId: this.nextId,
+      stores,
+      members,
+      blackboard: clonePlain(this.plainBlackboard()),
+      rng: this.rng.snapshot(),
+      input: this.inputManager.snapshot(),
+      data: clonePlain(this.data.toJSON()),
+    }
+  }
+
+  restore(s: WorldSnapshot): void {
+    this.tick = s.tick
+    this.nextId = s.nextId
+    this.stores.clear()
+    for (const [name, entries] of Object.entries(s.stores)) this.stores.set(name, new Map(entries))
+    this.members.clear()
+    for (const [id, names] of s.members) this.members.set(id, new Set(names))
+    // blackboard：纯数据从快照恢复；不可序列化的对象（控制器、缓存）保留当前引用
+    const keep = [...this.blackboard].filter(([, v]) => !isPlainData(v))
+    this.blackboard.clear()
+    for (const [k, v] of keep) this.blackboard.set(k, v)
+    for (const [k, v] of Object.entries(s.blackboard)) this.blackboard.set(k, clonePlain(v))
+    this.rng.restore(s.rng)
+    this.inputManager.restore(s.input)
+    this.data.replace(clonePlain(s.data))
+    this.despawnQueue.length = 0
+    this.despawnSet.clear()
+    this.events.emit('snapshot:restored', undefined)
+  }
+
+  /** JSON 存档（纯数据组件）。跨进程 / 跨会话用；闭包同样不在其中。 */
+  save(): string {
+    return JSON.stringify(this.snapshot())
+  }
+
+  load(json: string): void {
+    this.restore(JSON.parse(json) as WorldSnapshot)
+  }
+
+  /** 热重载内容数据（整体替换）。 */
+  reload(data: Record<string, unknown>): void {
+    this.data.replace(data)
+  }
+
+  /** 按组件名导出实体行（工具层 / 调试用），最多 limit 行。 */
+  dump(names: readonly string[], limit = 100): Array<Record<string, unknown>> {
+    const rows: Array<Record<string, unknown>> = []
+    let truncated = false
+    this.queryRaw(names, (id, ...data) => {
+      if (rows.length >= limit) {
+        truncated = true
+        return
+      }
+      const row: Record<string, unknown> = { id }
+      for (let i = 0; i < names.length; i++) row[names[i]!] = data[i]
+      rows.push(row)
+    })
+    if (truncated) rows.push({ truncated: true })
+    return rows
+  }
+
+  stats(): WorldStats {
+    const components: Record<string, number> = {}
+    for (const [name, s] of this.stores) components[name] = s.size
+    return { tick: this.tick, entities: this.members.size, components }
+  }
+
+  systems(): Readonly<Record<Stage, readonly System[]>> {
+    return this.systemsByStage
+  }
+
+  /** 事件类型计数（基于 ring log）。 */
+  eventCounts(): Record<string, number> {
+    return this.events.counts()
+  }
+
+  /** 最近 n 条事件。 */
+  recentEvents(n: number): GameEvent[] {
+    return this.events.recent(n)
+  }
+}

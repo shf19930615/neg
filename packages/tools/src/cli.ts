@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+import { existsSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { Command, InvalidArgumentError } from 'commander'
+import {
+  computeCoverage, defaultSceneKey, formatCoverage, formatDemoProbeReport, getScene, inspectRun, listDemos, listProject, loadProject,
+  replayRecord, runDemoProbes, runHeadless, simulate, validateConstraints, writeApiJson,
+  type ListKind, type ValidationResultLike,
+} from '@neg/core-api'
+import { latestReport, readReport, reportsDir, writeJson, writeSimulateReport, writeValidationReport } from './reports'
+import { baselinePath, diffPath, diffPng, shotName } from './visual-diff'
+import { demoUrl, startDevServer } from './dev'
+import { takeScreenshot } from './screenshot'
+
+/**
+ * neg —— AI 与终端共用的命令行。所有命令输出单行 JSON（--pretty 美化）；出错 stderr {"error"} 并退出 1。
+ * 与 MCP server 共用 @neg/core-api，两边行为不分叉。
+ */
+
+const LIST_KINDS: ListKind[] = ['scenes', 'bots', 'components', 'systems', 'stages', 'data', 'constraints', 'templates', 'probes', 'demos']
+
+interface GlobalOpts {
+  root: string
+  project?: string
+  demo?: string
+  pretty: boolean
+}
+
+const program = new Command()
+program
+  .name('neg')
+  .description('neg — AI-first 2D game engine: headless tooling')
+  .version('0.1.0')
+  .option('-r, --root <dir>', 'repo root (demos/, reports/, docs/)', process.env['NEG_ROOT'] ?? process.cwd())
+  .option('-p, --project <dir>', 'project directory (overrides --demo)', process.env['NEG_PROJECT'])
+  .option('-d, --demo <id>', 'demo id under <root>/demos')
+  .option('--pretty', 'pretty-print JSON output')
+
+const opts = (): GlobalOpts => program.opts<GlobalOpts>()
+
+function emit(value: unknown): void {
+  const o = opts()
+  console.log(JSON.stringify(value, null, o.pretty ? 2 : 0))
+}
+
+function intArg(v: string): number {
+  const n = Number(v)
+  if (!Number.isInteger(n)) throw new InvalidArgumentError(`expected an integer, got "${v}"`)
+  return n
+}
+
+function projectDir(o: GlobalOpts): string {
+  if (o.project) return resolve(o.project)
+  if (o.demo) return resolve(o.root, 'demos', o.demo)
+  throw new Error('provide --demo <id> or --project <dir>')
+}
+
+function demoDir(root: string, id: string): string {
+  const dir = resolve(root, 'demos', id)
+  if (!existsSync(resolve(dir, 'demo.ts'))) throw new Error(`demo "${id}" not found under ${resolve(root, 'demos')}`)
+  return dir
+}
+
+async function main(): Promise<void> {
+  // ── list ─────────────────────────────────────────────────────────────────
+  program
+    .command('list')
+    .description('List scenes / bots / components / systems / stages / data / constraints / templates / probes / demos')
+    .argument('<kind>', `one of: ${LIST_KINDS.join(' | ')}`, (v) => {
+      if (!LIST_KINDS.includes(v as ListKind)) throw new InvalidArgumentError(`kind must be one of ${LIST_KINDS.join(', ')}`)
+      return v as ListKind
+    })
+    .option('--scene <name>', 'scene for systems/components')
+    .action(async (kind: ListKind, local: { scene?: string }) => {
+      const o = opts()
+      if (kind === 'demos') {
+        if (o.project || o.demo) {
+          const p = await loadProject(projectDir(o))
+          return emit(listProject(p, 'demos'))
+        }
+        return emit(listDemos(o.root))
+      }
+      const p = await loadProject(projectDir(o))
+      emit(listProject(p, kind, local.scene ?? defaultSceneKey(p)))
+    })
+
+  // ── run ──────────────────────────────────────────────────────────────────
+  program
+    .command('run')
+    .description('Run a scene headlessly')
+    .option('--scene <name>', 'scene key')
+    .option('--seed <n>', 'seed', intArg, 0)
+    .option('--ticks <n>', 'ticks to advance', intArg, 600)
+    .option('--bot <name>', 'bot key')
+    .option('--hash-every <n>', 'record a hash every n ticks', intArg, 0)
+    .option('--event-tail <n>', 'include last n events', intArg, 20)
+    .option('--record [file]', 'record inputs (optionally to file)')
+    .action(async (local: { scene?: string; seed: number; ticks: number; bot?: string; hashEvery: number; eventTail: number; record?: string | boolean }) => {
+      const o = opts()
+      const p = await loadProject(projectDir(o))
+      const scene = getScene(p, local.scene ?? defaultSceneKey(p))
+      const bot = local.bot ? p.bots[local.bot] : null
+      if (local.bot && !bot) throw new Error(`unknown bot "${local.bot}"; known: ${Object.keys(p.bots).join(', ') || '(none)'}`)
+      const r = runHeadless({ scene, sceneKey: local.scene ?? defaultSceneKey(p), projectName: p.name, data: p.content, seed: local.seed, ticks: local.ticks, bot, hashEvery: local.hashEvery, eventTail: local.eventTail, record: local.record !== undefined })
+      if (typeof local.record === 'string') writeJson(local.record, r.record)
+      emit(r)
+    })
+
+  // ── inspect ──────────────────────────────────────────────────────────────
+  program
+    .command('inspect')
+    .description('Run to a tick, then dump entities by component names ("Position & Tag")')
+    .option('--scene <name>')
+    .option('--seed <n>', '', intArg, 0)
+    .option('--tick <n>', 'advance to this tick', intArg, 0)
+    .option('--query <components>', 'component names, e.g. "Position & Health"')
+    .option('--limit <n>', 'max rows', intArg, 50)
+    .option('--bot <name>')
+    .action(async (local: { scene?: string; seed: number; tick: number; query?: string; limit: number; bot?: string }) => {
+      const o = opts()
+      const p = await loadProject(projectDir(o))
+      const key = local.scene ?? defaultSceneKey(p)
+      const bot = local.bot ? p.bots[local.bot] : null
+      if (local.bot && !bot) throw new Error(`unknown bot "${local.bot}"`)
+      emit(inspectRun({ scene: getScene(p, key), sceneKey: key, projectName: p.name, data: p.content, seed: local.seed, tick: local.tick, query: local.query, limit: local.limit, bot }))
+    })
+
+  // ── replay ───────────────────────────────────────────────────────────────
+  program
+    .command('replay')
+    .description('Replay a recorded InputRecord and verify checkpoints')
+    .requiredOption('--file <record.json>')
+    .option('--scene <name>')
+    .action(async (local: { file: string; scene?: string }) => {
+      const o = opts()
+      const p = await loadProject(projectDir(o))
+      const key = local.scene ?? defaultSceneKey(p)
+      const record = JSON.parse(readFileSync(local.file, 'utf8')) as Parameters<typeof replayRecord>[1]
+      emit(replayRecord(getScene(p, key), record, { data: p.content }))
+    })
+
+  // ── probe ────────────────────────────────────────────────────────────────
+  program
+    .command('probe')
+    .description('Run a demo\'s probes (each twice: determinism). --all runs every demo')
+    .option('--all', 'all demos under <root>/demos')
+    .action(async (local: { all?: boolean }) => {
+      const o = opts()
+      const dirs = local.all ? listDemos(o.root).map((d) => ({ id: d.id, dir: d.dir })) : [{ id: o.demo ?? o.project ?? 'project', dir: projectDir(o) }]
+      const reports = []
+      let ok = true
+      for (const d of dirs) {
+        const p = await loadProject(d.dir)
+        if (!p.demo) throw new Error(`${d.dir} has no demo.ts`)
+        const report = runDemoProbes(p.demo, { data: p.content })
+        ok &&= report.ok
+        reports.push(report)
+      }
+      if (opts().pretty) {
+        for (const r of reports) console.log(formatDemoProbeReport(r))
+        console.log(JSON.stringify({ ok, demos: reports.map((r) => ({ id: r.id, ok: r.ok })) }))
+      } else emit({ ok, demos: reports })
+      if (!ok) process.exitCode = 1
+    })
+
+  // ── simulate / validate ──────────────────────────────────────────────────
+  program
+    .command('simulate')
+    .description('Run N games per bot and aggregate blackboard metrics → reports/*.simulate.{json,md}')
+    .option('--scene <name>')
+    .option('--bots <a,b>', 'bot keys', (v) => v.split(',').map((s) => s.trim()).filter(Boolean))
+    .option('--runs <n>', '', intArg, 20)
+    .option('--ticks <n>', '', intArg, 18_000)
+    .option('--seed-start <n>', '', intArg, 1)
+    .action(async (local: { scene?: string; bots?: string[]; runs: number; ticks: number; seedStart: number }) => {
+      const o = opts()
+      const p = await loadProject(projectDir(o))
+      const key = local.scene ?? defaultSceneKey(p)
+      const names = local.bots ?? Object.keys(p.bots)
+      if (names.length === 0) throw new Error('project has no bots')
+      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs: local.runs, ticks: local.ticks, seedStart: local.seedStart, data: p.content })
+      const written = writeSimulateReport(o.root, result, p.demo?.id ?? key)
+      emit({ ok: true, report: written.json, markdown: written.md, bots: result.bots.map((b) => ({ bot: b.bot, stats: b.stats })), maxTicks: result.maxTicks, runsPerBot: result.runsPerBot })
+    })
+
+  program
+    .command('validate')
+    .description('Check the latest simulate report against design constraints (exit 1 on fail)')
+    .option('--report <file>', 'simulate json (default: latest for this demo/scene)')
+    .action(async (local: { report?: string }) => {
+      const o = opts()
+      const p = await loadProject(projectDir(o))
+      const prefix = p.demo?.id ?? defaultSceneKey(p)
+      const file = local.report ?? latestReport(o.root, prefix)
+      if (!file) throw new Error(`no simulate report for "${prefix}" under ${reportsDir(o.root)} — run \`neg simulate\` first`)
+      const result = validateConstraints(p.constraints ?? { name: prefix, rules: [] }, readReport(file))
+      const md = writeValidationReport(o.root, result, prefix)
+      emit({ ...result, report: file, markdown: md })
+      if (!result.pass) process.exitCode = 1
+    })
+
+  // ── coverage ─────────────────────────────────────────────────────────────
+  program
+    .command('coverage')
+    .description('Every module export must be touched by its demo (exit 1 otherwise)')
+    .option('--write', 'write demos/<id>/api.json for the in-page "API 覆盖" panel')
+    .action(async (local: { write?: boolean }) => {
+      const o = opts()
+      const result = computeCoverage(o.root)
+      if (local.write) writeApiJson(result)
+      if (o.pretty) {
+        console.log(formatCoverage(result))
+      } else emit(result)
+      if (!result.ok) process.exitCode = 1
+    })
+
+  // ── screenshot / visual-diff ─────────────────────────────────────────────
+  program
+    .command('screenshot')
+    .description('Deterministic screenshot of a demo at a tick (headless Chromium)')
+    .option('--tick <n>', '', intArg)
+    .option('--bot <name>')
+    .option('--seed <n>', '', intArg)
+    .option('--out <file>')
+    .option('--all', 'every demo (uses demo.screenshot defaults)')
+    .action(async (local: { tick?: number; bot?: string; seed?: number; out?: string; all?: boolean }) => {
+      const o = opts()
+      const targets = local.all ? listDemos(o.root).map((d) => d.id) : [o.demo ?? (() => { throw new Error('--demo <id> or --all') })()]
+      const results = []
+      for (const id of targets) {
+        const p = await loadProject(demoDir(o.root, id))
+        const sc = p.demo?.screenshot
+        const tick = local.tick ?? sc?.tick ?? 300
+        const bot = local.bot ?? sc?.bot ?? null
+        const seed = local.seed ?? sc?.seed ?? 0
+        results.push(await takeScreenshot({ root: o.root, demo: id, tick, bot, seed, out: local.out, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h }))
+      }
+      emit(local.all ? { ok: true, shots: results } : results[0])
+    })
+
+  program
+    .command('visual-diff')
+    .description('Compare a fresh screenshot with reports/baseline (exit 1 if drift > 0.1%); --update refreshes baseline')
+    .option('--tick <n>', '', intArg)
+    .option('--bot <name>')
+    .option('--seed <n>', '', intArg)
+    .option('--update', 'write current shot as the new baseline')
+    .action(async (local: { tick?: number; bot?: string; seed?: number; update?: boolean }) => {
+      const o = opts()
+      if (!o.demo) throw new Error('--demo <id> is required')
+      const p = await loadProject(demoDir(o.root, o.demo))
+      const tick = local.tick ?? p.demo?.screenshot?.tick ?? 300
+      const bot = local.bot ?? p.demo?.screenshot?.bot ?? null
+      const seed = local.seed ?? p.demo?.screenshot?.seed ?? 0
+      const shot = await takeScreenshot({ root: o.root, demo: o.demo, tick, bot, seed, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h })
+      const name = shotName(o.demo, tick, bot, seed)
+      const baseline = baselinePath(o.root, name)
+      if (local.update || !existsSync(baseline)) {
+        mkdirSync(resolve(baseline, '..'), { recursive: true })
+        copyFileSync(shot.path, baseline)
+        emit({ ok: true, updated: true, baseline, current: shot.path, hash: shot.hash })
+        return
+      }
+      const diff = diffPng(baseline, shot.path, diffPath(o.root, name))
+      emit({ ...diff, hash: shot.hash, ratio: diff.ratio })
+      if (!diff.ok) process.exitCode = 1
+    })
+
+  // ── dev ──────────────────────────────────────────────────────────────────
+  program
+    .command('dev')
+    .description('Start the demos vite dev server (data/*.yaml hot reload)')
+    .option('--port <n>', '', intArg, 5173)
+    .option('--open', 'print demo URLs')
+    .action(async (local: { port: number; open?: boolean }) => {
+      const o = opts()
+      const dev = await startDevServer(resolve(o.root, 'demos'), { port: local.port })
+      const demos = listDemos(o.root)
+      emit({ url: dev.url, demos: demos.map((d) => ({ id: d.id, title: d.title, url: demoUrl(dev.url, d.id) })) })
+      if (!local.open && demos.length > 0) console.error(`[neg] hub: ${dev.url}  (Ctrl+C to stop)`)
+      await new Promise<void>(() => {})
+    })
+
+  await program.parseAsync(process.argv)
+}
+
+main().catch((err: unknown) => {
+  const msg = err instanceof Error ? err.message : String(err)
+  process.stderr.write(JSON.stringify({ error: msg }) + '\n')
+  process.exit(1)
+})
+
+export { program, main }
+export type { ValidationResultLike }

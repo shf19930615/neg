@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "rootDir": ".",
+    "resolveJsonModule": true
+  },
+  "include": ["*/web/**/*.ts", "_shared/web/**/*.ts", "vite.config.ts", "*/*.ts", "*/design/**/*.ts", "_shared/*.ts"],
+  "exclude": ["**/node_modules/**", "**/dist/**"]
+}

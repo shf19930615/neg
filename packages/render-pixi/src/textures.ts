@@ -1,0 +1,83 @@
+import { Texture, type IRenderer } from 'pixi.js'
+
+/**
+ * 纹理库：按 key 存取 PIXI 纹理。
+ * B0：纯色（Texture.WHITE + tint）与程序化棋盘格占位；资产管线接入后（B7）由图集填充。
+ * 缺失的 key 返回醒目的品红占位并只警告一次 —— 资源没接上时必须一眼看出来。
+ */
+export class TextureStore {
+  private readonly textures = new Map<string, Texture>()
+  private readonly warned = new Set<string>()
+  private _fallback: Texture | null = null
+  renderer: IRenderer | null = null
+
+  constructor(private readonly document: Document = globalThis.document) {}
+
+  attach(renderer: IRenderer): void {
+    this.renderer = renderer
+  }
+
+  put(key: string, texture: Texture): void {
+    this.textures.set(key, texture)
+  }
+
+  has(key: string): boolean {
+    return this.textures.has(key)
+  }
+
+  keys(): string[] {
+    return [...this.textures.keys()].sort()
+  }
+
+  /** 纯色纹理（共享 WHITE，颜色由精灵 tint 决定） */
+  solid(color: number): Texture {
+    void color
+    return Texture.WHITE
+  }
+
+  /** 程序化棋盘格占位纹理 */
+  checker(key: string, w: number, h: number, c1: number, c2: number, cell = 8): Texture {
+    const existing = this.textures.get(key)
+    if (existing) return existing
+    const canvas = this.document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      for (let y = 0; y < h; y += cell) {
+        for (let x = 0; x < w; x += cell) {
+          ctx.fillStyle = ((x / cell + y / cell) & 1) === 0 ? hex(c1) : hex(c2)
+          ctx.fillRect(x, y, cell, cell)
+        }
+      }
+    }
+    const tex = Texture.from(canvas)
+    this.textures.set(key, tex)
+    return tex
+  }
+
+  /** 取纹理；不存在 → 品红占位（警告一次） */
+  get(key: string): Texture {
+    const t = this.textures.get(key)
+    if (t) return t
+    if (!this.warned.has(key)) {
+      this.warned.add(key)
+      console.warn(`[neg:render] texture "${key}" missing — using magenta placeholder`)
+    }
+    return this.fallback()
+  }
+
+  private fallback(): Texture {
+    if (!this._fallback) this._fallback = this.checker('__missing__', 16, 16, 0xff00ff, 0x000000, 4)
+    return this._fallback
+  }
+
+  destroy(): void {
+    for (const t of this.textures.values()) t.destroy(true)
+    this.textures.clear()
+  }
+}
+
+function hex(c: number): string {
+  return `#${c.toString(16).padStart(6, '0')}`
+}

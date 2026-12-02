@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "neg": {
+      "command": "node",
+      "args": ["packages/tools/dist/mcp.js", "--root", "."],
+      "env": {}
+    }
+  }
+}

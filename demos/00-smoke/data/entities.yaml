@@ -1,0 +1,13 @@
+# 实体模板：world.spawnFrom('rect', { Position: { x: 10 } })；组件名必须是已定义的组件
+rect:
+  components:
+    Position: { x: 0, y: 60 }
+    Velocity: { vx: 0, vy: 0 }
+    Visual: { key: rect, z: 2 }
+    Tag: { value: rect }
+circle:
+  components:
+    Position: { x: 200, y: 150 }
+    Collider: { shape: circle, r: 40, static: true }
+    Visual: { key: circle, z: 1 }
+    Tag: { value: circle }

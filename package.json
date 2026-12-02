@@ -1,0 +1,32 @@
+{
+  "name": "neg-monorepo",
+  "private": true,
+  "type": "module",
+  "description": "neg — 面向 AI 全自动开发的 2D 游戏引擎：无头确定性 L0 + 模块 × demo × API 覆盖率强制",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "corepack pnpm -r run build",
+    "typecheck": "tsc -p tsconfig.json && corepack pnpm -r run typecheck",
+    "lint": "eslint .",
+    "test": "corepack pnpm run build && vitest run",
+    "test:only": "vitest run",
+    "verify:layering": "node tools/verify-layering.mjs",
+    "check": "corepack pnpm run typecheck && corepack pnpm run lint && corepack pnpm run test && corepack pnpm run verify:layering",
+    "neg": "node packages/tools/dist/cli.js --root .",
+    "mcp": "node packages/tools/dist/mcp.js --root .",
+    "probe": "corepack pnpm neg probe --all",
+    "coverage": "corepack pnpm neg coverage",
+    "gen:demo": "node tools/gen-demo.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}
