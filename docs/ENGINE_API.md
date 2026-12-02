@@ -81,13 +81,40 @@ class InputManager { set(p)  beginTick()  state  snapshot()  restore(s) }
 
 ## input 手势 input/gesture
 
-\uid=197609(shf19) gid=197609 groups=197609
+```ts
+GESTURE_EVENT = 'gesture'
+type GestureType = 'tap' | 'longPress' | 'swipe' | 'pinch'
+interface GestureConfig { tapTicks: 15; longPressTicks: 30; moveTol: 10; swipeMin: 50 }   // DEFAULT_GESTURE_CONFIG
+interface Gesture { type; id; x; y; tick; dx?; dy?; scale? }   // pinch.scale = 当前两指距离 / 起始距离
+interface GestureState { tracks: GestureTrack[]; pinchStart: number | null }
+emptyGestureState()  recognizeGestures(state, input, tick, cfg?): Gesture[]   // 纯函数，时间基 = tick
+gestureSystem(cfg?): System   // pre 阶段：发 'gesture' 事件，本 tick 手势写 blackboard 'gestures'（纯数据，进哈希）
+pointersIn(rect, input): PointerState[]   // 按下且未被 UI 阻挡的指针
+```
+
 ## screen 屏幕适配 screen
 
-\
+```ts
+type ScreenMode = 'contain' | 'fitWidth' | 'fitHeight' | 'fixed'   // SCREEN_MODES
+interface ScreenFit { mode; canvasW; canvasH; designW; designH; scale; offsetX; offsetY; viewW; viewH }
+computeScreen(mode, canvasW, canvasH, designW, designH): ScreenFit   // contain 居中黑边；fitWidth/fitHeight 露出更多；fixed 1:1
+canvasToDesign(fit, x, y): Vec2   designToCanvas(fit, x, y): Vec2   // 互逆
+safeAreaToDesign(fit, safe | null): Rect   // 钳位到视图；非法 → 整个视图
+contentRect(fit): Rect   // 内容在画布上的矩形（画布像素）
+```
+
 ## ui 界面控件 ui
 
-\
+```ts
+interface UiRectData { interactive; ax; ay; ox; oy; w; h; disabled }   // UiRect 组件（锚点 0..1 相对 root）
+layoutRect(root, ui): Rect   hitTest(rect, x, y)   layoutUi(world, root)   // 写回 Position = 控件中心
+type UiEventType = 'down' | 'up' | 'tap' | 'cancel'   // UI_DOWN/UI_UP/UI_TAP/UI_CANCEL 事件：'ui:down' 等
+interface UiEvent { type; id; pointerId; x; y }
+dispatchUi(world): UiEvent[]   // 逆 z 命中 → 捕获（pointer.blockedBy = 控件 id）直到抬起；滑出 → cancel
+uiSystem(root): System   // pre：布局 + 分发；事件写入 uiEvents(world)（blackboard 私有键 UI_EVENTS_KEY）
+buttonApply(state, 'down'|'up'|'cancel', disabled?): clicked   sliderValueAt(state, rect, x): number   toggleApply(state): checked
+```
+
 ## world 世界 world
 
 ```ts
