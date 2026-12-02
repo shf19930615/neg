@@ -1,0 +1,3 @@
+view: { w: 400, h: 300 }
+gallery: { duration: 2, spacing: 34, y0: 40, rows: 4 }   # 31 个缓动点：每行 8 个，从左到右循环
+demo: { sequenceStep: 0.6, yoyoDuration: 1.2 }

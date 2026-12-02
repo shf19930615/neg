@@ -56,6 +56,21 @@
       "types": "./dist/physics/index.d.ts",
       "import": "./dist/physics/index.js",
       "default": "./dist/physics/index.js"
+    },
+    "./tilemap": {
+      "types": "./dist/tilemap/index.d.ts",
+      "import": "./dist/tilemap/index.js",
+      "default": "./dist/tilemap/index.js"
+    },
+    "./camera": {
+      "types": "./dist/camera/index.d.ts",
+      "import": "./dist/camera/index.js",
+      "default": "./dist/camera/index.js"
+    },
+    "./tween": {
+      "types": "./dist/tween/index.d.ts",
+      "import": "./dist/tween/index.js",
+      "default": "./dist/tween/index.js"
     }
   },
   "files": [

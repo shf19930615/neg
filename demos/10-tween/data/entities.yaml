@@ -1,0 +1,20 @@
+dot:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: dot, z: 2 }
+    Tag: { value: dot }
+bar:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: bar, z: 1 }
+    Tag: { value: bar }
+seqDot:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: seqDot, z: 3 }
+    Tag: { value: seqDot }
+yoyoDot:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: yoyoDot, z: 3 }
+    Tag: { value: yoyoDot }

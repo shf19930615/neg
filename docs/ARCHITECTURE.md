@@ -1,6 +1,6 @@
 # neg 架构设计文档
 
-版本 0.4 · 状态：B4 完成 · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
+版本 0.5 · 状态：B5 完成 · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
 
 ## 0. 一句话
 
@@ -77,7 +77,7 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | **B2 ✓** | world + probe | `02-world` |
 | **B3 ✓** | input（手势，时间基 = tick）/ screen（四种模式 + 安全区）/ ui（锚点布局、捕获与阻挡、控件状态机） | `03-input` `04-screen` `05-ui` |
 | **B4 ✓** | spatial（SpatialHash / StaticGrid）/ collision（层掩码、AABB·圆流形、begin/stay/end、World.step 集成）/ physics（CharacterController2D 精确扫掠：土狼 / 缓冲 / 可变跳；TopDownController2D） | `06-collision` `07-physics` |
-| B5 | tilemap（Tiled 解析、贪心合并碰撞体、瓦片动画）/ camera（跟随、钳位、多相机）/ tween（31 缓动） | `08-tilemap` `09-camera` `10-tween` |
+| **B5 ✓** | tilemap（Tiled 解析、贪心合并碰撞、瓦片动画、可见范围、TileLayer 组件）/ camera（跟随、钳位、世界↔屏幕、优先级；多相机合成属表现层未实现）/ tween（31 缓动、sequence/parallel、repeat/yoyo） | `08-tilemap` `09-camera` `10-tween` |
 | B6 | animation / particles / render（L0 buildFrame：剔除、排序、统计） | `11-animation` `12-particles` `13-render` |
 | B7 | audio（总线、SilentAudio 日志、WebAudio）/ assets + storage（占位符、图集、合成、校验） | `14-audio` `15-assets` |
 | B8 | `99-showcase`；文档；skills；全部门禁 | `99-showcase` |
@@ -96,6 +96,9 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | tsx 加载的项目与工具层持有不同的引擎实例（组件注册表不共享） | neg B1 | demo.ts 必须导出 `components`，工具层创建 World 时显式注册 |
 | 反射公式按谁是 a/b 翻转符号 → 法向分量 ×3，能量爆炸 | neg B4 | probe 必含能量 / 速度上界断言；`ball_bounce_energy` 抓到了它 |
 | 控制器查询只覆盖当前包围盒 → 一步穿过薄墙；无阻挡时 skin 退让误判撞顶 | neg B4 | 查询范围 = 当前 ∪ 扫掠路径；只有真正阻挡才退让（均为精确解，不再二分） |
+| ColliderSpec 是左上角矩形，实体 Position 却是中心 → 所有瓦片碰撞体偏移半格 | neg B5 | probe 的"阻挡探针"抓到；spawn 时 Position = (x + w/2, y + h/2) |
+| 解析后的地图含 Map → 存档丢失动画；表现层与逻辑层各持一份 | neg B5 | animations 改为纯 Record；parseTiledMap 幂等，解析结果写回 data 共用 |
+| sequence 在同一 tick 内接续会吞掉前者的 dt | neg B5 | 接续发生在前者的下一个 tick |
 | 游戏系统再次分发指针时事件已被消费 | neg B3 | `uiSystem` 把本 tick 事件写入 `uiEvents(world)`，系统只消费不再分发 |
 
 ## 10. 已知风险

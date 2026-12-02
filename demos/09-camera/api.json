@@ -1,0 +1,100 @@
+{
+  "demo": "09-camera",
+  "modules": [
+    "camera"
+  ],
+  "total": 10,
+  "covered": 10,
+  "exports": [
+    {
+      "module": "camera",
+      "name": "Camera",
+      "kind": "value",
+      "coveredIn": [
+        "09-camera"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "camera",
+      "name": "CameraData",
+      "kind": "type",
+      "coveredIn": [
+        "09-camera"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "camera",
+      "name": "activeCamera",
+      "kind": "value",
+      "coveredIn": [
+        "09-camera"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "camera",
+      "name": "cameraFollow",
+      "kind": "value",
+      "coveredIn": [
+        "09-camera"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "camera",
+      "name": "cameraSystem",
+      "kind": "value",
+      "coveredIn": [
+        "09-camera"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "camera",
+      "name": "clampCamera",
+      "kind": "value",
+      "coveredIn": [
+        "09-camera"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "camera",
+      "name": "cullRect",
+      "kind": "value",
+      "coveredIn": [
+        "09-camera"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "camera",
+      "name": "screenToWorld",
+      "kind": "value",
+      "coveredIn": [
+        "09-camera"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "camera",
+      "name": "viewportRect",
+      "kind": "value",
+      "coveredIn": [
+        "09-camera"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "camera",
+      "name": "worldToScreen",
+      "kind": "value",
+      "coveredIn": [
+        "09-camera"
+      ],
+      "ignored": false
+    }
+  ]
+}

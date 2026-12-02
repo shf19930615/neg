@@ -5,6 +5,9 @@ import { schemas as d_04_screenSchemas } from '../04-screen/content'
 import { schemas as d_05_uiSchemas } from '../05-ui/content'
 import { schemas as d_06_collisionSchemas } from '../06-collision/content'
 import { schemas as d_07_physicsSchemas } from '../07-physics/content'
+import { schemas as d_08_tilemapSchemas } from '../08-tilemap/content'
+import { schemas as d_09_cameraSchemas } from '../09-camera/content'
+import { schemas as d_10_tweenSchemas } from '../10-tween/content'
 import type { SchemaMap } from '@neg/content'
 import { schemas as smoke } from '../00-smoke/content'
 
@@ -18,4 +21,7 @@ export const schemasByDemo: Record<string, SchemaMap> = {
   '05-ui': d_05_uiSchemas,
   '06-collision': d_06_collisionSchemas,
   '07-physics': d_07_physicsSchemas,
+  '08-tilemap': d_08_tilemapSchemas,
+  '09-camera': d_09_cameraSchemas,
+  '10-tween': d_10_tweenSchemas,
 }

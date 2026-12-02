@@ -1,0 +1,64 @@
+{
+  "demo": "10-tween",
+  "modules": [
+    "tween"
+  ],
+  "total": 6,
+  "covered": 6,
+  "exports": [
+    {
+      "module": "tween",
+      "name": "EASE_NAMES",
+      "kind": "value",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tween",
+      "name": "Tween",
+      "kind": "value",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tween",
+      "name": "TweenManager",
+      "kind": "value",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tween",
+      "name": "TweenSpec",
+      "kind": "type",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tween",
+      "name": "easings",
+      "kind": "value",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tween",
+      "name": "linear",
+      "kind": "value",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    }
+  ]
+}

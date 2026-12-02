@@ -1,0 +1,117 @@
+import { EASE_NAMES, Position, TweenManager, defineScene, defineSystem, type World } from '@neg/engine'
+import type { DemoDef } from '@neg/core-api'
+import { round3 } from '../_shared/kit'
+import { bots } from './bots'
+import { probes } from './probes'
+import { view } from './view'
+import type { TuningData } from './content'
+
+/**
+ * 10-tween —— 31 种缓动画廊（每行 8 个点从左到右循环）+ 黄点的 sequence（右 → 下 → 左）+ 粉点的 repeat+yoyo。
+ * TweenManager 放 blackboard 私有键（闭包不进哈希）；被插值的是普通对象，每 tick 镜像进 Position（进哈希）。
+ */
+
+export function tuning(world: World): TuningData {
+  return world.data.get<TuningData>('tuning')
+}
+
+interface GalleryItem {
+  id: number
+  ease: string
+  x0: number
+  y: number
+  state: { x: number }
+}
+
+export const scene = defineScene({
+  name: 'tween',
+  systems: [
+    defineSystem('sim', 'tween', (world, dt) => {
+      const m = manager(world)
+      m.update(dt)
+      const gallery = world.blackboard.get('_gallery') as GalleryItem[] | undefined
+      if (gallery) {
+        for (const g of gallery) {
+          const p = world.get(g.id, Position)
+          if (p) p.x = g.x0 + g.state.x
+        }
+      }
+      const seq = world.blackboard.get('_seqState') as { x: number; y: number } | undefined
+      const seqId = world.blackboard.get('_seqId') as number | undefined
+      if (seq && seqId !== undefined) {
+        const p = world.get(seqId, Position)
+        if (p) {
+          p.x = seq.x
+          p.y = seq.y
+        }
+      }
+      const yoyo = world.blackboard.get('_yoyoState') as { x: number } | undefined
+      const yoyoId = world.blackboard.get('_yoyoId') as number | undefined
+      if (yoyo && yoyoId !== undefined) {
+        const p = world.get(yoyoId, Position)
+        if (p) p.x = yoyo.x
+      }
+      world.blackboard.set('active', m.active)
+      if (seq) world.blackboard.set('seq', [round3(seq.x), round3(seq.y)])
+      if (yoyo) world.blackboard.set('yoyoX', round3(yoyo.x))
+    }),
+  ],
+  setup(world) {
+    const t = tuning(world)
+    const m = manager(world)
+    const gallery: GalleryItem[] = []
+    const perRow = Math.ceil(EASE_NAMES.length / t.gallery.rows)
+    EASE_NAMES.forEach((ease, i) => {
+      const row = Math.floor(i / perRow)
+      const col = i % perRow
+      const y = t.gallery.y0 + row * t.gallery.spacing
+      const x0 = 20 + col * t.gallery.spacing
+      const id = world.spawnFrom('dot', { Position: { x: x0, y } })
+      const state = { x: 0 }
+      m.to({ target: state, to: { x: t.gallery.spacing - 12 }, duration: t.gallery.duration, repeat: Number.POSITIVE_INFINITY, yoyo: true, ease })
+      gallery.push({ id, ease, x0, y, state })
+      world.spawnFrom('bar', { Position: { x: x0 + (t.gallery.spacing - 12) / 2, y }, Collider: { shape: 'aabb', w: t.gallery.spacing - 12, h: 2, layer: 0, mask: 0 } })
+    })
+    world.blackboard.set('_gallery', gallery)
+    world.blackboard.set('eases', EASE_NAMES.length)
+    // sequence：右 → 下 → 左
+    const seq = { x: 60, y: 230 }
+    const seqId = world.spawnFrom('seqDot', { Position: { x: seq.x, y: seq.y } })
+    const step = t.demo.sequenceStep
+    m.sequence(
+      m.to({ target: seq, to: { x: 340 }, duration: step, ease: 'quadOut' }),
+      m.to({ target: seq, to: { y: 280 }, duration: step, ease: 'backOut' }),
+      ...m.parallel(m.to({ target: seq, to: { x: 60 }, duration: step, ease: 'quadInOut' })),
+    )
+    world.blackboard.set('_seqState', seq)
+    world.blackboard.set('_seqId', seqId)
+    // repeat + yoyo：来回
+    const yoyo = { x: 20 }
+    const yoyoId = world.spawnFrom('yoyoDot', { Position: { x: 20, y: 270 } })
+    m.to({ target: yoyo, to: { x: 360 }, duration: t.demo.yoyoDuration, repeat: Number.POSITIVE_INFINITY, yoyo: true, ease: 'sineInOut' })
+    world.blackboard.set('_yoyoState', yoyo)
+    world.blackboard.set('_yoyoId', yoyoId)
+  },
+})
+
+function manager(world: World): TweenManager {
+  let m = world.blackboard.get('_tween') as TweenManager | undefined
+  if (!m) {
+    m = new TweenManager()
+    world.blackboard.set('_tween', m)
+  }
+  return m
+}
+
+export const demo: DemoDef = {
+  id: '10-tween',
+  title: 'Tween：31 种缓动 / sequence·parallel / repeat·yoyo',
+  modules: ['tween'],
+  scene,
+  view,
+  viewSize: { w: 400, h: 300 },
+  background: 0x0f1115,
+  bots,
+  probes,
+  screenshot: { tick: 75, seed: 1 },
+}

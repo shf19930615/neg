@@ -1,6 +1,6 @@
 # neg ENGINE_API
 
-引擎与工具 API 参考。每个 `## ` 章节可经 MCP `neg_docs({ topic })` 读取。签名以源码为准；本文件按批次补齐（当前：B4）。
+引擎与工具 API 参考。每个 `## ` 章节可经 MCP `neg_docs({ topic })` 读取。签名以源码为准；本文件按批次补齐（当前：B5）。
 
 ## core 数学 core/math
 
@@ -152,6 +152,43 @@ class CharacterController2D {
 class TopDownController2D { constructor(world, entityId, { radius, skin, mask }?)  move(dx, dy): MoveResult & { moved } }
 ```
 
+## tilemap 瓦片地图 tilemap
+
+```ts
+FLIP_H = 0x80000000  FLIP_V = 0x40000000  FLIP_D = 0x20000000  GID_MASK = 0x1fffffff
+interface TiledMap { width; height; tileWidth; tileHeight; layers: TiledLayer[]; tilesets: TiledTileset[]; animations: Record<number, TileAnimation> }  // 纯数据，可进快照
+parseTiledMap(json, opts?: ParseOptions): TiledMap   // 幂等；只支持正交 + 单图集；外链图集须给 firstgid；结构错误抛错
+gidOf(cell)  flipsOf(cell): { h; v; d }  gidRange(map): [min, max]
+solidGrid(map, opts?: SolidOptions): boolean[]   // 选中图层 OR；默认非空即实心
+mergeSolidRects(grid, width, height, tileWidth, tileHeight): Rect[]   // 贪心合并；Rect 的 x/y 是左上角
+buildTileColliders(map, opts?: SolidOptions & { layer?; mask? }): ColliderSpec[]   // 喂 spawnFrom 时 Position = (x + w/2, y + h/2)
+tileAnimationFrame(anim, timeMs): number   tileSourceRect(ts, localId): Rect   tileRangeOf(map, view, margin?): TileRange
+const TileLayer   // 组件 { map: data key; layer: 图层名; z; palette } —— render-pixi 的 TileLayerViews 据此画瓦片
+```
+
+## camera 相机 camera
+
+```ts
+const Camera   // 组件 { x; y; zoom; vx; vy; vw; vh（归一化视口）; priority; target: EntityId; smooth; bounds: Rect | null }
+cameraFollow(cam, tx, ty, dt)   // 指数平滑，帧率无关；smooth 0 = 硬跟随；稳态滞后 = 速度 / smooth
+clampCamera(cam, viewW, viewH)  // 钳在 bounds 内（含视口与缩放）；边界比视图小 → 居中
+worldToScreen(cam, viewW, viewH, x, y)  screenToWorld(...)  // 互逆
+cullRect(cam, viewW, viewH): Rect  viewportRect(cam, viewW, viewH): Rect
+activeCamera(world): { id; cam } | null   // 优先级最高者
+cameraSystem(viewW, viewH): System   // pre：跟随 + 钳位
+```
+
+## tween 补间 tween
+
+```ts
+easings: Record<string, (t) => number>   EASE_NAMES: string[]   // 31 种：linear + 10 族 × In/Out/InOut
+interface TweenSpec { target: Record<string, number>; to; duration; delay?; repeat?; yoyo?; ease?; onComplete? }
+class Tween { done  progress  pause()  resume()  kill()  gate: () => boolean }
+class TweenManager { active  to(spec): Tween  sequence(...tweens)   // 前者完成后下一 tick 才开始
+                    parallel(...tweens)  update(dt)  killAll() }
+// 放 blackboard `_` 私有键（闭包不进哈希）；被插值对象每 tick 镜像进组件
+```
+
 ## world 世界 world
 
 ```ts
@@ -218,6 +255,8 @@ type VisualRegistry = Record<string, VisualSpec>
 class PixiRenderer implements Renderer { constructor({ visuals, width, height, background?, enableFx?, textures?, resolution? })  sync(world, alpha)  shake(mag, frames)  stats(): RenderStats  resize  destroy }
 interface RenderStats { views; visible; batches }   // batches = batch 插件 flush 次数
 class TextureStore { solid(color)  checker(key, w, h, c1, c2, cell)  put(key, tex)  get(key)（缺→品红占位并警告一次）  keys()  destroy() }
+class TileLayerViews { sync(world, viewW, viewH): { layers; tiles } }   // TileLayer 实体 → 按相机范围画瓦片；DEFAULT_TILE_PALETTE / TilePalette
+// PixiRenderer：活动相机的中心 / 缩放应用到世界层（屏幕层不动）；多相机视口合成未实现
 ```
 
 ## content 内容层 @neg/content
@@ -225,7 +264,7 @@ class TextureStore { solid(color)  checker(key, w, h, c1, c2, cell)  put(key, te
 ```ts
 type SchemaMap = Record<string, ZodType>
 parseYaml(text)  dataKey(filePath, dataDir)  formatZodError(key, err)  validateData(key, value, schemas)（先完整 key 再文件名；无 schema 放行；失败抛带路径错误）
-loadYamlFile(file, dataDir, schemas)  loadDataDir(dataDir, schemas)（递归、排序；缺目录 → {}）
+loadDataFile(file, dataDir, schemas)（.json 直接解析）  loadYamlFile(...)  loadDataDir(dataDir, schemas)（递归读 yaml + json、排序；缺目录 → {}）
 // @neg/content/vite
 negContent({ schemas? | schemasFor?(file), dataDir? }): Plugin   // *.yaml → 已校验 JSON；热重载事件 neg:content / neg:content-error
 ```

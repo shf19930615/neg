@@ -39,6 +39,13 @@ export function validateData(key: string, value: unknown, schemas: SchemaMap): u
   throw new Error(formatZodError(key, r.error))
 }
 
+/** 加载单个数据文件：.json 直接解析，其余按 YAML */
+export function loadDataFile(filePath: string, dataDir: string, schemas: SchemaMap = {}): unknown {
+  const text = readFileSync(filePath, 'utf8')
+  const value = /\.json$/.test(filePath) ? (JSON.parse(text) as unknown) : parseYaml(text)
+  return validateData(dataKey(filePath, dataDir), value, schemas)
+}
+
 export function loadYamlFile(filePath: string, dataDir: string, schemas: SchemaMap = {}): unknown {
   const text = readFileSync(filePath, 'utf8')
   return validateData(dataKey(filePath, dataDir), parseYaml(text), schemas)
@@ -49,7 +56,7 @@ function walk(dir: string, out: string[]): void {
   for (const name of readdirSync(dir).sort()) {
     const p = join(dir, name)
     if (statSync(p).isDirectory()) walk(p, out)
-    else if (name.endsWith('.yaml') || name.endsWith('.yml')) out.push(p)
+    else if (/\.(ya?ml|json)$/.test(name)) out.push(p)
   }
 }
 
@@ -63,6 +70,6 @@ export function loadDataDir(dataDir: string, schemas: SchemaMap = {}): Record<st
     return {}
   }
   const out: Record<string, unknown> = {}
-  for (const f of files) out[dataKey(f, dataDir)] = loadYamlFile(f, dataDir, schemas)
+  for (const f of files) out[dataKey(f, dataDir)] = loadDataFile(f, dataDir, schemas)
   return out
 }

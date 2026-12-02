@@ -1,0 +1,6 @@
+view: { w: 400, h: 300 }
+world: { w: 1200, h: 600 }
+player: { speed: 180 }
+main: { smooth: 8, zoom: 1 }
+minimap: { vx: 0.75, vy: 0.02, vw: 0.23, vh: 0.3, zoom: 0.12 }
+dots: 40

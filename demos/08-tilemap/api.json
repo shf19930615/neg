@@ -1,0 +1,386 @@
+{
+  "demo": "08-tilemap",
+  "modules": [
+    "tilemap",
+    "@neg/render-pixi",
+    "@neg/content"
+  ],
+  "total": 41,
+  "covered": 41,
+  "exports": [
+    {
+      "module": "tilemap",
+      "name": "ColliderSpec",
+      "kind": "type",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "FLIP_D",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "FLIP_H",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "FLIP_V",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "GID_MASK",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "ParseOptions",
+      "kind": "type",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "SolidOptions",
+      "kind": "type",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "TileAnimation",
+      "kind": "type",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "TileLayer",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "TileLayerData",
+      "kind": "type",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "TileRange",
+      "kind": "type",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "TiledLayer",
+      "kind": "type",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "TiledMap",
+      "kind": "type",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "TiledTileset",
+      "kind": "type",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "buildTileColliders",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "flipsOf",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "gidOf",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "gidRange",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "mergeSolidRects",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "parseTiledMap",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "solidGrid",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "tileAnimationFrame",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "tileRangeOf",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "tileSourceRect",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "DEFAULT_TILE_PALETTE",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "PixiRenderer",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "PixiRendererOptions",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "RenderStats",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TextureStore",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TileLayerViews",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TilePalette",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "VisualRegistry",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "VisualSpec",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "SchemaMap",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "dataKey",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "formatZodError",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "loadDataDir",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "loadDataFile",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "loadYamlFile",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "parseYaml",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "validateData",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    }
+  ]
+}

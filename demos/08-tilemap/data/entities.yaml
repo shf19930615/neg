@@ -1,0 +1,23 @@
+player:
+  components:
+    Position: { x: 24, y: 180 }
+    Velocity: { vx: 0, vy: 0 }
+    Visual: { key: player, z: 5 }
+    Tag: { value: player }
+    CharacterState: {}
+tile:
+  components:
+    Position: { x: 0, y: 0 }
+    Collider: { shape: aabb, w: 16, h: 16, layer: 1, mask: 1, static: true }
+    Visual: { key: tile, z: 0 }
+    Tag: { value: tile }
+coin:
+  components:
+    Position: { x: 0, y: 0 }
+    Collider: { shape: circle, r: 5, layer: 2, mask: 1 }
+    Visual: { key: coin, z: 3 }
+    Tag: { value: coin }
+layer:
+  components:
+    TileLayer: { map: levels/level01, layer: ground, z: 1 }
+    Tag: { value: layer }

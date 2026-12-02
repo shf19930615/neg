@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Sprite, type IApplicationOptions } from 'pixi.js'
-import { Collider, Position, UiRect, Visual, type EntityId, type World } from '@neg/engine'
+import { activeCamera, Collider, Position, UiRect, Visual, type EntityId, type World } from '@neg/engine'
+import { TileLayerViews, type TilePalette } from './tiles'
 import type { Renderer } from '@neg/platform'
 import { TextureStore } from './textures'
 
@@ -25,6 +26,8 @@ export interface PixiRendererOptions {
   enableFx?: boolean
   textures?: TextureStore
   resolution?: number
+  /** 瓦片调色板（TileLayer 实体） */
+  tiles?: TilePalette
 }
 
 export interface RenderStats {
@@ -62,7 +65,13 @@ export class PixiRenderer implements Renderer {
   private batches = 0
   private shakeFrames = 0
   private shakeMag = 0
+  private camX = 0
+  private camY = 0
+  private tileViews!: TileLayerViews
   private lastStats: RenderStats = { views: 0, visible: 0, batches: 0 }
+  get tiles(): TileLayerViews {
+    return this.tileViews
+  }
 
   constructor(opts: PixiRendererOptions) {
     this.opts = opts
@@ -85,6 +94,7 @@ export class PixiRenderer implements Renderer {
     this.worldLayer.sortableChildren = true
     this.screenLayer.sortableChildren = true
     this.textures.attach(app.renderer)
+    this.tileViews = new TileLayerViews(this.worldLayer, this.opts.tiles)
     // 批次计数：包裹 batch 插件的 flush（每次 flush = 一次批量提交）
     const plugins = (app.renderer as unknown as { plugins: Record<string, { flush(): void }> }).plugins
     const batch = plugins['batch']
@@ -133,15 +143,30 @@ export class PixiRenderer implements Renderer {
         this.views.delete(id)
       }
     }
+    // 相机：活动相机的中心 / 缩放应用到世界层（屏幕层不受影响）
+    const act = activeCamera(world)
+    if (act) {
+      const c = act.cam
+      const cx = c.vx * this.opts.width + (c.vw * this.opts.width) / 2
+      const cy = c.vy * this.opts.height + (c.vh * this.opts.height) / 2
+      this.worldLayer.scale.set(c.zoom)
+      this.camX = cx - c.x * c.zoom
+      this.camY = cy - c.y * c.zoom
+    } else {
+      this.worldLayer.scale.set(1)
+      this.camX = 0
+      this.camY = 0
+    }
+    this.tileViews.sync(world, this.opts.width, this.opts.height)
     if (this.shakeFrames > 0) {
       this.shakeFrames--
       // eslint-disable-next-line no-restricted-properties -- 表现层震屏不影响 L0；deterministic 模式 enableFx=false 不会到这里
       const dx = (Math.random() * 2 - 1) * this.shakeMag
       // eslint-disable-next-line no-restricted-properties -- 同上
       const dy = (Math.random() * 2 - 1) * this.shakeMag
-      this.worldLayer.position.set(dx, dy)
+      this.worldLayer.position.set(this.camX + dx, this.camY + dy)
     } else {
-      this.worldLayer.position.set(0, 0)
+      this.worldLayer.position.set(this.camX, this.camY)
     }
     app.render()
     this.lastStats = { views: this.views.size, visible: this.seen.size, batches: this.batches }
@@ -194,6 +219,7 @@ export class PixiRenderer implements Renderer {
   destroy(): void {
     for (const view of this.views.values()) view.display.destroy()
     this.views.clear()
+    this.tileViews.destroy()
     this.app?.destroy(true, { children: true })
     this.app = null
   }

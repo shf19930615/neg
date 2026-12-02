@@ -1,0 +1,7 @@
+view: { w: 400, h: 240 }
+feel: { coyoteTime: 0.1, jumpBufferTime: 0.12, jumpCutMultiplier: 0.45, width: 16, height: 24 }
+gravity: 1800
+move: 160
+jump: 560
+# 方块（列, 行）：一座台阶 + 一堵两格高的墙（用来验证"撞墙不穿透"）
+blocks: [[6, 12], [6, 11], [9, 12], [9, 11], [9, 10], [14, 12], [14, 11], [14, 10], [14, 9], [20, 12], [20, 11]]

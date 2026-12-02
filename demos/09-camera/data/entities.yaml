@@ -1,0 +1,21 @@
+player:
+  components:
+    Position: { x: 600, y: 300 }
+    Velocity: { vx: 0, vy: 0 }
+    Visual: { key: player, z: 5 }
+    Tag: { value: player }
+dot:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: dot, z: 1 }
+    Tag: { value: dot }
+marker:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: marker, z: 9 }
+    Tag: { value: marker }
+minimapFrame:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: frame, z: 8, space: screen }
+    Tag: { value: frame }

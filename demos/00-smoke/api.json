@@ -6,8 +6,8 @@
     "@neg/content",
     "@neg/content/vite"
   ],
-  "total": 41,
-  "covered": 41,
+  "total": 45,
+  "covered": 45,
   "exports": [
     {
       "module": "@neg/platform",
@@ -245,6 +245,15 @@
     },
     {
       "module": "@neg/render-pixi",
+      "name": "DEFAULT_TILE_PALETTE",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
       "name": "PixiRenderer",
       "kind": "value",
       "coveredIn": [
@@ -281,10 +290,30 @@
     },
     {
       "module": "@neg/render-pixi",
+      "name": "TileLayerViews",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TilePalette",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
       "name": "VisualRegistry",
       "kind": "type",
       "coveredIn": [
-        "00-smoke"
+        "00-smoke",
+        "08-tilemap"
       ],
       "ignored": false
     },
@@ -293,7 +322,8 @@
       "name": "VisualSpec",
       "kind": "type",
       "coveredIn": [
-        "00-smoke"
+        "00-smoke",
+        "08-tilemap"
       ],
       "ignored": false
     },
@@ -302,7 +332,8 @@
       "name": "SchemaMap",
       "kind": "type",
       "coveredIn": [
-        "00-smoke"
+        "00-smoke",
+        "08-tilemap"
       ],
       "ignored": false
     },
@@ -329,7 +360,17 @@
       "name": "loadDataDir",
       "kind": "value",
       "coveredIn": [
-        "00-smoke"
+        "00-smoke",
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "loadDataFile",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
       ],
       "ignored": false
     },

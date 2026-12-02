@@ -1,5 +1,5 @@
 import { FixedStepLoop, WebInput, WebPlatform, WebStorage, startGame, type Game } from '@neg/platform'
-import { PixiRenderer, TextureStore, type RenderStats, type VisualRegistry } from '@neg/render-pixi'
+import { PixiRenderer, TextureStore, type RenderStats, type TilePalette, type VisualRegistry } from '@neg/render-pixi'
 import type { DemoDef } from '@neg/core-api'
 import type { World } from '@neg/engine'
 import { renderApiPanel, type ApiInfo } from './panel'
@@ -17,6 +17,8 @@ export interface ShellOptions {
   api?: ApiInfo
   /** 额外注册的纹理（sprite 视觉用） */
   textures?: TextureStore
+  /** 瓦片调色板（TileLayer 实体） */
+  tiles?: TilePalette
 }
 
 export type { HudRow, ApiInfo }
@@ -57,7 +59,7 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
 
   const platform = new WebPlatform(canvas, viewSize)
   const textures = opts.textures ?? new TextureStore()
-  const renderer = new PixiRenderer({ visuals: view, width: viewSize.w, height: viewSize.h, background: demo.background, enableFx: !deterministic, textures })
+  const renderer = new PixiRenderer({ visuals: view, width: viewSize.w, height: viewSize.h, background: demo.background, enableFx: !deterministic, textures, tiles: opts.tiles })
   const bot = botKey ? (demo.bots?.[botKey] ?? null) : null
   const game: Game = startGame({ platform, scene: demo.scene, renderer, canvas, data: opts.data, seed, bot, deterministic })
 
