@@ -23,21 +23,18 @@ export interface TracePoint {
   vy: number
 }
 
-/** 记录某个实体的逐 tick 轨迹（probes 里分析手感/运动用）。每个 tick 末（cleanup 之后的 flush 前）采样。 */
-export function tracer(world: World, id: EntityId): { trace: TracePoint[]; stop: () => void } {
-  const trace: TracePoint[] = []
-  const stop = world.events.onAny(() => {
-    const p = world.get(id, Position)
-    const v = world.get<{ vx: number; vy: number }>(id, { name: 'Velocity' })
-    if (p) trace.push({ f: world.tick, x: p.x, y: p.y, vx: v?.vx ?? 0, vy: v?.vy ?? 0 })
-  })
-  return { trace, stop }
+/** 逐 tick 采样某个实体的位置 / 速度（系统里每 tick 调一次；trace 放 blackboard 私有键） */
+export function pushSample(world: World, id: EntityId, trace: TracePoint[]): TracePoint[] {
+  const p = world.get(id, Position)
+  const v = world.get<{ vx: number; vy: number }>(id, { name: 'Velocity' })
+  if (p) trace.push({ f: world.tick, x: p.x, y: p.y, vx: v?.vx ?? 0, vy: v?.vy ?? 0 })
+  return trace
 }
 
-/** 轨迹里"起跳"次数（vy 从 ≥-1 变到 < -1） */
+/** 轨迹里"起跳"次数：vy 从 ≥ -1 变到 < -1（起点在空中也算） */
 export function countRises(trace: TracePoint[]): number {
   let n = 0
-  for (let i = 1; i < trace.length; i++) if ((trace[i - 1]!.vy >= -1 || trace[i - 1]!.vy === 0) && trace[i]!.vy < -1) n++
+  for (let i = 0; i < trace.length; i++) if (trace[i]!.vy < -1 && (i === 0 || trace[i - 1]!.vy >= -1)) n++
   return n
 }
 

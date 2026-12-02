@@ -6,6 +6,8 @@ import { RngStreams } from '../core/rng'
 import { EventBus, type GameEvent } from '../core/events'
 import { InputManager, type InputState, type InputSnapshot, type PartialInput } from '../input/input'
 import { registeredComponents, type AnyComponentFactory, type ComponentDefBase, type ComponentInstance } from './component'
+import { StaticGrid } from '../spatial/spatial'
+import { solveCollisions } from '../collision/collision'
 import { Collider, Position, type ColliderData, type ColliderShape, type PositionData } from './components'
 import { DataStore } from './data'
 import { STAGES, type EntityId, type Stage, type System } from './types'
@@ -20,6 +22,10 @@ export interface WorldOptions {
   data?: Record<string, unknown>
   eventLogSize?: number
   maxEventsPerTick?: number
+  /** 空间哈希 cell 尺寸（默认 64） */
+  cellSize?: number
+  /** 是否每 tick 求解碰撞并发 Collision 事件（默认 true） */
+  collision?: boolean
   /** 显式注册的组件（工具层从项目自己的引擎实例里读出来转交；同名覆盖内置） */
   components?: readonly ComponentDefBase[]
 }
@@ -88,10 +94,13 @@ export class World {
   readonly rng: RngStreams
   readonly events: EventBus
   readonly data: DataStore
+  /** 静态碰撞体常驻索引（spawn / add / remove / despawn 时维护） */
+  readonly statics: StaticGrid
   /** 系统间共享的非实体状态。约定：`_` 前缀 = 私有状态（不进哈希 / 快照 / 指标）。要可快照的值必须是纯数据。 */
   readonly blackboard = new Map<string, unknown>()
 
   private readonly inputManager = new InputManager()
+  private readonly solveCollision: boolean
   private readonly registry = new Map<string, AnyComponentFactory>()
   private readonly stores = new Map<string, Store>()
   private readonly members = new Map<EntityId, Set<string>>()
@@ -108,6 +117,8 @@ export class World {
     this.rng = new RngStreams(this.seed)
     this.events = new EventBus(() => this.tick, opts.eventLogSize ?? 1024, opts.maxEventsPerTick ?? 10_000)
     this.data = new DataStore(opts.data)
+    this.statics = new StaticGrid(opts.cellSize ?? 64)
+    this.solveCollision = opts.collision ?? true
     for (const d of registeredComponents()) this.registry.set(d.name, d as AnyComponentFactory)
     for (const d of opts.components ?? []) this.registry.set(d.name, d as AnyComponentFactory)
     this.systemsByStage = { pre: [], sim: [], post: [], cleanup: [] }
@@ -119,6 +130,11 @@ export class World {
 
   get input(): InputState {
     return this.inputManager.state
+  }
+
+  /** 空间哈希 cell 尺寸 */
+  get spatialCellSize(): number {
+    return this.statics.size
   }
 
   setInput(p: PartialInput): void {
@@ -163,6 +179,7 @@ export class World {
   remove(id: EntityId, def: ComponentDefBase): void {
     this.stores.get(def.name)?.delete(id)
     this.members.get(id)?.delete(def.name)
+    if (def.name === Collider.name) this.statics.remove(id)
   }
 
   /** 延迟到 tick 末执行；之后 alive() 立即为 false。 */
@@ -285,15 +302,25 @@ export class World {
   /** 与矩形相交的碰撞体（静态 + 动态），可按层掩码过滤。 */
   querySolids(rect: Rect, mask: number = ALL_LAYERS): SolidInfo[] {
     const out: SolidInfo[] = []
-    this.queryRaw([Position.name, Collider.name], (id, p, c) => {
-      const pd = p as PositionData
-      const cd = c as ColliderData
-      if ((mask & cd.layer) === 0) return
+    const push = (id: EntityId): void => {
+      const pd = this.stores.get(Position.name)?.get(id) as PositionData | undefined
+      const cd = this.stores.get(Collider.name)?.get(id) as ColliderData | undefined
+      if (!pd || !cd || (mask & cd.layer) === 0) return
       const hw = cd.shape === 'aabb' ? cd.w / 2 : cd.r
       const hh = cd.shape === 'aabb' ? cd.h / 2 : cd.r
       if (!rectsOverlap(rect, { x: pd.x - hw, y: pd.y - hh, w: hw * 2, h: hh * 2 })) return
       out.push({ id, x: pd.x, y: pd.y, shape: cd.shape, w: cd.w, h: cd.h, r: cd.r, layer: cd.layer, mask: cd.mask, static: cd.static })
-    })
+    }
+    for (const id of this.statics.query(rect)) push(id)
+    // 动态体：线性扫描（数量小；B4 性能目标 10× 时再引入动态空间哈希）
+    const colliders = this.stores.get(Collider.name)
+    if (colliders) {
+      for (const id of colliders.keys()) {
+        const cd = colliders.get(id) as ColliderData
+        if (cd.static) continue
+        push(id)
+      }
+    }
     return out
   }
 
@@ -309,6 +336,7 @@ export class World {
     this.runStage('pre')
     this.runStage('sim')
     this.runStage('post')
+    if (this.solveCollision) solveCollisions(this)
     this.events.flush()
     this.runStage('cleanup')
     this.flushDespawns()
@@ -335,6 +363,7 @@ export class World {
       const names = this.members.get(id)
       if (names) for (const n of names) this.stores.get(n)?.delete(id)
       this.members.delete(id)
+      this.statics.remove(id)
     }
     this.despawnQueue.length = 0
     this.despawnSet.clear()
@@ -354,6 +383,20 @@ export class World {
       this.members.set(id, m)
     }
     m.add(name)
+    if (name === Collider.name) this.indexStatic(id)
+  }
+
+  /** 静态碰撞体进常驻索引（位置变化时游戏应调用 reindex） */
+  indexStatic(id: EntityId): void {
+    const c = this.stores.get(Collider.name)?.get(id) as ColliderData | undefined
+    const p = this.stores.get(Position.name)?.get(id) as PositionData | undefined
+    if (!c || !c.static) {
+      this.statics.remove(id)
+      return
+    }
+    const hw = c.shape === 'aabb' ? c.w / 2 : c.r
+    const hh = c.shape === 'aabb' ? c.h / 2 : c.r
+    this.statics.add(id, { x: (p?.x ?? 0) - hw, y: (p?.y ?? 0) - hh, w: hw * 2, h: hh * 2 })
   }
 
   // ── 可观测 / 可回滚 ────────────────────────────────────────────────────────
@@ -422,6 +465,8 @@ export class World {
     this.data.replace(clonePlain(s.data))
     this.despawnQueue.length = 0
     this.despawnSet.clear()
+    this.statics.clear()
+    for (const id of this.ids()) if ((this.stores.get(Collider.name)?.get(id) as ColliderData | undefined)?.static) this.indexStatic(id)
     this.events.emit('snapshot:restored', undefined)
   }
 

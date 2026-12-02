@@ -1,6 +1,6 @@
 # neg ENGINE_API
 
-引擎与工具 API 参考。每个 `## ` 章节可经 MCP `neg_docs({ topic })` 读取。签名以源码为准；本文件按批次补齐（当前：B3）。
+引擎与工具 API 参考。每个 `## ` 章节可经 MCP `neg_docs({ topic })` 读取。签名以源码为准；本文件按批次补齐（当前：B4）。
 
 ## core 数学 core/math
 
@@ -115,6 +115,43 @@ uiSystem(root): System   // pre：布局 + 分发；事件写入 uiEvents(world)
 buttonApply(state, 'down'|'up'|'cancel', disabled?): clicked   sliderValueAt(state, rect, x): number   toggleApply(state): checked
 ```
 
+## spatial 空间索引 spatial
+
+```ts
+class SpatialHash { constructor(cellSize = 64)  size  cellCount  clear()  insert(id, minX, minY, maxX, maxY)  query(minX, minY, maxX, maxY, out?): EntityId[]  queryCircle(x, y, r, out?) }  // 每.tick 重建；查询去重、首次出现顺序
+class StaticGrid { constructor(cellSize = 64)  size  count  add(id, bounds: Rect)  remove(id)  has(id)  query(rect, out?)  clear()  rebuild() }  // 静态体常驻；World.statics 自动维护
+```
+
+## collision 碰撞检测 collision
+
+```ts
+COLLISION_EVENT = 'Collision'
+type CollisionPhase = 'begin' | 'stay' | 'end'
+interface CollisionPayload { a; b; phase; nx; ny; depth; pair }   // a < b；法线 a → b（end 时为 0）；depth 穿透深度
+interface Shape { shape: 'aabb' | 'circle'; w; h; r }   interface PlacedShape extends Shape { x; y }   interface Manifold { nx; ny; depth }
+overlap(a: PlacedShape, b: PlacedShape): Manifold | null   // AABB-AABB 最小平移轴；圆-圆；AABB-圆（法线一律 a → b）
+shapeContainsPoint(s, px, py): boolean   pairKey(a, b): string
+type PairMap = Map<string, [EntityId, EntityId]>   collisionPairs(world): PairMap   // 上一 tick 的配对表
+solveCollisions(world): PairMap   // World.step 在 post 之后自动调用（WorldOptions.collision = false 可关）；
+                                  // 宽相 SpatialHash + 掩码双向匹配 + 跳过静态-静态 → 窄相 → 对比上一 tick 发 begin / stay / end
+```
+
+## physics 角色控制器 physics
+
+```ts
+interface CharacterControllerOptions { width; height; coyoteTime; jumpBufferTime; jumpCutMultiplier; skin; mask; bisectIterations? }
+DEFAULT_CHARACTER_OPTIONS = { width: 20, height: 30, coyoteTime: 0.1, jumpBufferTime: 0.1, jumpCutMultiplier: 0.45, skin: 0.01, mask: ALL }
+interface MoveResult { position; velocity; collided; grounded; hittingWall; hittingCeiling }
+const CharacterState   // 组件：{ grounded, hittingWall, hittingCeiling, coyote, buffer } —— 控制器 mirror() 写入，进哈希
+class CharacterController2D {
+  constructor(world, entityId, opts?)   // 绑定实体的 Position / Velocity；障碍来自 world.querySolids（扫掠路径范围）
+  position  velocity  grounded  hittingWall  hittingCeiling  inCoyoteWindow  hasQueuedJump  coyoteTimeLeft  jumpBufferTimeLeft
+  setPosition(x, y)  setVelocity(vx, vy)  queueJump()  releaseJump()  tryJump(impulse): boolean  mirror()
+  move(dx, dy, dt?): MoveResult   // 轴分离扫掠：X 再 Y；AABB 精确连续、圆精确接触；不穿透；无阻挡时不退让
+}
+class TopDownController2D { constructor(world, entityId, { radius, skin, mask }?)  move(dx, dy): MoveResult & { moved } }
+```
+
 ## world 世界 world
 
 ```ts
@@ -129,10 +166,11 @@ class DataStore { has  keys  get<T>(key)（缺则抛） replace(all) toJSON }
 defineSystem(stage, name, fn)  defineScene(def)  createWorld(scene, opts)
 class World {
   tick  seed  fixedDt  rng  events  data  blackboard  input  setInput(p)
+  statics: StaticGrid   spatialCellSize   indexStatic(id)   // 静态碰撞体常驻索引
   spawn(...instances)  spawnFrom(template, overrides)  add(id, ...)  remove(id, def)  despawn(id)（延迟）  alive(id)
   get(id, def)  has(id, ...defs)  count(def)  ids()
   query(a, fn)  query(a, b, fn)  query(a, b, c, fn)  query(a, b, c, d, fn)  queryRaw(names, fn)
-  querySolids(rect, mask?)       // 与矩形相交的碰撞体（静态+动态）
+  querySolids(rect, mask?)       // 与矩形相交的碰撞体（静态走索引 + 动态扫描）
   step(n = 1)  hash()  snapshot()  restore(s)  save()  load(json)  reload(data)
   dump(names, limit)  stats()  systems()  eventCounts()  recentEvents(n)
   static stages

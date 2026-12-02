@@ -1,0 +1,4 @@
+view: { w: 400, h: 300 }
+ball: { count: 10, rMin: 6, rMax: 12, speed: 90 }
+wall: 10
+layers: { ball: 1, wall: 2, ghost: 3 }   # 位索引：ball=layer(1) wall=layer(2) ghost=layer(3)

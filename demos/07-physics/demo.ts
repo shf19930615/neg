@@ -1,0 +1,136 @@
+import {
+  COLLISION_EVENT, CharacterController2D, CharacterState, Tag, TopDownController2D, defineScene, defineSystem,
+  type CharacterControllerOptions, type CharacterStateData, type CollisionPayload, type MoveResult, type World,
+} from '@neg/engine'
+import type { DemoDef } from '@neg/core-api'
+import { findTagged, pushSample, round3, type TracePoint } from '../_shared/kit'
+import { bots } from './bots'
+import { probes } from './probes'
+import { view } from './view'
+import type { TuningData } from './content'
+
+/**
+ * 07-physics —— 平台跳跃：CharacterController2D 轴分离扫掠（不穿透）+ 土狼时间 + 跳跃缓冲 + 可变跳跃高度。
+ * 积分顺序沿用 eg 的手感场景：设水平速度 → 跳跃意图 → 重力 → tryJump → move。
+ * 顶部有一个俯视圆点（TopDownController2D）在两根柱子间来回，撞到才反向。
+ */
+
+export function tuning(world: World): TuningData {
+  return world.data.get<TuningData>('tuning')
+}
+
+export const feelOptions = (t: TuningData): Partial<CharacterControllerOptions> => ({ width: t.feel.width, height: t.feel.height, coyoteTime: t.feel.coyoteTime, jumpBufferTime: t.feel.jumpBufferTime, jumpCutMultiplier: t.feel.jumpCutMultiplier })
+
+/** 第二块平台的顶面中心 y（角色站立时的中心） */
+export const PLATFORM2_TOP = 200 - 8
+export const STAND_Y = PLATFORM2_TOP - 15
+
+export const scene = defineScene({
+  name: 'physics',
+  systems: [
+    defineSystem('sim', 'player', (world, dt) => {
+      const t = tuning(world)
+      const id = findTagged(world, 'player')
+      const ctrl: CharacterController2D = controller(world, id, t)
+      ctrl.setVelocity(world.input.axes.x * t.move, ctrl.velocity.y)
+      if (world.input.pressed.a) ctrl.queueJump()
+      if (world.input.released.a) ctrl.releaseJump()
+      ctrl.setVelocity(ctrl.velocity.x, ctrl.velocity.y + t.gravity * dt)
+      if (ctrl.velocity.y > t.maxFall) ctrl.setVelocity(ctrl.velocity.x, t.maxFall)
+      ctrl.tryJump(t.jump)
+      pushSample(world, id, traceOf(world)) // 移动前采样：起点 = 起跳前的落点
+      const r: MoveResult = ctrl.move(ctrl.velocity.x * dt, ctrl.velocity.y * dt, dt)
+      const st: CharacterStateData | undefined = world.get(id, CharacterState)
+      world.blackboard.set('grounded', ctrl.grounded)
+      world.blackboard.set('wall', ctrl.hittingWall)
+      world.blackboard.set('coyote', round3(ctrl.coyoteTimeLeft))
+      world.blackboard.set('buffer', round3(ctrl.jumpBufferTimeLeft))
+      world.blackboard.set('landedThisTick', r.collided)
+      world.blackboard.set('px', round3(r.position.x))
+      world.blackboard.set('py', round3(r.position.y))
+      world.blackboard.set('mirrorGrounded', st?.grounded ?? null)
+    }),
+    defineSystem('sim', 'topdown', (world, dt) => {
+      const t = tuning(world)
+      const id = findTagged(world, 'topdown')
+      const ctrl = topdownOf(world, id, t)
+      const dir = (world.blackboard.get('_tdDir') as number | undefined) ?? 1
+      const r = ctrl.move(dir * t.topdown.speed * dt, 0)
+      world.blackboard.set('topdownHit', r.hittingWall)
+      world.blackboard.set('topdownX', round3(r.position.x))
+      if (r.hittingWall) world.blackboard.set('_tdDir', -dir)
+    }),
+    defineSystem('cleanup', 'stats', (world) => {
+      world.blackboard.set('traceLen', traceOf(world).length)
+    }),
+  ],
+  isOver: (world) => (world.blackboard.get('coins') as number | undefined) === 3,
+  setup(world) {
+    const t = tuning(world)
+    for (const p of t.platforms) world.spawnFrom('platform', { Position: { x: p.x, y: p.y }, Collider: { w: p.w, h: p.h } })
+    // 俯视圆点的两根柱子
+    world.spawnFrom('platform', { Position: { x: 25, y: 60 }, Collider: { w: 30, h: 30 } })
+    world.spawnFrom('platform', { Position: { x: 375, y: 60 }, Collider: { w: 30, h: 30 } })
+    world.spawnFrom('player', { Position: { x: t.spawn.x, y: t.spawn.y } })
+    world.spawnFrom('coin', { Position: { x: 110, y: 172 } })
+    world.spawnFrom('coin', { Position: { x: 250, y: 122 } })
+    world.spawnFrom('coin', { Position: { x: 370, y: 190 } })
+    world.spawnFrom('topdown', { Position: { x: 100, y: 60 } })
+    world.blackboard.set('coins', 0)
+    world.blackboard.set('_tdDir', 1)
+    world.events.on<CollisionPayload>(COLLISION_EVENT, (e) => {
+      const tagA = world.get(e.payload.a, Tag)?.value
+      const tagB = world.get(e.payload.b, Tag)?.value
+      if (e.payload.phase === 'begin' && (tagA === 'coin' || tagB === 'coin') && (tagA === 'player' || tagB === 'player')) {
+        world.despawn(tagA === 'coin' ? e.payload.a : e.payload.b)
+        world.blackboard.set('coins', ((world.blackboard.get('coins') as number | undefined) ?? 0) + 1)
+      }
+    })
+  },
+})
+
+// ── 控制器 / 轨迹句柄（私有键：对象不进哈希）──
+const CTRL = '_ctrl'
+const TD = '_td'
+const TRACE = '_trace'
+
+export function controller(world: World, id: number, t: TuningData): CharacterController2D {
+  let c = world.blackboard.get(CTRL) as CharacterController2D | undefined
+  if (!c || c.entityId !== id) {
+    c = new CharacterController2D(world, id, feelOptions(t))
+    world.blackboard.set(CTRL, c)
+  }
+  return c
+}
+
+export function topdownOf(world: World, id: number, t: TuningData): TopDownController2D {
+  let c = world.blackboard.get(TD) as TopDownController2D | undefined
+  if (!c || c.entityId !== id) {
+    c = new TopDownController2D(world, id, { radius: t.topdown.radius, skin: 0.01, mask: 1 })
+    world.blackboard.set(TD, c)
+  }
+  return c
+}
+
+export function traceOf(world: World): TracePoint[] {
+  let tr = world.blackboard.get(TRACE) as TracePoint[] | undefined
+  if (!tr) {
+    tr = []
+    world.blackboard.set(TRACE, tr)
+  }
+  return tr
+}
+
+export const demo: DemoDef = {
+  id: '07-physics',
+  title: 'Physics：CharacterController2D 扫掠 / 土狼时间 / 跳跃缓冲 / 可变跳',
+  modules: ['physics'],
+  components: [CharacterState],
+  scene,
+  view,
+  viewSize: { w: 400, h: 300 },
+  background: 0x0f1115,
+  bots,
+  probes,
+  screenshot: { tick: 150, seed: 1, bot: 'jumper' },
+}

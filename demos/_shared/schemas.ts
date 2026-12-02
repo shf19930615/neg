@@ -3,6 +3,8 @@ import { schemas as d_02_worldSchemas } from '../02-world/content'
 import { schemas as d_03_inputSchemas } from '../03-input/content'
 import { schemas as d_04_screenSchemas } from '../04-screen/content'
 import { schemas as d_05_uiSchemas } from '../05-ui/content'
+import { schemas as d_06_collisionSchemas } from '../06-collision/content'
+import { schemas as d_07_physicsSchemas } from '../07-physics/content'
 import type { SchemaMap } from '@neg/content'
 import { schemas as smoke } from '../00-smoke/content'
 
@@ -14,4 +16,6 @@ export const schemasByDemo: Record<string, SchemaMap> = {
   '03-input': d_03_inputSchemas,
   '04-screen': d_04_screenSchemas,
   '05-ui': d_05_uiSchemas,
+  '06-collision': d_06_collisionSchemas,
+  '07-physics': d_07_physicsSchemas,
 }

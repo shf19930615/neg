@@ -1,0 +1,163 @@
+import {
+  COLLISION_EVENT, Collider, Position, SpatialHash, StaticGrid, Tag, Velocity, collisionPairs, defineScene, defineSystem, layer,
+  type CollisionPayload, type World,
+} from '@neg/engine'
+import type { DemoDef } from '@neg/core-api'
+import { round3 } from '../_shared/kit'
+import { bots } from './bots'
+import { probes } from './probes'
+import { view } from './view'
+import type { TuningData } from './content'
+
+/**
+ * 06-collision —— 弹球台：球在四面墙 + 两根柱子间弹跳，球与球弹性交换法向速度；紫色的 ghost 谁都不碰。
+ * 碰撞响应在 setup 里订阅 Collision 事件完成（引擎只检测、发事件）。
+ */
+
+export function tuning(world: World): TuningData {
+  return world.data.get<TuningData>('tuning')
+}
+
+export const counters = { begin: 0, stay: 0, end: 0, ballBall: 0, ballWall: 0, ballPost: 0 }
+
+export function resetCounters(): void {
+  counters.begin = counters.stay = counters.end = counters.ballBall = counters.ballWall = counters.ballPost = 0
+}
+
+/** 弹性响应：墙 → 沿法线反射并推出；球-球 → 交换法向速度分量并各推开一半 */
+export function respond(world: World, e: CollisionPayload): void {
+  if (e.phase !== 'begin' && e.phase !== 'stay') return
+  const pa = world.get(e.a, Position)
+  const pb = world.get(e.b, Position)
+  const va = world.get(e.a, Velocity)
+  const vb = world.get(e.b, Velocity)
+  const ta = world.get(e.a, Tag)?.value ?? ''
+  const tb = world.get(e.b, Tag)?.value ?? ''
+  if (!pa || !pb) return
+  const aDyn = va !== undefined
+  const bDyn = vb !== undefined
+  const push = (depth: number): void => {
+    if (aDyn && bDyn) {
+      pa.x -= (e.nx * depth) / 2
+      pa.y -= (e.ny * depth) / 2
+      pb.x += (e.nx * depth) / 2
+      pb.y += (e.ny * depth) / 2
+    } else if (aDyn) {
+      pa.x -= e.nx * depth
+      pa.y -= e.ny * depth
+    } else if (bDyn) {
+      pb.x += e.nx * depth
+      pb.y += e.ny * depth
+    }
+  }
+  if (aDyn && bDyn) {
+    const da = va!.vx * e.nx + va!.vy * e.ny
+    const db = vb!.vx * e.nx + vb!.vy * e.ny
+    if (da - db > 0) {
+      va!.vx += (db - da) * e.nx
+      va!.vy += (db - da) * e.ny
+      vb!.vx += (da - db) * e.nx
+      vb!.vy += (da - db) * e.ny
+    }
+    if (e.phase === 'begin') counters.ballBall++
+  } else {
+    const v = aDyn ? va! : vb!
+    const d = v.vx * e.nx + v.vy * e.ny
+    const into = aDyn ? d : -d // 朝向对方的分量
+    if (into > 0) {
+      // 反射 v' = v − 2(v·n)n 对任意单位法线成立，与谁是 a/b 无关（曾写成 += ：法向分量 ×3 → 能量爆炸，被 ball_bounce_energy 抓到）
+      v.vx -= 2 * d * e.nx
+      v.vy -= 2 * d * e.ny
+    }
+    if (e.phase === 'begin') {
+      if (tb === 'post' || ta === 'post') counters.ballPost++
+      else counters.ballWall++
+    }
+  }
+  push(e.depth)
+}
+
+export const scene = defineScene({
+  name: 'collision',
+  systems: [
+    defineSystem('sim', 'move', (world, dt) => {
+      world.query(Position, Velocity, (_id, p, v) => {
+        p.x += v.vx * dt
+        p.y += v.vy * dt
+      })
+    }),
+    defineSystem('cleanup', 'stats', (world) => {
+      let speed = 0
+      let n = 0
+      world.query(Velocity, (_id, v) => {
+        speed += Math.sqrt(v.vx * v.vx + v.vy * v.vy)
+        n++
+      })
+      world.blackboard.set('meanSpeed', n > 0 ? round3(speed / n) : 0)
+      world.blackboard.set('pairs', collisionPairs(world).size)
+      world.blackboard.set('statics', world.statics.count)
+      world.blackboard.set('cells', world.stats().components.Collider ?? 0)
+      const c = world.eventCounts()
+      world.blackboard.set('begin', counters.begin)
+      world.blackboard.set('stay', counters.stay)
+      world.blackboard.set('end', counters.end)
+      world.blackboard.set('ballBall', counters.ballBall)
+      world.blackboard.set('ballWall', counters.ballWall)
+      world.blackboard.set('logBegin', c['Collision'] ?? 0)
+    }),
+  ],
+  setup(world) {
+    const t = tuning(world)
+    resetCounters()
+    const W = t.view.w
+    const H = t.view.h
+    const th = t.wall
+    // 四面墙
+    const walls: Array<[number, number, number, number]> = [
+      [W / 2, th / 2, W, th],
+      [W / 2, H - th / 2, W, th],
+      [th / 2, H / 2, th, H],
+      [W - th / 2, H / 2, th, H],
+    ]
+    for (const [x, y, w, h] of walls) world.spawnFrom('wall', { Position: { x, y }, Collider: { w, h } })
+    world.spawnFrom('post', { Position: { x: W / 2, y: H / 2 } })
+    world.spawnFrom('post', { Position: { x: W / 4, y: H / 4 }, Collider: { r: 8 } })
+    const r = world.rng.stream('spawn')
+    const L = layer(t.layers.ball)
+    const LW = layer(t.layers.wall)
+    const LG = layer(t.layers.ghost)
+    for (let i = 0; i < t.ball.count; i++) {
+      const a = r.range(0, Math.PI * 2)
+      world.spawnFrom('ball', {
+        Position: { x: r.range(40, W - 40), y: r.range(40, H - 40) },
+        Velocity: { vx: Math.cos(a) * t.ball.speed, vy: Math.sin(a) * t.ball.speed },
+        Collider: { r: r.range(t.ball.rMin, t.ball.rMax), layer: L, mask: L | LW },
+      })
+    }
+    world.spawnFrom('ghost', { Position: { x: 60, y: H - 60 }, Velocity: { vx: 40, vy: -30 }, Collider: { layer: LG, mask: 0 } })
+    world.events.on<CollisionPayload>(COLLISION_EVENT, (e) => {
+      counters[e.payload.phase]++
+      respond(world, e.payload)
+    })
+    // 演示 StaticGrid / SpatialHash 作为公开 API：静态索引数量与一次手动宽相
+    const grid: StaticGrid = world.statics
+    world.blackboard.set('gridCount', grid.count)
+    const hash = new SpatialHash(64)
+    world.query(Position, Collider, (id, p, c) => hash.insert(id, p.x - c.r, p.y - c.r, p.x + c.r, p.y + c.r))
+    world.blackboard.set('manualCells', hash.cellCount)
+  },
+})
+
+export const demo: DemoDef = {
+  id: '06-collision',
+  title: 'Collision：层掩码 / AABB·圆窄相流形 / begin·stay·end / SpatialHash',
+  modules: ['collision', 'spatial'],
+  scene,
+  view,
+  viewSize: { w: 400, h: 300 },
+  background: 0x0f1115,
+  bots,
+  probes,
+  screenshot: { tick: 180, seed: 1 },
+}
+

@@ -1,0 +1,24 @@
+player:
+  components:
+    Position: { x: 40, y: 240 }
+    Velocity: { vx: 0, vy: 0 }
+    Visual: { key: player, z: 5 }
+    Tag: { value: player }
+    CharacterState: {}
+platform:
+  components:
+    Position: { x: 0, y: 0 }
+    Collider: { shape: aabb, w: 100, h: 16, layer: 1, mask: 1, static: true }
+    Visual: { key: platform, z: 1 }
+    Tag: { value: platform }
+coin:
+  components:
+    Position: { x: 0, y: 0 }
+    Collider: { shape: circle, r: 6, layer: 2, mask: 1 }
+    Visual: { key: coin, z: 3 }
+    Tag: { value: coin }
+topdown:
+  components:
+    Position: { x: 60, y: 60 }
+    Visual: { key: topdown, z: 5 }
+    Tag: { value: topdown }

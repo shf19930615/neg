@@ -1,0 +1,26 @@
+ball:
+  components:
+    Position: { x: 0, y: 0 }
+    Velocity: { vx: 0, vy: 0 }
+    Collider: { shape: circle, r: 8, layer: 2, mask: 6 }   # layer(1)；mask = wall | ball
+    Visual: { key: ball, z: 2 }
+    Tag: { value: ball }
+ghost:
+  components:
+    Position: { x: 0, y: 0 }
+    Velocity: { vx: 0, vy: 0 }
+    Collider: { shape: circle, r: 10, layer: 8, mask: 0 }   # layer(3)；mask 0 → 谁都不碰
+    Visual: { key: ghost, z: 3 }
+    Tag: { value: ghost }
+wall:
+  components:
+    Position: { x: 0, y: 0 }
+    Collider: { shape: aabb, w: 10, h: 10, layer: 4, mask: 2, static: true }   # layer(2)；只看见 ball
+    Visual: { key: wall, z: 1 }
+    Tag: { value: wall }
+post:
+  components:
+    Position: { x: 0, y: 0 }
+    Collider: { shape: circle, r: 12, layer: 4, mask: 2, static: true }
+    Visual: { key: post, z: 1 }
+    Tag: { value: post }

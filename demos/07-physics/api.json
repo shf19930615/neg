@@ -1,0 +1,73 @@
+{
+  "demo": "07-physics",
+  "modules": [
+    "physics"
+  ],
+  "total": 7,
+  "covered": 7,
+  "exports": [
+    {
+      "module": "physics",
+      "name": "CharacterController2D",
+      "kind": "value",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "CharacterControllerOptions",
+      "kind": "type",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "CharacterState",
+      "kind": "value",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "CharacterStateData",
+      "kind": "type",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "DEFAULT_CHARACTER_OPTIONS",
+      "kind": "value",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "MoveResult",
+      "kind": "type",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "TopDownController2D",
+      "kind": "value",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    }
+  ]
+}

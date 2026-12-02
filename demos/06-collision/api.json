@@ -1,0 +1,137 @@
+{
+  "demo": "06-collision",
+  "modules": [
+    "collision",
+    "spatial"
+  ],
+  "total": 14,
+  "covered": 14,
+  "exports": [
+    {
+      "module": "collision",
+      "name": "COLLISION_EVENT",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "CollisionPayload",
+      "kind": "type",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "CollisionPhase",
+      "kind": "type",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "Manifold",
+      "kind": "type",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "PairMap",
+      "kind": "type",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "PlacedShape",
+      "kind": "type",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "Shape",
+      "kind": "type",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "collisionPairs",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "overlap",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "pairKey",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "shapeContainsPoint",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "solveCollisions",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "spatial",
+      "name": "SpatialHash",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "spatial",
+      "name": "StaticGrid",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    }
+  ]
+}
