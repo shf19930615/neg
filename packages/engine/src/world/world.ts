@@ -88,7 +88,7 @@ export class World {
   readonly rng: RngStreams
   readonly events: EventBus
   readonly data: DataStore
-  /** 系统间共享的非实体状态。约定：`_` 前缀 = 内部键，不进指标导出。要可快照的值必须是纯数据。 */
+  /** 系统间共享的非实体状态。约定：`_` 前缀 = 私有状态（不进哈希 / 快照 / 指标）。要可快照的值必须是纯数据。 */
   readonly blackboard = new Map<string, unknown>()
 
   private readonly inputManager = new InputManager()
@@ -358,10 +358,11 @@ export class World {
 
   // ── 可观测 / 可回滚 ────────────────────────────────────────────────────────
 
-  /** blackboard 里可序列化的条目（含 `_` 私有键；哈希需要完整状态）。 */
+  /** blackboard 里参与哈希 / 快照的条目：纯数据且不以 `_` 开头（`_` 前缀 = 私有状态：缓存、快照句柄等，不进哈希、快照与指标）。 */
   plainBlackboard(): Record<string, unknown> {
     const out: Record<string, unknown> = {}
     for (const k of [...this.blackboard.keys()].sort()) {
+      if (k.startsWith('_')) continue
       const v = this.blackboard.get(k)
       if (isPlainData(v)) out[k] = v
     }
@@ -411,8 +412,8 @@ export class World {
     for (const [name, entries] of Object.entries(s.stores)) this.stores.set(name, new Map(entries))
     this.members.clear()
     for (const [id, names] of s.members) this.members.set(id, new Set(names))
-    // blackboard：纯数据从快照恢复；不可序列化的对象（控制器、缓存）保留当前引用
-    const keep = [...this.blackboard].filter(([, v]) => !isPlainData(v))
+    // blackboard：公开的纯数据键从快照恢复；`_` 私有键与不可序列化的对象（控制器、缓存、快照句柄）保留当前值
+    const keep = [...this.blackboard].filter(([k, v]) => k.startsWith('_') || !isPlainData(v))
     this.blackboard.clear()
     for (const [k, v] of keep) this.blackboard.set(k, v)
     for (const [k, v] of Object.entries(s.blackboard)) this.blackboard.set(k, clonePlain(v))

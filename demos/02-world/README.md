@@ -1,0 +1,9 @@
+# 02-world — World：ECS / 阶段管线 / 快照回滚 / 存档 / querySolids + probe DSL
+
+覆盖模块：`world`（37 个导出）、`probe`（11 个导出）。
+
+- 浏览器：`neg dev --demo 02-world` → blob 按寿命生灭；每 20 tick `snapshot()`，第 200 tick `restore()` —— 方块们"倒带"一次；静态墙 + 探测器演示 `querySolids`；HUD 读 `stats / dump / eventCounts / systems`，并在系统里跑一个嵌套 probe
+- 无头：`neg probe --demo 02-world` → `entities` / `query_overloads` / `snapshot_restore_save_load` / `spawn_from_and_solids` / `datastore_and_options` / `probe_dsl` / `rewind_and_pipeline`
+- 截图：`neg screenshot --demo 02-world` / `neg visual-diff --demo 02-world --update`
+
+API 覆盖表由 `neg coverage --write` 生成到 `api.json`。

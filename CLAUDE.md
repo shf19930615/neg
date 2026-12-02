@@ -12,7 +12,7 @@ neg 是一个 **AI-first 的 2D 游戏引擎**（无头、确定性、数据驱�
 3. **demo 的逻辑层也是 L0**：`demos/<id>/demo.ts|bots.ts|probes.ts|view.ts|content.ts|test/*.ts` 没有 DOM、没有非确定性；只有 `web/*.ts` 能碰 DOM（`tsconfig.web.json`）。逻辑层只能 `import type` 表现层类型，不能 import 值。
 4. **单一时钟**：逻辑只用 `world.tick`（固定 1/60 s）；渲染插值是表现层的事；帧时间来自平台 rAF 回调参数。
 5. **种子随机**：逻辑随机只经 `world.rng.stream(name)`；表现层随机不得触碰逻辑流（要破例须 `eslint-disable-next-line` 并写理由）。
-6. **逻辑状态进哈希**：要可回放 / 可快照的状态必须放在组件或 `blackboard` 里（纯数据）；控制器等对象的状态请每 tick 镜像进组件，否则回放验证不到它。
+6. **逻辑状态进哈希**：要可回放 / 可快照的状态必须放在组件或 `blackboard` 里（纯数据，键名不以 `_` 开头 —— `_` 前缀 = 私有状态，不进哈希 / 快照 / 指标）；控制器等对象的状态请每 tick 镜像进组件，否则回放验证不到它。
 7. **组件以名字为身份**：项目内组件名唯一且稳定；内置名（`Position/Velocity/Collider/Visual/Tag`…）保留，`defineComponent` 碰到会抛错。
 8. **不要在 `world.query` 回调里 spawn / despawn / 增删组件**：先收集，循环外执行；不要用 remove+add 改变组件。
 9. **数据驱动**：平衡数值、实体模板放 `data/*.yaml`（zod schema 在 `content.ts`）；系统里不出现可调魔法数字，一律 `world.data.get()`。
@@ -84,6 +84,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 
 ## 当前状态
 
-- **B1 ✓ 01-core**：core 35/35； 改为纯数据深度比较；demo 须导出 `components`（tsx 加载的项目与工具层可能持有不同引擎实例，显式转交）
+- **B2 ✓ 02-world**：world 37/37 + probe 11/11；`_` 私有键不进哈希/快照；demo 内嵌套 probe 展示 DSL
+- **B1 ✓ 01-core**：core 35/35；`AssertTools.eq` 改为纯数据深度比较；demo 须导出 `components`（tsx 加载的项目与工具层可能持有不同引擎实例，显式转交）
 - **B0 ✓ 脚手架 + 纪律 + 工具链 + harness**：engine 骨架（core/input/world/probe）、content、platform、render-pixi、core-api、tools（CLI + MCP + 截图 + visual-diff）；`demos/00-smoke`；分层反证 45/45；浏览器截图哈希 = 无头哈希；pixelmatch 差异 0。
 - 下一步：B1 `01-core`，B2 `02-world`（含 probe 模块），B3 input/screen/ui …… 见 `docs/ARCHITECTURE.md §路线图`。

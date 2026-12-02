@@ -102,6 +102,7 @@ class World {
   static stages
 }
 isPlainData(v)                   // JSON 可往返的纯数据（有限数字、无类实例/Map/Set/函数）
+// blackboard：键名以 _ 开头 = 私有状态，不进 hash / snapshot / 指标；WorldOptions.components 显式注册项目组件
 ```
 
 ## probe 场景脚本 probe

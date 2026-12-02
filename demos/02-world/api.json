@@ -1,0 +1,443 @@
+{
+  "demo": "02-world",
+  "modules": [
+    "world",
+    "probe"
+  ],
+  "total": 48,
+  "covered": 48,
+  "exports": [
+    {
+      "module": "probe",
+      "name": "AssertTools",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "probe",
+      "name": "Assertion",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "probe",
+      "name": "Probe",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "probe",
+      "name": "ProbeContext",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "probe",
+      "name": "ProbeResult",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "probe",
+      "name": "ProbeTwiceResult",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "probe",
+      "name": "ScriptedInput",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "probe",
+      "name": "defineProbe",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "probe",
+      "name": "formatProbeReport",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "probe",
+      "name": "runProbe",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "probe",
+      "name": "runProbeTwice",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "AnyComponentFactory",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "Collider",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "ColliderData",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "ColliderShape",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "ComponentDef",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "ComponentDefBase",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "ComponentDefWithDefaults",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "ComponentInstance",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "DataStore",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "EntityId",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "EntityTemplate",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "Position",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "PositionData",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "STAGES",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "SceneDef",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "SolidInfo",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "Stage",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "Store",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "System",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "Tag",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "TagData",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "Velocity",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "VelocityData",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "Visual",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "VisualData",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "VisualSpace",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "World",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "WorldOptions",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "WorldSnapshot",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "WorldStats",
+      "kind": "type",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "componentByName",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "createWorld",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "defineComponent",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "defineScene",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "defineSystem",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "isPlainData",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "world",
+      "name": "registeredComponents",
+      "kind": "value",
+      "coveredIn": [
+        "02-world"
+      ],
+      "ignored": false
+    }
+  ]
+}

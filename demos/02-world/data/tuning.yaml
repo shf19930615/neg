@@ -1,0 +1,6 @@
+view: { w: 400, h: 300 }
+spawnEvery: 15      # 每 15 tick 生成一个 blob
+lifetime: 120       # blob 寿命（tick）
+rewindAt: 200       # 第 200 tick 回滚到第 180 tick 的快照（blob 们"倒带"）
+snapshotEvery: 20
+wall: { x: 300, y: 60, w: 40, h: 180 }

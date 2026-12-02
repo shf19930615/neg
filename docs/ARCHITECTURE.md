@@ -38,7 +38,7 @@ packages/engine        L0  零依赖：core · input · world · probe ·（后�
 - 随机只经 `world.rng.stream(name)`（mulberry32，命名流，`snapshot/restore`）。
 - `world.hash()`：tick + 实体（id 升序、组件名排序，`stableStringify`）+ blackboard 纯数据 + 全部 rng 流状态 → 16 hex。
 - 同运行时内同 seed + 同输入 → 哈希逐 tick 一致（`neg probe` 每个场景跑两遍比对；`replayRecord` 校验检查点）。跨 Node↔Chromium 不保证（`Math.sin/cos` 1 ulp）；B0 实测 00-smoke 浏览器截图哈希 = 无头哈希（该场景无三角函数）。
-- **快照**：`snapshot/restore` 覆盖 ECS 存储、blackboard 纯数据、rng、tick、nextId、输入、data；不含闭包（事件 handler / 系统内部状态）。要可回滚的逻辑状态必须进组件或 blackboard（硬规则 6）。
+- **快照**：`snapshot/restore` 覆盖 ECS 存储、blackboard 公开纯数据键（`_` 前缀私有键除外）、rng、tick、nextId、输入、data；不含闭包（事件 handler / 系统内部状态）。要可回滚的逻辑状态必须进组件或 blackboard（硬规则 6）。
 - bot 随机：`hashString(bot.name) ^ seed ^ 0x9e3779b9`，浏览器 `startGame` 与无头 `runHeadless` 同一派生 → 同 seed 截图与运行一致。
 
 ## 4. 组件以名字为身份
@@ -73,6 +73,8 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post →（
 | 批 | 内容 | demo |
 |---|---|---|
 | **B0 ✓** | 脚手架、三道防线、全部包、harness、覆盖率强制 | `00-smoke` |
+| **B1 ✓** | core | `01-core` |
+| **B2 ✓** | world + probe | `02-world` |
 | B1 | core：数学 / 随机 / 哈希 / 事件 / 时钟 / 层掩码 | `01-core` |
 | B2 | world + spatial + probe：快照/存档/querySolids | `02-world` |
 | B3 | input（手势）/ screen / ui（布局、阻挡、控件） | `03-input` `04-screen` `05-ui` |

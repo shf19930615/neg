@@ -1,0 +1,7 @@
+import type { VisualRegistry, VisualSpec } from '@neg/render-pixi'
+
+export const blob: VisualSpec = { type: 'circle', color: 0x60a5fa, radius: 6, stroke: 0x1e3a8a, strokeWidth: 1 }
+export const wall: VisualSpec = { type: 'rect', color: 0x4b5563, w: 40, h: 180 }
+export const probe: VisualSpec = { type: 'rect', color: 0xf472b6, w: 12, h: 12, stroke: 0xffffff, strokeWidth: 1 }
+
+export const view: VisualRegistry = { blob, wall, probe }

@@ -310,8 +310,9 @@ export function formatCoverage(result: CoverageResult): string {
       continue
     }
     for (const e of m.exports) {
-      if (e.coveredIn.length === 0 && !e.ignored) lines.push(`      · ${e.name} (${e.kind})`)
-      else if (e.ignored) lines.push(`      ~ ${e.name} (${e.kind}) — 豁免：${e.ignoreReason ?? ''}`)
+      if (e.coveredIn.length > 0) continue
+      if (e.ignored) lines.push(`      ~ ${e.name} (${e.kind}) — 豁免：${e.ignoreReason ?? ''}`)
+      else lines.push(`      · ${e.name} (${e.kind})`)
     }
   }
   for (const d of result.demos) lines.push(`  demo ${d.id}: ${d.covered}/${d.total}  [${d.modules.join(', ')}]`)
