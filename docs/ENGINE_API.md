@@ -189,6 +189,54 @@ class TweenManager { active  to(spec): Tween  sequence(...tweens)   // 前者完
 // 放 blackboard `_` 私有键（闭包不进哈希）；被插值对象每 tick 镜像进组件
 ```
 
+## animation 帧动画 animation
+
+```ts
+interface Clip { frames: number; fps: number; loop: boolean }          // 纯数据；clip 表放 world.data.get('animations'): Record<string, Clip>
+interface AnimatorData { clip: string; frame: number; t: number（帧计时）; playing: boolean; speed: number; done: boolean }
+const Animator = defineComponent<AnimatorData>('Animator', …)             // demo 必须把它放进 components
+ANIM_END_EVENT = 'anim:end'                                               // payload { id, clip }；非循环动画播完那一刻只发一次
+clipDuration(clip): number                                                // 秒；fps ≤ 0 → 0
+advanceAnimator(a, clip, dt): boolean                                    // true = 帧变化或刚播完；非循环停在末帧并 done=true、playing=false
+playAnimator(a, clipName)                                                 // 切换 / 重播（t=0、frame=0、done=false、playing=true）
+animationSystem(): System                                                 // sim 阶段推进全部 Animator
+// 帧边界带 1e-9 容差：15 × (1/15) 在浮点里可能是 0.9999999，不容差会晚 1 tick 换帧
+```
+
+## particles 粒子 particles
+
+```ts
+interface ParticleConfig { rate; life: [number, number]; speed: [number, number]; angle: [number, number]（度）; gravity: { x; y }; size: [number, number]; color: [number, number]（0xRRGGBB）; additive: boolean; max: number }
+PRESETS: { fire  fountain  burst }                                         // fire / burst 为加色
+interface EmitterData { preset: string; rate: number（<0 = 用预设）; active: boolean }
+const Emitter = defineComponent<EmitterData>('Emitter', …)
+configOf(e): ParticleConfig                                               // 按 (preset, rate) 记忆化：同参数返回同一对象
+class ParticleSim {                                                       // SoA Float32Array；每个发射器一个
+  x  y  vx  vy  life  maxLife  size0  count  max
+  emit(px, py, n, rng)                                                    // 环形缓冲：满了覆盖最老的
+  update(dt)                                                              // 半隐式欧拉；到期用末尾粒子覆盖（确定性）
+  ageOf(i)                                                                // 0 = 刚出生 … 1 = 即将消失；越界 / 无寿命 → 1
+}
+particlesOf(world): Array<{ id; sim; cfg }>                               // 表现层读取
+particleSystem(): System                                                  // sim 阶段；rate 累计器在 _particleAcc；rng 流 'particles'（进哈希）；blackboard 'particles' = 总数
+// 粒子坐标不进哈希（表现态）；随机流进哈希 → 同 seed 回放时发射一致
+```
+
+## render 渲染帧 render
+
+```ts
+interface TextData { text: string; size: number; color: number; dx: number; dy: number }   // dx/dy 相对 Position 的偏移
+const Text = defineComponent<TextData>('Text', …)
+type ItemSpace = 'world' | 'screen'
+interface FrameItem { id; key; z; x; y（含插值、Visual 偏移、Text 偏移）; rotation; scaleX; scaleY; space; text?; textSize; textColor }
+interface FrameStats { total; visible; culled; world; screen; texts（可见条目里带 Text 的） }
+buildFrame(world, cam | null, viewW, viewH, alpha = 1, margin = 64): { items; stats }
+//   世界层：位置点不在 cullRect(cam) ± margin 内 → culled；屏幕层：全部保留；cam 为 null → 视口矩形 = 画布
+//   items 按 z 升序、同 z 按 id 升序
+sortKey(z, id): number                                                    // 单键排序：z 优先、id 次之
+compareItems(a, b): number
+```
+
 ## world 世界 world
 
 ```ts
@@ -250,10 +298,13 @@ KEY_AXES  KEY_BUTTONS  silentAudio
 
 ```ts
 type VisualSpec = { type:'circle'; color; radius?; stroke?; strokeWidth? } | { type:'rect'; color; w?; h?; stroke?; strokeWidth? } | { type:'sprite'; texture?; w?; h?; tint? }
+                  | { type:'text'; font?; color?; size?; w?; h?; anchor? }   // 内容 / 字号 / 颜色来自 Text 组件；anchor 0.5 居中（默认）、0 左上（HUD）
 // rect 的尺寸优先级：spec.w/h → UiRect.w/h（控件按布局尺寸画）→ Collider → 32×32 默认
 type VisualRegistry = Record<string, VisualSpec>
-class PixiRenderer implements Renderer { constructor({ visuals, width, height, background?, enableFx?, textures?, resolution? })  sync(world, alpha)  shake(mag, frames)  stats(): RenderStats  resize  destroy }
-interface RenderStats { views; visible; batches }   // batches = batch 插件 flush 次数
+class PixiRenderer implements Renderer { constructor({ visuals, width, height, background?, enableFx?, textures?, resolution?, tiles? })  sync(world, alpha)  shake(mag, frames)  stats(): RenderStats  resize  destroy
+                      cullMargin = 96（Infinity = 关闭剔除）  tiles: TileLayerViews  particleViews: ParticleViews }
+interface RenderStats { views; visible; culled; texts; batches }   // visible / culled / texts 来自 buildFrame；batches = batch 插件 flush 次数
+class ParticleViews { constructor(parent)  sync(world): drawn  size  destroy() }   // 每个发射器一个 Graphics；加色用 BLEND_MODES.ADD（v7 里是 1，不是 2）
 class TextureStore { solid(color)  checker(key, w, h, c1, c2, cell)  put(key, tex)  get(key)（缺→品红占位并警告一次）  keys()  destroy() }
 class TileLayerViews { sync(world, viewW, viewH): { layers; tiles } }   // TileLayer 实体 → 按相机范围画瓦片；DEFAULT_TILE_PALETTE / TilePalette
 // PixiRenderer：活动相机的中心 / 缩放应用到世界层（屏幕层不动）；多相机视口合成未实现

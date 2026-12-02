@@ -8,6 +8,9 @@ import { schemas as d_07_physicsSchemas } from '../07-physics/content'
 import { schemas as d_08_tilemapSchemas } from '../08-tilemap/content'
 import { schemas as d_09_cameraSchemas } from '../09-camera/content'
 import { schemas as d_10_tweenSchemas } from '../10-tween/content'
+import { schemas as d_11_animationSchemas } from '../11-animation/content'
+import { schemas as d_12_particlesSchemas } from '../12-particles/content'
+import { schemas as d_13_renderSchemas } from '../13-render/content'
 import type { SchemaMap } from '@neg/content'
 import { schemas as smoke } from '../00-smoke/content'
 
@@ -24,4 +27,7 @@ export const schemasByDemo: Record<string, SchemaMap> = {
   '08-tilemap': d_08_tilemapSchemas,
   '09-camera': d_09_cameraSchemas,
   '10-tween': d_10_tweenSchemas,
+  '11-animation': d_11_animationSchemas,
+  '12-particles': d_12_particlesSchemas,
+  '13-render': d_13_renderSchemas,
 }

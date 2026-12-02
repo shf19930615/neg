@@ -1,0 +1,180 @@
+{
+  "demo": "13-render",
+  "modules": [
+    "render",
+    "@neg/render-pixi"
+  ],
+  "total": 18,
+  "covered": 18,
+  "exports": [
+    {
+      "module": "render",
+      "name": "FrameItem",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "FrameStats",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "ItemSpace",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "Text",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "TextData",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "buildFrame",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "compareItems",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "sortKey",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "DEFAULT_TILE_PALETTE",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "ParticleViews",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "PixiRenderer",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke",
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "PixiRendererOptions",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "RenderStats",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TextureStore",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke",
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TileLayerViews",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "TilePalette",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "VisualRegistry",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap",
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
+      "name": "VisualSpec",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke",
+        "08-tilemap",
+        "13-render"
+      ],
+      "ignored": false
+    }
+  ]
+}

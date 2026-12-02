@@ -1,0 +1,10 @@
+view: { w: 400, h: 300 }
+demo:
+  fireRate: 120       # fire 预设本身就是 120；改这里可看 rate → count
+  burstCount: 40      # 每次烟花 40 粒
+  burstEvery: 90      # 每 90 tick 自动放一次烟花
+  grabRadius: 18      # 按下点距发射器 ≤ 18px → 拖拽它；否则在该点放烟花
+layout:
+  fire: { x: 80, y: 200 }
+  fountain: { x: 200, y: 230 }
+  burst: { x: 320, y: 140 }

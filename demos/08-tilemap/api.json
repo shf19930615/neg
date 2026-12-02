@@ -5,8 +5,8 @@
     "@neg/render-pixi",
     "@neg/content"
   ],
-  "total": 41,
-  "covered": 41,
+  "total": 42,
+  "covered": 42,
   "exports": [
     {
       "module": "tilemap",
@@ -235,10 +235,20 @@
     },
     {
       "module": "@neg/render-pixi",
+      "name": "ParticleViews",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
       "name": "PixiRenderer",
       "kind": "value",
       "coveredIn": [
-        "00-smoke"
+        "00-smoke",
+        "13-render"
       ],
       "ignored": false
     },
@@ -265,7 +275,8 @@
       "name": "TextureStore",
       "kind": "value",
       "coveredIn": [
-        "00-smoke"
+        "00-smoke",
+        "13-render"
       ],
       "ignored": false
     },
@@ -294,7 +305,8 @@
       "kind": "type",
       "coveredIn": [
         "00-smoke",
-        "08-tilemap"
+        "08-tilemap",
+        "13-render"
       ],
       "ignored": false
     },
@@ -304,7 +316,8 @@
       "kind": "type",
       "coveredIn": [
         "00-smoke",
-        "08-tilemap"
+        "08-tilemap",
+        "13-render"
       ],
       "ignored": false
     },

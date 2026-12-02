@@ -1,0 +1,4 @@
+idle: { frames: 4, fps: 4, loop: true }     # 15 tick / 帧
+walk: { frames: 6, fps: 12, loop: true }    # 5 tick / 帧
+spin: { frames: 8, fps: 16, loop: true }    # 3.75 tick / 帧
+hit: { frames: 3, fps: 6, loop: false }     # 10 tick / 帧，30 tick 播完

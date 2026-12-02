@@ -6,8 +6,8 @@
     "@neg/content",
     "@neg/content/vite"
   ],
-  "total": 45,
-  "covered": 45,
+  "total": 46,
+  "covered": 46,
   "exports": [
     {
       "module": "@neg/platform",
@@ -254,10 +254,20 @@
     },
     {
       "module": "@neg/render-pixi",
+      "name": "ParticleViews",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/render-pixi",
       "name": "PixiRenderer",
       "kind": "value",
       "coveredIn": [
-        "00-smoke"
+        "00-smoke",
+        "13-render"
       ],
       "ignored": false
     },
@@ -284,7 +294,8 @@
       "name": "TextureStore",
       "kind": "value",
       "coveredIn": [
-        "00-smoke"
+        "00-smoke",
+        "13-render"
       ],
       "ignored": false
     },
@@ -313,7 +324,8 @@
       "kind": "type",
       "coveredIn": [
         "00-smoke",
-        "08-tilemap"
+        "08-tilemap",
+        "13-render"
       ],
       "ignored": false
     },
@@ -323,7 +335,8 @@
       "kind": "type",
       "coveredIn": [
         "00-smoke",
-        "08-tilemap"
+        "08-tilemap",
+        "13-render"
       ],
       "ignored": false
     },

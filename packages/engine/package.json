@@ -71,6 +71,21 @@
       "types": "./dist/tween/index.d.ts",
       "import": "./dist/tween/index.js",
       "default": "./dist/tween/index.js"
+    },
+    "./animation": {
+      "types": "./dist/animation/index.d.ts",
+      "import": "./dist/animation/index.js",
+      "default": "./dist/animation/index.js"
+    },
+    "./particles": {
+      "types": "./dist/particles/index.d.ts",
+      "import": "./dist/particles/index.js",
+      "default": "./dist/particles/index.js"
+    },
+    "./render": {
+      "types": "./dist/render/index.d.ts",
+      "import": "./dist/render/index.js",
+      "default": "./dist/render/index.js"
     }
   },
   "files": [

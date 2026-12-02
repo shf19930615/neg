@@ -1,0 +1,11 @@
+import type { VisualRegistry, VisualSpec } from '@neg/render-pixi'
+
+/** 精灵：纹理来自 TextureStore（web/main.ts 里程序化棋盘格 / 纯色） */
+export const orb: VisualSpec = { type: 'sprite', texture: 'orb', w: 14, h: 14 }
+export const hero: VisualSpec = { type: 'sprite', texture: 'hero', w: 16, h: 16, tint: 0xfbbf24 }
+/** 文字：内容 / 字号 / 颜色来自引擎 Text 组件 */
+export const label: VisualSpec = { type: 'text', font: 'monospace' }
+/** HUD 文字：左上对齐（anchor 0），Position 就是文本左上角 */
+export const hudText: VisualSpec = { type: 'text', font: 'monospace', anchor: 0 }
+
+export const view: VisualRegistry = { orb, hero, label, hudText }

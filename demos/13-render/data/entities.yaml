@@ -1,0 +1,23 @@
+orb:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: orb, z: 1 }
+    Tag: { value: orb }
+label:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: label, z: 5, space: world }
+    Text: { text: '', size: 10, color: 0xcbd5e1, dx: 0, dy: 0 }
+    Tag: { value: label }
+hud:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: hudText, z: 100, space: screen }
+    Text: { text: '', size: 11, color: 0x93c5fd, dx: 0, dy: 0 }
+    Tag: { value: hud }
+hero:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: hero, z: 10 }
+    Emitter: { preset: fire, rate: 40 }
+    Tag: { value: hero }

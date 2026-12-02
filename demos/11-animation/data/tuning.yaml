@@ -1,0 +1,12 @@
+view: { w: 400, h: 300 }
+demo:
+  slotSize: 6        # 帧槽边长
+  slotGap: 3         # 帧槽间距
+  replayAfter: 60    # hit 播完后 60 tick（1 s）自动重播
+  speeds: [0.5, 1, 2]   # 按 b 循环切换 speedScale
+  walkSpeed: 40      # walk 时角色水平速度（px/s）
+layout:
+  hero: { x: 80, y: 90 }
+  walkNpc: { x: 220, y: 90 }
+  spinNpc: { x: 340, y: 90 }
+  hitDummy: { x: 150, y: 190 }

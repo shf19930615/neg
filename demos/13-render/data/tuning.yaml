@@ -1,0 +1,5 @@
+view: { w: 400, h: 300 }
+field: { cols: 12, rows: 10, w: 800, h: 600, zBase: 1, zAlt: 2 }   # 120 个精灵，棋盘交错两层 z
+hero: { x: 400, y: 300, speed: 150, trailRate: 40 }                 # hero 居中，带一条火焰尾迹
+camera: { smooth: 8 }                                                # hero 标签跟随
+labels: 10

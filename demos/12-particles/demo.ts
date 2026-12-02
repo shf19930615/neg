@@ -1,0 +1,145 @@
+import { Emitter, Position, Visual, defineScene, defineSystem, particlesOf, particleSystem, type EntityId, type World } from '@neg/engine'
+import type { DemoDef } from '@neg/core-api'
+import { findTagged } from '../_shared/kit'
+import { bots } from './bots'
+import { probes } from './probes'
+import { view } from './view'
+import type { TuningData } from './content'
+
+/**
+ * 12-particles —— 三个发射器：fire（rate 来自 tuning）、fountain（预设 rate）、burst（rate 0，只手动 emit）。
+ * 按住发射器拖动（高亮）；在空白处 tap / 按 a 在该点放一束烟花；每 burstEvery tick 自动放一次；B 暂停 / 恢复。
+ * 粒子本身不进哈希，但 'particles' 随机流在哈希里 → 回放一致。
+ */
+
+export function tuning(world: World): TuningData {
+  return world.data.get<TuningData>('tuning')
+}
+
+interface PState {
+  dragId: EntityId | null
+  paused: boolean
+  bursts: number
+  peak: number
+  lastBurstTick: number
+  hotTicks: number
+}
+
+export const EMITTERS = ['fire', 'fountain', 'burst'] as const
+
+function state(world: World): PState {
+  let s = world.blackboard.get('_pstate') as PState | undefined
+  if (!s) world.blackboard.set('_pstate', (s = { dragId: null, paused: false, bursts: 0, peak: 0, lastBurstTick: 0, hotTicks: 0 }))
+  return s
+}
+
+function dist(ax: number, ay: number, bx: number, by: number): number {
+  return Math.hypot(ax - bx, ay - by)
+}
+
+function firework(world: World, burstId: EntityId, x: number, y: number, st: PState): void {
+  const t = tuning(world)
+  const pos = world.get(burstId, Position)
+  if (pos) {
+    pos.x = x
+    pos.y = y
+  }
+  const sim = particlesOf(world).find((e) => e.id === burstId)?.sim
+  sim?.emit(x, y, t.demo.burstCount, world.rng.stream('particles'))
+  st.bursts++
+  st.lastBurstTick = world.tick
+}
+
+export const scene = defineScene({
+  name: '12-particles',
+  systems: [
+    particleSystem(),
+    defineSystem('sim', 'particleView', (world) => {
+      const t = tuning(world)
+      const st = state(world)
+      const ids = EMITTERS.map((tag) => findTagged(world, tag))
+      const [fire, fountain, burst] = ids as [EntityId, EntityId, EntityId]
+      // B：暂停 / 恢复连续发射器（烟花不受影响，但自动烟花也停）
+      if (world.input.pressed.b) {
+        st.paused = !st.paused
+        for (const id of [fire, fountain]) world.get(id, Emitter)!.active = !st.paused
+      }
+      // 指针：按下点在发射器旁 → 拖拽；否则在该点放烟花
+      for (const p of world.input.pointers) {
+        if (p.pressed) {
+          const target = ids.find((id) => {
+            const pos = world.get(id, Position)!
+            return dist(pos.x, pos.y, p.x, p.y) <= t.demo.grabRadius
+          })
+          if (target !== undefined) st.dragId = target
+          else firework(world, burst, p.x, p.y, st)
+        }
+        if (st.dragId !== null && p.down) {
+          const pos = world.get(st.dragId, Position)!
+          pos.x = p.x
+          pos.y = p.y
+        }
+        if (p.released) st.dragId = null
+      }
+      // a：在烟花底座处放一束
+      if (world.input.pressed.a) {
+        const bp = world.get(burst, Position)!
+        firework(world, burst, bp.x, bp.y, st)
+      }
+      // 自动烟花
+      if (!st.paused && world.tick - st.lastBurstTick >= t.demo.burstEvery) {
+        const bp = world.get(burst, Position)!
+        firework(world, burst, bp.x, bp.y, st)
+      }
+      // 视图状态：拖拽高亮
+      let hot = false
+      for (const id of ids) {
+        const v = world.get(id, Visual)!
+        const isHot = st.dragId === id
+        v.key = isHot ? 'emitterHot' : world.get(id, Emitter)!.preset === 'burst' ? 'burstBase' : 'emitter'
+        hot ||= isHot
+      }
+      if (hot) st.hotTicks++
+      // HUD 镜像
+      const counts = { fire: 0, fountain: 0, burst: 0 }
+      for (const e of particlesOf(world)) {
+        if (e.id === fire) counts.fire = e.sim.count
+        else if (e.id === fountain) counts.fountain = e.sim.count
+        else if (e.id === burst) counts.burst = e.sim.count
+      }
+      const total = counts.fire + counts.fountain + counts.burst
+      st.peak = Math.max(st.peak, total)
+      world.blackboard.set('fireCount', counts.fire)
+      world.blackboard.set('fountainCount', counts.fountain)
+      world.blackboard.set('burstCount', counts.burst)
+      world.blackboard.set('bursts', st.bursts)
+      world.blackboard.set('peak', st.peak)
+      world.blackboard.set('paused', st.paused)
+      world.blackboard.set('dragging', st.dragId === null ? '' : EMITTERS[ids.indexOf(st.dragId)] ?? '')
+      world.blackboard.set('hotTicks', st.hotTicks)
+    }),
+  ],
+  setup(world) {
+    const t = tuning(world)
+    for (const tag of EMITTERS) {
+      const id = world.spawnFrom(tag, { Position: { x: t.layout[tag].x, y: t.layout[tag].y } })
+      if (tag === 'fire') world.get(id, Emitter)!.rate = t.demo.fireRate
+    }
+  },
+})
+
+export const components = [Emitter]
+
+export const demo: DemoDef = {
+  id: '12-particles',
+  title: 'Particles：fire / fountain / burst（SoA + 隔离 rng 流）',
+  modules: ['particles'],
+  components,
+  scene,
+  view,
+  viewSize: { w: 400, h: 300 },
+  background: 0x0f1115,
+  bots,
+  probes,
+  screenshot: { tick: 62, bot: 'fireworks', seed: 1 },
+}

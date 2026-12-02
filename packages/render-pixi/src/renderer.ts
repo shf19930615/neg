@@ -1,6 +1,7 @@
-import { Application, Container, Graphics, Sprite, type IApplicationOptions } from 'pixi.js'
-import { activeCamera, Collider, Position, UiRect, Visual, type EntityId, type World } from '@neg/engine'
+import { Application, Container, Graphics, Sprite, Text as PixiText, type IApplicationOptions } from 'pixi.js'
+import { activeCamera, buildFrame, Collider, UiRect, type EntityId, type FrameStats, type World } from '@neg/engine'
 import { TileLayerViews, type TilePalette } from './tiles'
+import { ParticleViews } from './particles'
 import type { Renderer } from '@neg/platform'
 import { TextureStore } from './textures'
 
@@ -15,6 +16,8 @@ export type VisualSpec =
   | { type: 'circle'; color: number; radius?: number; stroke?: number; strokeWidth?: number }
   | { type: 'rect'; color: number; w?: number; h?: number; stroke?: number; strokeWidth?: number }
   | { type: 'sprite'; texture?: string; w?: number; h?: number; tint?: number }
+  /** 文本视图：内容来自引擎 Text 组件；size 不填则用 Text.size；anchor 0.5 = 居中（默认），0 = 左上对齐（HUD） */
+  | { type: 'text'; font?: string; color?: number; size?: number; w?: number; h?: number; anchor?: number }
 
 export type VisualRegistry = Record<string, VisualSpec>
 
@@ -34,10 +37,12 @@ export interface RenderStats {
   views: number
   visible: number
   batches: number
+  culled: number
+  texts: number
 }
 
 interface View {
-  display: Graphics | Sprite
+  display: Graphics | Sprite | PixiText
   key: string
   spec: VisualSpec
   sizeKey: string
@@ -60,6 +65,7 @@ export class PixiRenderer implements Renderer {
   private readonly worldLayer = new Container()
   private readonly screenLayer = new Container()
   private readonly views = new Map<EntityId, View>()
+  private particles!: ParticleViews
   private readonly seen = new Set<EntityId>()
   private readonly opts: PixiRendererOptions
   private batches = 0
@@ -68,10 +74,17 @@ export class PixiRenderer implements Renderer {
   private camX = 0
   private camY = 0
   private tileViews!: TileLayerViews
-  private lastStats: RenderStats = { views: 0, visible: 0, batches: 0 }
+  private lastStats: RenderStats = { views: 0, visible: 0, batches: 0, culled: 0, texts: 0 }
+  private frameStats: FrameStats = { total: 0, visible: 0, culled: 0, world: 0, screen: 0, texts: 0 }
   get tiles(): TileLayerViews {
     return this.tileViews
   }
+  /** 粒子视图（表现层；数据来自 L0 的 particlesOf） */
+  get particleViews(): ParticleViews {
+    return this.particles
+  }
+  /** 剔除余量（px）；Infinity = 关闭剔除（demo 开关用） */
+  cullMargin = 96
 
   constructor(opts: PixiRendererOptions) {
     this.opts = opts
@@ -95,6 +108,7 @@ export class PixiRenderer implements Renderer {
     this.screenLayer.sortableChildren = true
     this.textures.attach(app.renderer)
     this.tileViews = new TileLayerViews(this.worldLayer, this.opts.tiles)
+    this.particles = new ParticleViews(this.worldLayer)
     // 批次计数：包裹 batch 插件的 flush（每次 flush = 一次批量提交）
     const plugins = (app.renderer as unknown as { plugins: Record<string, { flush(): void }> }).plugins
     const batch = plugins['batch']
@@ -114,29 +128,31 @@ export class PixiRenderer implements Renderer {
     if (!app) return
     this.seen.clear()
     this.batches = 0
-    world.query(Position, Visual, (id, p, v) => {
-      this.seen.add(id)
-      const spec = this.opts.visuals[v.key]
-      if (!spec) return // 未注册的视觉键：不画
-      const collider = world.get(id, Collider)
-      const ui = world.get(id, UiRect)
+    const act0 = activeCamera(world)
+    const frame = buildFrame(world, act0?.cam ?? null, this.opts.width, this.opts.height, alpha, this.cullMargin)
+    for (const item of frame.items) {
+      this.seen.add(item.id)
+      const spec = this.opts.visuals[item.key]
+      if (!spec) continue // 未注册的视觉键：不画
+      const collider = world.get(item.id, Collider)
+      const ui = world.get(item.id, UiRect)
+      const text = item.text ?? ''
       const size = sizeOf(spec, collider, ui, 16, 32, 32)
-      const sizeKey = `${size.w}x${size.h}`
-      let view = this.views.get(id)
-      if (!view || view.key !== v.key || view.spec !== spec || view.sizeKey !== sizeKey) {
+      const sizeKey = `${size.w}x${size.h}|${item.textSize}|${item.textColor}|${text}`
+      let view = this.views.get(item.id)
+      if (!view || view.key !== item.key || view.spec !== spec || view.sizeKey !== sizeKey) {
         if (view) view.display.destroy()
-        view = this.makeView(v.key, spec, size)
-        this.views.set(id, view)
+        view = this.makeView(item.key, spec, size, text, item.textSize, item.textColor)
+        this.views.set(item.id, view)
       }
-      const layer = v.space === 'screen' ? this.screenLayer : this.worldLayer
+      const layer = item.space === 'screen' ? this.screenLayer : this.worldLayer
       if (view.display.parent !== layer) layer.addChild(view.display)
-      const x = p.px + (p.x - p.px) * alpha
-      const y = p.py + (p.y - p.py) * alpha
-      view.display.position.set(x + v.ox, y + v.oy)
-      view.display.rotation = v.rotation
-      view.display.scale.set(v.scale * (v.flipX ? -1 : 1), v.scale)
-      view.display.zIndex = v.z
-    })
+      view.display.position.set(item.x, item.y)
+      view.display.rotation = item.rotation
+      view.display.scale.set(item.scaleX, item.scaleY)
+      view.display.zIndex = item.z
+    }
+    this.frameStats = frame.stats
     for (const [id, view] of this.views) {
       if (!this.seen.has(id)) {
         view.display.destroy()
@@ -158,6 +174,7 @@ export class PixiRenderer implements Renderer {
       this.camY = 0
     }
     this.tileViews.sync(world, this.opts.width, this.opts.height)
+    this.particles.sync(world)
     if (this.shakeFrames > 0) {
       this.shakeFrames--
       // eslint-disable-next-line no-restricted-properties -- 表现层震屏不影响 L0；deterministic 模式 enableFx=false 不会到这里
@@ -169,12 +186,17 @@ export class PixiRenderer implements Renderer {
       this.worldLayer.position.set(this.camX, this.camY)
     }
     app.render()
-    this.lastStats = { views: this.views.size, visible: this.seen.size, batches: this.batches }
+    const fs = this.frameStats
+    this.lastStats = { views: this.views.size, visible: fs.visible, batches: this.batches, culled: fs.culled, texts: fs.texts }
   }
 
-  private makeView(key: string, spec: VisualSpec, size: { w: number; h: number; r: number }): View {
-    let display: Graphics | Sprite
-    if (spec.type === 'sprite') {
+  private makeView(key: string, spec: VisualSpec, size: { w: number; h: number; r: number }, text: string, textSize: number, textColor: number): View {
+    let display: Graphics | Sprite | PixiText
+    if (spec.type === 'text') {
+      const t = new PixiText(text, { fontFamily: spec.font ?? 'monospace', fontSize: spec.size ?? textSize, fill: spec.color ?? textColor })
+      t.anchor.set(spec.anchor ?? 0.5)
+      display = t
+    } else if (spec.type === 'sprite') {
       const sprite = new Sprite(this.textures.get(spec.texture ?? key))
       sprite.anchor.set(0.5)
       sprite.width = size.w
@@ -202,7 +224,7 @@ export class PixiRenderer implements Renderer {
       }
       display = g
     }
-    return { display, key, spec, sizeKey: `${size.w}x${size.h}` }
+    return { display, key, spec, sizeKey: `${size.w}x${size.h}|${textSize}|${textColor}|${text}` }
   }
 
   /** 震屏（纯表现）。deterministic / 截图模式下无效。 */
@@ -220,6 +242,7 @@ export class PixiRenderer implements Renderer {
     for (const view of this.views.values()) view.display.destroy()
     this.views.clear()
     this.tileViews.destroy()
+    this.particles.destroy()
     this.app?.destroy(true, { children: true })
     this.app = null
   }

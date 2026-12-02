@@ -1,0 +1,82 @@
+{
+  "demo": "11-animation",
+  "modules": [
+    "animation"
+  ],
+  "total": 8,
+  "covered": 8,
+  "exports": [
+    {
+      "module": "animation",
+      "name": "ANIM_END_EVENT",
+      "kind": "value",
+      "coveredIn": [
+        "11-animation"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "animation",
+      "name": "Animator",
+      "kind": "value",
+      "coveredIn": [
+        "11-animation"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "animation",
+      "name": "AnimatorData",
+      "kind": "type",
+      "coveredIn": [
+        "11-animation"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "animation",
+      "name": "Clip",
+      "kind": "type",
+      "coveredIn": [
+        "11-animation"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "animation",
+      "name": "advanceAnimator",
+      "kind": "value",
+      "coveredIn": [
+        "11-animation"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "animation",
+      "name": "animationSystem",
+      "kind": "value",
+      "coveredIn": [
+        "11-animation"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "animation",
+      "name": "clipDuration",
+      "kind": "value",
+      "coveredIn": [
+        "11-animation"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "animation",
+      "name": "playAnimator",
+      "kind": "value",
+      "coveredIn": [
+        "11-animation"
+      ],
+      "ignored": false
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "demo": "12-particles",
+  "modules": [
+    "particles"
+  ],
+  "total": 8,
+  "covered": 8,
+  "exports": [
+    {
+      "module": "particles",
+      "name": "Emitter",
+      "kind": "value",
+      "coveredIn": [
+        "12-particles"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "particles",
+      "name": "EmitterData",
+      "kind": "type",
+      "coveredIn": [
+        "12-particles"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "particles",
+      "name": "PRESETS",
+      "kind": "value",
+      "coveredIn": [
+        "12-particles"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "particles",
+      "name": "ParticleConfig",
+      "kind": "type",
+      "coveredIn": [
+        "12-particles"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "particles",
+      "name": "ParticleSim",
+      "kind": "value",
+      "coveredIn": [
+        "12-particles"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "particles",
+      "name": "configOf",
+      "kind": "value",
+      "coveredIn": [
+        "12-particles"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "particles",
+      "name": "particleSystem",
+      "kind": "value",
+      "coveredIn": [
+        "12-particles"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "particles",
+      "name": "particlesOf",
+      "kind": "value",
+      "coveredIn": [
+        "12-particles"
+      ],
+      "ignored": false
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # neg 架构设计文档
 
-版本 0.5 · 状态：B5 完成 · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
+版本 0.6 · 状态：B6 完成 · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
 
 ## 0. 一句话
 
@@ -78,7 +78,7 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | **B3 ✓** | input（手势，时间基 = tick）/ screen（四种模式 + 安全区）/ ui（锚点布局、捕获与阻挡、控件状态机） | `03-input` `04-screen` `05-ui` |
 | **B4 ✓** | spatial（SpatialHash / StaticGrid）/ collision（层掩码、AABB·圆流形、begin/stay/end、World.step 集成）/ physics（CharacterController2D 精确扫掠：土狼 / 缓冲 / 可变跳；TopDownController2D） | `06-collision` `07-physics` |
 | **B5 ✓** | tilemap（Tiled 解析、贪心合并碰撞、瓦片动画、可见范围、TileLayer 组件）/ camera（跟随、钳位、世界↔屏幕、优先级；多相机合成属表现层未实现）/ tween（31 缓动、sequence/parallel、repeat/yoyo） | `08-tilemap` `09-camera` `10-tween` |
-| B6 | animation / particles / render（L0 buildFrame：剔除、排序、统计） | `11-animation` `12-particles` `13-render` |
+| **B6 ✓** | animation（Clip / Animator、帧边界容差、anim:end 一次）/ particles（SoA ParticleSim、预设、rate 累计器、隔离 rng 流、configOf 记忆化）/ render（Text 组件、buildFrame 剔除·排序·统计）；render-pixi 用 buildFrame 驱动、PIXI.Text、ParticleViews | `11-animation` `12-particles` `13-render` |
 | B7 | audio（总线、SilentAudio 日志、WebAudio）/ assets + storage（占位符、图集、合成、校验） | `14-audio` `15-assets` |
 | B8 | `99-showcase`；文档；skills；全部门禁 | `99-showcase` |
 
@@ -100,6 +100,10 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | 解析后的地图含 Map → 存档丢失动画；表现层与逻辑层各持一份 | neg B5 | animations 改为纯 Record；parseTiledMap 幂等，解析结果写回 data 共用 |
 | sequence 在同一 tick 内接续会吞掉前者的 dt | neg B5 | 接续发生在前者的下一个 tick |
 | 游戏系统再次分发指针时事件已被消费 | neg B3 | `uiSystem` 把本 tick 事件写入 `uiEvents(world)`，系统只消费不再分发 |
+| 浮点累加让帧边界晚 1 tick（15 × 1/15 = 0.9999999） | neg B6 | 帧推进带 1e-9 容差；probe 断言"每次换帧恰在第 k tick"而不是"大致每 5 tick" |
+| configOf 每次返回新对象 → 系统误判"配置变了"每 tick 重建 sim，粒子永远只有 1 个 | neg B6 | 派生配置按参数记忆化（同一对象 = 没变）；probe 断言发射数精确值 |
+| Pixi v7 `BLEND_MODES.ADD = 1`，写成魔法数 2（MULTIPLY）→ 加色粒子在深色底上几乎不可见，而所有测试都绿 | neg B6 | 表现层用枚举不写魔法数；截图必须人眼看一次（教训 1 的再次体现） |
+| 统计口径：texts 只数可见条目；probe 把"全部文字"当成期望 | neg B6 | 断言写清口径，并用 items 反算互证（stats.texts = items 里带 text 的数量） |
 
 ## 10. 已知风险
 

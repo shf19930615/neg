@@ -1,0 +1,18 @@
+fire:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: emitter, z: 1 }
+    Emitter: { preset: fire, rate: 120 }
+    Tag: { value: fire }
+fountain:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: emitter, z: 1 }
+    Emitter: { preset: fountain, rate: -1 }    # -1 = 用预设 rate
+    Tag: { value: fountain }
+burst:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: burstBase, z: 1 }
+    Emitter: { preset: burst, rate: 0 }        # rate 0：只手动 emit
+    Tag: { value: burst }

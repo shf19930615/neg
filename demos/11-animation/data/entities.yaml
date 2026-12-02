@@ -1,0 +1,35 @@
+hero:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: hero, z: 5 }
+    Animator: { clip: idle }
+    Tag: { value: hero }
+walkNpc:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: npc, z: 5 }
+    Animator: { clip: walk }
+    Tag: { value: walkNpc }
+spinNpc:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: npc, z: 5 }
+    Animator: { clip: spin }
+    Tag: { value: spinNpc }
+hitDummy:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: dummy, z: 5 }
+    Animator: { clip: hit, playing: false, done: true }
+    Tag: { value: hitDummy }
+slot:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: slotOff, z: 4 }
+    Tag: { value: slot }
+label:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: label, z: 6, space: world }
+    Text: { text: '', size: 10, color: 0xcbd5e1, dx: 0, dy: 0 }
+    Tag: { value: label }
