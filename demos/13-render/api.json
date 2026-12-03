@@ -4,8 +4,8 @@
     "render",
     "@neg/render-pixi"
   ],
-  "total": 18,
-  "covered": 18,
+  "total": 20,
+  "covered": 20,
   "exports": [
     {
       "module": "render",
@@ -46,6 +46,24 @@
     {
       "module": "render",
       "name": "TextData",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "VisualRegistry",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "VisualSpec",
       "kind": "type",
       "coveredIn": [
         "13-render"
@@ -178,5 +196,10 @@
       ],
       "ignored": false
     }
-  ]
+  ],
+  "planMissing": [],
+  "constraints": {
+    "has": true,
+    "required": true
+  }
 }

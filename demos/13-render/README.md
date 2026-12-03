@@ -8,3 +8,12 @@
 - 截图：`neg screenshot --demo 13-render` / `neg visual-diff --demo 13-render --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `render` | 10/10：✓ FrameItem、✓ FrameStats、✓ ItemSpace、✓ Text、✓ TextData、✓ VisualRegistry、✓ VisualSpec、✓ buildFrame、✓ compareItems、✓ sortKey |
+| `@neg/render-pixi` | 5/10：· DEFAULT_TILE_PALETTE、✓ ParticleViews、✓ PixiRenderer、· PixiRendererOptions、· RenderStats、✓ TextureStore、· TileLayerViews、· TilePalette、✓ VisualRegistry、✓ VisualSpec |
+<!-- neg:api:end -->

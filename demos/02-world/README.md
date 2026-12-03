@@ -7,3 +7,12 @@
 - 截图：`neg screenshot --demo 02-world` / `neg visual-diff --demo 02-world --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `world` | 37/37：✓ AnyComponentFactory、✓ Collider、✓ ColliderData、✓ ColliderShape、✓ ComponentDef、✓ ComponentDefBase、✓ ComponentDefWithDefaults、✓ ComponentInstance、✓ DataStore、✓ EntityId、✓ EntityTemplate、✓ Position、✓ PositionData、✓ STAGES、✓ SceneDef、✓ SolidInfo、✓ Stage、✓ Store、✓ System、✓ Tag、✓ TagData、✓ Velocity、✓ VelocityData、✓ Visual、✓ VisualData、✓ VisualSpace、✓ World、✓ WorldOptions、✓ WorldSnapshot、✓ WorldStats、✓ componentByName、✓ createWorld、✓ defineComponent、✓ defineScene、✓ defineSystem、✓ isPlainData、✓ registeredComponents |
+| `probe` | 11/11：✓ AssertTools、✓ Assertion、✓ Probe、✓ ProbeContext、✓ ProbeResult、✓ ProbeTwiceResult、✓ ScriptedInput、✓ defineProbe、✓ formatProbeReport、✓ runProbe、✓ runProbeTwice |
+<!-- neg:api:end -->

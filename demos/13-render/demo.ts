@@ -93,7 +93,7 @@ function firstCamera(world: World): EntityId {
   return id
 }
 
-export const components = [Text, Emitter, Camera]
+export const components = [Emitter, Camera]
 
 export const demo: DemoDef = {
   id: '13-render',
@@ -106,5 +106,8 @@ export const demo: DemoDef = {
   background: 0x0f1115,
   bots,
   probes,
-  screenshot: { tick: 90, bot: 'runner', seed: 1 },
+  // 绘制预算（neg screenshot 实测 Pixi batches / buildFrame visible）：120 精灵 + 文字 + HUD 应在 4 个批次内
+  // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  simulate: { ticks: 600, runs: 5 },
+  screenshot: { tick: 90, bot: 'runner', seed: 1, budget: { maxBatches: 4, minVisible: 20 } },
 }

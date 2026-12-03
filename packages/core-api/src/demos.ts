@@ -23,7 +23,9 @@ export interface DemoDef {
   probes?: Probe<any>[]
   constraints?: Constraints
   /** 默认截图参数：neg screenshot 不带参数时使用 */
-  screenshot?: { tick: number; bot?: string; seed?: number }
+  /** 平衡闭环的标准参数（neg simulate / validate 默认值；design/constraints.ts 的区间以它为依据） */
+  simulate?: { ticks?: number; runs?: number; bots?: string[] }
+  screenshot?: { tick: number; bot?: string; seed?: number; budget?: { maxBatches?: number; minVisible?: number; maxVisible?: number; minColors?: number } }
   /** 设计尺寸 */
   viewSize?: { w: number; h: number }
   background?: number
@@ -39,7 +41,7 @@ export interface DemoProbeReport {
 export function runDemoProbes(demo: DemoDef, opts: { data?: Record<string, unknown>; seed?: number; components?: readonly ComponentDefBase[] } = {}): DemoProbeReport {
   const probes = demo.probes ?? []
   const components = opts.components ?? demo.components
-  const results = probes.map((p) => runProbeTwice(p, { scene: demo.scene, data: opts.data, seed: opts.seed, components }))
+  const results = probes.map((p) => runProbeTwice(p, { scene: demo.scene, data: opts.data, seed: opts.seed, components, viewSize: demo.viewSize }))
   return {
     id: demo.id,
     ok: results.every((r) => r.a.ok && r.b.ok && r.deterministic),

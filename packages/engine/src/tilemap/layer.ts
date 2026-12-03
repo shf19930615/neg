@@ -1,4 +1,4 @@
-import { defineComponent } from '../world/component'
+import { defineBuiltin } from '../world/component'
 
 /**
  * 瓦片图层组件（表现层读取）：引用 data 里的地图（key）与图层名；瓦片按 gid 着色 / 贴图，按相机剔除，按 tick 做瓦片动画。
@@ -14,4 +14,4 @@ export interface TileLayerData {
   palette: string
 }
 
-export const TileLayer = defineComponent<TileLayerData>('TileLayer', (i) => ({ map: '', layer: '', z: 0, palette: '', ...i }))
+export const TileLayer = defineBuiltin<TileLayerData>('TileLayer', (i) => ({ map: '', layer: '', z: 0, palette: '', ...i }))

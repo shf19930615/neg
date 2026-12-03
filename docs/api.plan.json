@@ -1,0 +1,223 @@
+{
+  "$comment": "计划书（docs/ARCHITECTURE.md §2 / zazzy-napping-beaver §2）里逐模块承诺的公开 API 名单。neg coverage 把它当合同：缺项直接红；刻意的改名写进 renamed，刻意的取舍写进 notes —— 不允许沉默偏差。方法（Rng.next 等）不是模块导出，不在此列，由 demo 覆盖。",
+  "modules": {
+    "core": {
+      "exports": [
+        "Vec2",
+        "Rect",
+        "v2",
+        "add",
+        "sub",
+        "scale",
+        "len",
+        "dot",
+        "dist",
+        "lerp",
+        "clamp",
+        "damp",
+        "sign",
+        "approxEq",
+        "TAU",
+        "rectContains",
+        "rectsOverlap",
+        "rectFromCenter",
+        "Rng",
+        "RngStreams",
+        "hashString",
+        "hashString64",
+        "stableStringify",
+        "HashState",
+        "EventBus",
+        "FIXED_DT",
+        "tickToSec",
+        "secToTick",
+        "Accumulator",
+        "layer",
+        "masksMatch"
+      ]
+    },
+    "input": {
+      "exports": [
+        "InputState",
+        "PointerState",
+        "BUTTONS",
+        "PartialInput",
+        "InputManager",
+        "GestureConfig",
+        "recognizeGestures",
+        "GESTURE_EVENT"
+      ]
+    },
+    "screen": {
+      "exports": [
+        "ScreenMode",
+        "computeScreen",
+        "canvasToDesign",
+        "designToCanvas",
+        "safeAreaToDesign"
+      ]
+    },
+    "ui": {
+      "exports": [
+        "UiRect",
+        "layoutRect",
+        "hitTest",
+        "ButtonState",
+        "buttonApply",
+        "SliderState",
+        "sliderValueAt",
+        "ToggleState",
+        "toggleApply"
+      ],
+      "renamed": {
+        "resolveUi": "uiSystem"
+      },
+      "notes": "resolveUi 拆为 uiSystem(root)（pre：布局 + 分发 + 记录）与 uiEvents(world)（游戏系统消费）；事件 ui:down/up/tap/cancel。"
+    },
+    "collision": {
+      "exports": [
+        "overlap",
+        "shapeContainsPoint",
+        "COLLISION_EVENT",
+        "CollisionPayload",
+        "pairKey"
+      ],
+      "notes": "ColliderData 定义在 world（内置组件 Collider 的数据类型），collision 模块只引用。"
+    },
+    "spatial": {
+      "exports": [
+        "SpatialHash",
+        "StaticGrid"
+      ]
+    },
+    "physics": {
+      "exports": [
+        "CharacterController2D",
+        "TopDownController2D",
+        "CharacterState"
+      ]
+    },
+    "tilemap": {
+      "exports": [
+        "parseTiledMap",
+        "TiledMap",
+        "isSolidTile",
+        "solidGrid",
+        "mergeSolidRects",
+        "buildTileColliders",
+        "tileAnimationFrame",
+        "tileSourceRect",
+        "tileRange",
+        "TileLayer"
+      ],
+      "renamed": {
+        "tileRange": "tileRangeOf"
+      }
+    },
+    "camera": {
+      "exports": [
+        "Camera",
+        "cameraFollow",
+        "clampCamera",
+        "screenToWorld",
+        "worldToScreen",
+        "cullRect",
+        "CameraSet",
+        "activeCamera"
+      ]
+    },
+    "tween": {
+      "exports": [
+        "easings",
+        "EASE_NAMES",
+        "TweenManager",
+        "Tween"
+      ]
+    },
+    "animation": {
+      "exports": [
+        "Clip",
+        "Animator",
+        "advanceAnimator",
+        "animationSystem"
+      ]
+    },
+    "particles": {
+      "exports": [
+        "PRESETS",
+        "ParticleConfig",
+        "Emitter",
+        "ParticleSim",
+        "particleSystem"
+      ]
+    },
+    "render": {
+      "exports": [
+        "VisualSpec",
+        "VisualRegistry",
+        "buildFrame",
+        "sortKey",
+        "FrameItem"
+      ],
+      "notes": "FrameStats 用 total/visible/culled/world/screen/texts，没有单独的 sprites 计数（L0 不知道 spec 类型）；VisualSpec / VisualRegistry 现在定义在 L0，render-pixi 重导出。"
+    },
+    "audio": {
+      "exports": [
+        "BUSES",
+        "AudioBridge",
+        "SilentAudio"
+      ]
+    },
+    "assets": {
+      "exports": [
+        "AssetManifest",
+        "validateManifest",
+        "PixelBuffer",
+        "makePlaceholder",
+        "sliceSheet",
+        "packAtlas",
+        "synthAudio",
+        "analyzeAudio",
+        "encodeWav",
+        "StorageBridge",
+        "MemoryStorage",
+        "PrefixStorage"
+      ]
+    },
+    "@neg/platform": {
+      "exports": [
+        "Platform",
+        "WebPlatform",
+        "startGame",
+        "Game",
+        "Renderer",
+        "FixedStepLoop",
+        "WebStorage"
+      ]
+    },
+    "@neg/content": {
+      "exports": [
+        "loadDataDir",
+        "validateData",
+        "parseYaml"
+      ]
+    },
+    "@neg/render-pixi": {
+      "exports": [
+        "PixiRenderer",
+        "TextureStore",
+        "TileLayerViews"
+      ],
+      "notes": "计划里的视图文件 text.ts 并入 renderer.ts（PIXI.Text 视图）；tiles 用 Sprite 而非 ParticleContainer（百级瓦片差别可忽略，千级再换 —— 已记录的偏差）。 多相机合成已实现（RenderTexture 路线）。"
+    },
+    "@neg/content/vite": {
+      "exports": [
+        "negContent"
+      ]
+    }
+  },
+  "demoRules": {
+    "botsRequireConstraints": "有 bots 的 demo 必须有 design/constraints.ts（区间来自真实 simulate 报告）",
+    "constraintsExempt": {}
+  }
+}

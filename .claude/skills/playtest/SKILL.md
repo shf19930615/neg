@@ -34,6 +34,7 @@ defineProbe({
 1. **对手是谁**：`collisionPairCount(tagA, tagB)` 或 `t.events.filter(e => e.type === 'Collision')` —— 能回答"是谁撞了谁"。
 2. **事件对账**：`eventCount('sfx')`、`eventCount('wave')` 与计数键互证。
 3. **回放**：`snapshot → step N → restore → 同输入 step N → 哈希相同`（`snapshot_restore_replay` 是范本）。过不了 = 有状态没进哈希或在私有键里消耗了 rng。
+4. **绘制成本**：`t.visibleAtLeast(n)` / `t.visibleBelow(n)` / `t.frameStats()`（buildFrame 可见条目数，视口 = demo.viewSize）；Pixi 实测批次用 `demo.screenshot.budget{maxBatches}` 交给 `neg screenshot`。
 
 ## 命令
 
@@ -44,4 +45,4 @@ corepack pnpm neg screenshot --demo <id>         # Playwright 截图（?determin
 corepack pnpm neg visual-diff --demo <id> [--update]   # pixelmatch 对基线；第一次或改了表现用 --update
 ```
 
-截图后**人眼看一次**：粒子混合模式写错（MULTIPLY 当 ADD）所有测试都是绿的。
+`neg screenshot` 现在自带健康检查：pageerror / console.error / HTTP ≥ 400、色数 ≥ 8 且墨水比 ≥ 0.5%、预算不超 → 不健康退出码 1（它抓到过 HUD 首帧崩溃与壳中途中断）。截图后仍要**人眼看一次**：粒子混合模式写错（MULTIPLY 当 ADD）时健康检查也是绿的。

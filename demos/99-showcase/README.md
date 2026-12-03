@@ -7,3 +7,9 @@
 - 平衡闭环：`neg simulate --demo 99-showcase --bots random,dodge,camper --runs 20 --ticks 18000` → `neg validate --demo 99-showcase`（区间来自 2026-12-03 报告：random 中位 59 s、dodge 154 s、所有 bot 最终都会被淹没；见 `design/constraints.ts` 的 note）
 - 关键设计：伤害 / 击杀在碰撞求解后的下一 tick 处理（`impacts` 公开键 → 进哈希 / 快照）；闪白 / 变焦 / 无敌闪烁都是 tick 的纯函数；粒子总数与发射累计器分离（累计器进哈希，总数不进）—— 这些是 `snapshot_restore_replay` 能过的前提
 - 截图：`neg screenshot --demo 99-showcase` / `neg visual-diff --demo 99-showcase --update`
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+_集成 demo：不认领模块覆盖（每个模块的 API 由各自的 NN- demo 负责）。_
+<!-- neg:api:end -->

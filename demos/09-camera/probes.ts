@@ -1,6 +1,6 @@
 import {
-  Camera, Position, activeCamera, cameraFollow, cameraSystem, clampCamera, cullRect, defineProbe, screenToWorld, viewportRect, worldToScreen,
-  type CameraData, type Probe, type System, type World,
+  Camera, Position, activeCamera, cameraFollow, cameraSet, camerasOf, cameraSystem, clampCamera, cullRect, defineProbe, screenToWorld, viewportRect, worldToScreen,
+  type CameraData, type CameraEntry, type CameraSet, type Probe, type System, type World,
 } from '@neg/engine'
 import { findTagged } from '../_shared/kit'
 import { placeCamera } from './demo'
@@ -20,8 +20,15 @@ export const probes: Probe<S>[] = [
     expect: (_s, t) => {
       const w = t.world
       const act = activeCamera(w)!
-      t.eq(act.cam.priority, 1, '活动相机 = 优先级 1（主相机）')
-      t.eq(w.count(Camera), 2, '两个相机实体')
+      t.eq(act.cam.priority, 2, '活动相机 = 优先级 2（主相机）')
+      t.eq(w.count(Camera), 3, '三个相机实体：主 / 画中画 / 小地图')
+      const set: CameraSet = cameraSet(w)
+      const list: CameraEntry[] = camerasOf(w)
+      t.eq(set.size, 3, 'cameraSet.size 3')
+      t.truthy(list.length === 3 && list[0]!.id === set.active!.id && list.every((e, i) => e.id === set.cameras[i]!.id && e.cam === set.cameras[i]!.cam), 'camerasOf 与 cameraSet.cameras 同序同项（每次调用返回新数组，按 id / cam 比较）')
+      t.eq(set.cameras.map((e) => e.cam.priority), [2, 1, 0], 'camerasOf / cameraSet 按优先级降序')
+      t.truthy(set.active === set.cameras[0] && set.active.id === act.id, 'active = 第一个 = activeCamera')
+      t.eq(w.blackboard.get('cameraCount'), 3, 'HUD cameraCount')
       const pid = findTagged(w, 'player')
       const p = w.get(pid, Position)!
       // 指数平滑的稳态滞后 = 速度 / smooth = 180 / 8 = 22.5

@@ -126,7 +126,7 @@
     },
     {
       "module": "assets",
-      "name": "StorageLike",
+      "name": "StorageBridge",
       "kind": "type",
       "coveredIn": [
         "15-assets"
@@ -403,5 +403,10 @@
       ],
       "ignored": false
     }
-  ]
+  ],
+  "planMissing": [],
+  "constraints": {
+    "has": true,
+    "required": true
+  }
 }

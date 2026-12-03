@@ -8,3 +8,11 @@
 - 截图：`neg screenshot --demo 11-animation` / `neg visual-diff --demo 11-animation --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `animation` | 8/8：✓ ANIM_END_EVENT、✓ Animator、✓ AnimatorData、✓ Clip、✓ advanceAnimator、✓ animationSystem、✓ clipDuration、✓ playAnimator |
+<!-- neg:api:end -->

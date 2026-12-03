@@ -14,8 +14,3 @@ marker:
     Position: { x: 0, y: 0 }
     Visual: { key: marker, z: 9 }
     Tag: { value: marker }
-minimapFrame:
-  components:
-    Position: { x: 0, y: 0 }
-    Visual: { key: frame, z: 8, space: screen }
-    Tag: { value: frame }

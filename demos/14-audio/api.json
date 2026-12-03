@@ -9,6 +9,15 @@
   "exports": [
     {
       "module": "audio",
+      "name": "AudioBridge",
+      "kind": "type",
+      "coveredIn": [
+        "14-audio"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "audio",
       "name": "AudioLogEntry",
       "kind": "type",
       "coveredIn": [
@@ -28,15 +37,6 @@
     {
       "module": "audio",
       "name": "AudioSettings",
-      "kind": "type",
-      "coveredIn": [
-        "14-audio"
-      ],
-      "ignored": false
-    },
-    {
-      "module": "audio",
-      "name": "AudioSink",
       "kind": "type",
       "coveredIn": [
         "14-audio"
@@ -153,7 +153,7 @@
     },
     {
       "module": "audio",
-      "name": "setAudioSink",
+      "name": "setAudioBridge",
       "kind": "value",
       "coveredIn": [
         "14-audio"
@@ -192,7 +192,8 @@
       "name": "AudioBridge",
       "kind": "type",
       "coveredIn": [
-        "00-smoke"
+        "00-smoke",
+        "14-audio"
       ],
       "ignored": false
     },
@@ -493,5 +494,10 @@
       ],
       "ignored": false
     }
-  ]
+  ],
+  "planMissing": [],
+  "constraints": {
+    "has": true,
+    "required": true
+  }
 }

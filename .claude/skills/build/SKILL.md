@@ -14,7 +14,7 @@ description: 按设计实现系统 / 场景 / 视图：L0 逻辑进 demo.ts 的 
 
 ## 加引擎模块时
 
-`packages/engine/src/<m>/index.ts`（只导出 demo 能触及的 API）→ `node tools/gen-demo.mjs NN-name "标题" <m>` → 写 demo / probes / tests → `neg coverage --write`。引擎零依赖、`lib: [ES2022]`、`types: []`；测试放 `test/`（独立 tsconfig，可用 node 类型）。
+`packages/engine/src/<m>/index.ts`（只导出 demo 能触及的 API）→ 在 `docs/api.plan.json` 登记该模块承诺的导出 → `node tools/gen-demo.mjs NN-name "标题" <m>` → 写 demo / probes / tests / `design/constraints.ts` → `neg coverage --write`（红 = 计划缺项 / 有 bots 无 constraints / 某导出没被 demo 触及）。引擎零依赖、`lib: [ES2022]`、`types: []`；测试放 `test/`（独立 tsconfig，可用 node 类型）。
 
 ## 语义红线（文档没写、不写就会咬）
 
@@ -29,7 +29,9 @@ description: 按设计实现系统 / 场景 / 视图：L0 逻辑进 demo.ts 的 
 9. **随机只经 `world.rng.stream(name)`**；表现层随机必须 `eslint-disable-next-line` 并写理由（截图 / deterministic 模式下 fx 关闭）。
 10. **浏览器包不能含 core-api**：demo 逻辑层只 `import type` `DemoDef`；`design/constraints.ts` 由 `loadProject` 按约定读取，不要在 demo.ts import。
 11. **首帧之后才就位的纹理要 `renderer.refresh()`**（`fromPixels` 在 `game.ready` 后上传 → 已缓存的视图永远不换）。加色粒子用 `BLEND_MODES.ADD`（Pixi v7 里是 1，不是 2）。
-12. **组件以名字为身份**：demo.ts 导出 `components = [...]`；内置名（Position/Velocity/Collider/Visual/Tag…）不可重复定义。
+12. **组件以名字为身份**：demo.ts 导出 `components = [...]`（内置的 Position/Velocity/Collider/Visual/Tag/Text/UiRect/TileLayer 不用导出）；内置名不可重复定义。
+13. **计划书是合同**：新导出先写进 `docs/api.plan.json`；改名写 `renamed`、取舍写 `notes`。沉默偏差 = 门禁红。
+14. **约束文件不进浏览器包**：`design/constraints.ts` 只被 `loadProject` 读取；区间以 `demo.simulate{ticks,runs,bots}` 的报告为依据，note 写数字。
 
 ## 常见错误
 

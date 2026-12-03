@@ -155,6 +155,7 @@ class TopDownController2D { constructor(world, entityId, { radius, skin, mask }?
 ## tilemap 瓦片地图 tilemap
 
 ```ts
+isSolidTile(cell, { test?, layer? }): boolean   // 单个格子值（含翻转位）是否实心；默认非空即实心
 FLIP_H = 0x80000000  FLIP_V = 0x40000000  FLIP_D = 0x20000000  GID_MASK = 0x1fffffff
 interface TiledMap { width; height; tileWidth; tileHeight; layers: TiledLayer[]; tilesets: TiledTileset[]; animations: Record<number, TileAnimation> }  // 纯数据，可进快照
 parseTiledMap(json, opts?: ParseOptions): TiledMap   // 幂等；只支持正交 + 单图集；外链图集须给 firstgid；结构错误抛错
@@ -168,7 +169,13 @@ const TileLayer   // 组件 { map: data key; layer: 图层名; z; palette } —�
 
 ## camera 相机 camera
 
+// render-pixi 多相机：非主相机各渲染进 RenderTexture 贴到屏幕层视口（不依赖 GL viewport/scissor）；多相机时剔除取所有相机可见集合的并集（不剔除）
 ```ts
+interface CameraEntry { id; cam: CameraData }
+interface CameraSet { cameras: CameraEntry[]; active: CameraEntry | null; size: number }
+camerasOf(world): CameraEntry[]              // 优先级降序、同优先级按 id 升序（确定性）
+cameraSet(world): CameraSet                  // 表现层：主相机直接画，其余相机各渲染进自己的视口
+activeCamera(world): CameraEntry | null      // = camerasOf(world)[0]
 const Camera   // 组件 { x; y; zoom; vx; vy; vw; vh（归一化视口）; priority; target: EntityId; smooth; bounds: Rect | null }
 cameraFollow(cam, tx, ty, dt)   // 指数平滑，帧率无关；smooth 0 = 硬跟随；稳态滞后 = 速度 / smooth
 clampCamera(cam, viewW, viewH)  // 钳在 bounds 内（含视口与缩放）；边界比视图小 → 居中
@@ -227,7 +234,7 @@ particleSystem(): System                                                  // sim
 
 ```ts
 interface TextData { text: string; size: number; color: number; dx: number; dy: number }   // dx/dy 相对 Position 的偏移
-const Text = defineComponent<TextData>('Text', …)
+const Text = defineBuiltin<TextData>('Text', …)   // 内置组件；VisualSpec / VisualRegistry 也定义在这里（纯数据），render-pixi 重导出
 type ItemSpace = 'world' | 'screen'
 interface FrameItem { id; key; z; x; y（含插值、Visual 偏移、Text 偏移）; rotation; scaleX; scaleY; space; text?; textSize; textColor }
 interface FrameStats { total; visible; culled; world; screen; texts（可见条目里带 Text 的） }
@@ -242,11 +249,11 @@ compareItems(a, b): number
 
 ```ts
 BUSES = ['master', 'sfx', 'music'] as const      type Bus
-interface AudioSink { play(key, bus: Bus)  bgm(key | null)  setVolume(bus, v)  mute(bus, m) }   // 结构接口：SilentAudio / WebAudio 都满足
+interface AudioBridge { play(key, bus?)  bgm(key | null)  setVolume(bus, v)  mute(bus, m) }   // L0 权威定义；SilentAudio / platform WebAudio 都满足（platform 重导出）
 interface AudioSettings { volume: Record<Bus, number>; muted: Record<Bus, boolean> }   PartialAudioSettings（attachAudio 用）
 defaultAudioSettings()                            // master 1 / sfx 0.8 / music 0.5，都不静音
 effectiveVolume(settings, bus)                    // master × bus；任一静音 → 0；钳位 [0,1]
-class SilentAudio implements AudioSink { log: AudioLogEntry[]  plays(key?)  entries(op)  clear() }   // 无头 / 测试：只记日志
+class SilentAudio implements AudioBridge { log: AudioLogEntry[]  plays(key?)  entries(op)  clear() }   // 无头 / 测试：只记日志
 attachAudio(world, sink, settings?)               // 场景 setup：换 sink + 设初始设置（三条总线全部同步给 sink）
 setAudioSink(world, sink)  audioSinkOf(world)  audioSettings(world)  setVolume(world, bus, v)  setMuted(world, bus, m)
 requestSfx(world, key, bus = 'sfx')               // 入队；audioSystem 在本 tick 末尾处理
@@ -270,7 +277,7 @@ atlasOverlaps(rects): Array<[key, key]>              // 空 = 合法
 synthAudio({ seconds; kind: 'sine' | 'square' | 'saw' | 'noise'; freq; decay?; volume?; sampleRate? }, rng?): Float32Array   // noise 需 rng；volume ≤ 1 永不削波
 analyzeAudio(samples, sampleRate): { samples; seconds; peak; rms; clipped }    // clipped = |s| ≥ 1 的样本数
 encodeWav(samples, sampleRate): Uint8Array          wavInfo(bytes): { sampleRate; channels; bits; dataBytes }   // PCM 16 位单声道
-interface StorageLike { get  set  remove  keys?() }
+interface StorageBridge { get  set  remove  keys?() }   // L0 权威定义；platform 重导出
 class MemoryStorage { get set remove keys() size clear() }   class PrefixStorage(inner, prefix) { get set remove keys() }   // 键前缀隔离；inner 无 keys → []
 ```
 
@@ -306,11 +313,12 @@ isPlainData(v)                   // JSON 可往返的纯数据（有限数字、
 ```ts
 defineProbe<S>({ id, description?, seed?, ticks, setup(world): S, inputs?: ScriptedInput[], expect(state, t) })
 type ScriptedInput = { f, type:'key', button, phase } | { f, type:'pointer', id, phase, x, y }   // f = 第几步（1 起）
-runProbe(probe, { scene, seed?, data?, stopWhen? }): ProbeResult
+runProbe(probe, { scene, seed?, data?, stopWhen?, viewSize? }): ProbeResult   // viewSize 默认 400×300（runDemoProbes 传 demo.viewSize）
 runProbeTwice(probe, ctx): { a, b, deterministic }
 formatProbeReport(r)
 interface AssertTools { world; events; eq（纯数据深度比较） near gt gte lt lte between truthy falsy hashEquals noErrors
-                        eventCount(type, filter?) countAtLeast countAtMost collisionPairCount(tagA, tagB) }
+                        eventCount(type, filter?) countAtLeast countAtMost collisionPairCount(tagA, tagB)
+                        visibleAtLeast(n, label)  visibleBelow(n, label)  frameStats(): FrameStats }   // 绘制成本的无头代理：buildFrame 的可见条目数
 ```
 
 ## platform 平台层 @neg/platform
@@ -372,9 +380,13 @@ replayRecord(scene, record, { stopAtDivergence?, data? }): ReplayResult
 interface Bot { name; skill?; selfTag?; decide(world, self, ctx): PartialInput; reset? }
 simulate({ scene, bots, botNames, runs?, ticks?, seedStart?, data? }): SimulateResult   summarize(runs)
 defineConstraints(name, c => ...)   validateConstraints(constraints, result): ValidationResult（含 unfalsifiable）
-runDemoProbes(demo, { data? })   DemoDef { id; title; modules; includes?; scene; view?; bots?; probes?; constraints?; screenshot?; viewSize?; background? }
+// 规则带 bot = 只看该序列；不带 bot = 对该指标的每个 bot 序列都必须成立（场景级不变量）；没有该指标的序列不参与
+runDemoProbes(demo, { data?, seed?, components? })   DemoDef { id; title; modules; includes?; components?; scene; view?; bots?; probes?; constraints?; simulate?: { ticks; runs; bots }; screenshot?: { tick; bot?; seed?; budget?: { maxBatches?; minVisible?; maxVisible?; minColors? } }; viewSize?; background? }
+// loadProject 对 demo：schemas 取 content.ts；constraints 取 design/constraints.ts（demo.ts 不 import 它）；数据套 zod 校验
 listProject(p, kind, scene?)   listDemos(root)
-computeCoverage(root, { ignoreFile?, today? })  listExports(barrel, options)  scanUsage(files)  writeApiJson(result)  formatCoverage(result)
+computeCoverage(root, { ignoreFile?, planFile?, today? })  listExports(barrel, options)  scanUsage(files)  readDemoMeta(file)  readPlan(file)
+writeApiJson(result)  writeReadmeTables(result)  formatApiTable(demo)  formatCoverage(result)
+// 计划符合性：docs/api.plan.json 承诺的导出必须存在（或写 renamed / notes）；有 bots 的 demo 必须有 design/constraints.ts（constraintsExempt 可带理由豁免）
 ```
 
 ## CLI neg
@@ -385,11 +397,11 @@ neg run [--scene] [--seed] [--ticks] [--bot] [--hash-every] [--event-tail] [--re
 neg inspect [--scene] [--seed] [--tick] [--query "Position & Tag"] [--limit] [--bot]
 neg replay --file record.json
 neg probe [--demo <id> | --all]
-neg simulate [--bots a,b] [--runs] [--ticks] [--seed-start]      → reports/<demo>-<stamp>.simulate.{json,md}
-neg validate [--report file]                                        退出码 1 = 不通过
-neg coverage [--write]                                               退出码 1 = 未达 100%
-neg screenshot [--demo <id> | --all] [--tick] [--bot] [--seed] [--out]
-neg visual-diff --demo <id> [--update]
+neg simulate [--demo] [--bots a,b] [--runs] [--ticks] [--seed-start]   默认 = demo.simulate；→ reports/<demo>-<stamp>.simulate.{json,md}
+neg validate [--demo] [--report file]                                退出码 1 = 不通过或有不可证伪阈值
+neg coverage [--write]                                               退出码 1 = 未达 100% / 计划缺项 / 有 bots 无 constraints；--write 同时写 api.json 与 README 的 API 覆盖表
+neg screenshot [--demo <id> | --all] [--tick] [--bot] [--seed] [--out]   健康：无 JS 错误、色数 ≥ 8 且墨水比 ≥ 0.5%、demo.screenshot.budget（Pixi batches / visible）；不健康退出码 1
+neg visual-diff --demo <id> [--update]                              先过健康检查再比对基线
 neg dev [--port]
 ```
 

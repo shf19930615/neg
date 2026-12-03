@@ -12,9 +12,10 @@ description: 本地评审清单（不是 PR 模板）：对照 CLAUDE.md 14 条�
 ```bash
 corepack pnpm check              # typecheck + lint + build + 全部测试 + 分层反证
 corepack pnpm neg probe --all    # 每个 demo 两次哈希一致
-corepack pnpm neg coverage       # 21 个模块 100%（api.json 与之一致）
-corepack pnpm neg validate --demo 99-showcase   # 有 constraints 的 demo
-corepack pnpm neg screenshot --all && corepack pnpm neg visual-diff --demo <id>（每个 demo 0 像素）
+corepack pnpm neg coverage       # 21 个模块 100% + 计划合同（docs/api.plan.json）无缺项 + 有 bots 的 demo 都有 constraints；api.json / README 表与之一致
+corepack pnpm neg screenshot --all  # 健康：0 JS 错误、非空白、预算不超
+corepack pnpm neg validate --demo <id>        # 每个有 bots 的 demo：pass 且 unfalsifiable 为空
+corepack pnpm neg visual-diff --demo <id>     # 每个 demo 0 像素
 ```
 
 ## 逐条对照（CLAUDE.md 硬规则）
@@ -30,9 +31,9 @@ corepack pnpm neg screenshot --all && corepack pnpm neg visual-diff --demo <id>�
 | 7 组件名字唯一 | `defineComponent` 名不撞内置 | 测试 |
 | 8 query 回调不增删 | spawn / despawn 在循环外 | 代码 |
 | 9 数据驱动 | 魔法数字在 yaml；schema 在 content.ts | grep 数字字面量 |
-| 10 模块有 demo、覆盖 100% | `neg coverage` | 输出 |
+| 10 模块有 demo、覆盖 100%、履行计划合同 | `neg coverage`（含计划缺项） | 输出 |
 | 11 闭环可验证 | 单测 / probe / 截图基线 | 三者都有 |
-| 12 约束不可证伪 | 区间来自报告；无 ≥ maxTicks 阈值 | `neg validate` unfalsifiable 为空 |
+| 12 约束不可证伪 | 每个 bot demo 都有 constraints；区间来自 demo.simulate 标准参数的报告；无 ≥ maxTicks 阈值 | `neg validate --demo <id>` unfalsifiable 为空；`demos/_shared/constraints.test.ts` |
 | 13 bot 确定 | 随机只用 `ctx.rng`；有记忆实现 reset | 代码 |
 | 14 报告不污染 | 测试写临时目录 | `git status` 无 reports/*.simulate |
 

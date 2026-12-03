@@ -7,3 +7,11 @@
 - 截图：`neg screenshot --demo 04-screen` / `neg visual-diff --demo 04-screen --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `screen` | 8/8：✓ SCREEN_MODES、✓ ScreenFit、✓ ScreenMode、✓ canvasToDesign、✓ computeScreen、✓ contentRect、✓ designToCanvas、✓ safeAreaToDesign |
+<!-- neg:api:end -->

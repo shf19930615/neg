@@ -8,3 +8,13 @@
 - 截图：`neg screenshot --demo 08-tilemap` / `neg visual-diff --demo 08-tilemap --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `tilemap` | 25/25：✓ ColliderSpec、✓ FLIP_D、✓ FLIP_H、✓ FLIP_V、✓ GID_MASK、✓ ParseOptions、✓ SolidOptions、✓ TileAnimation、✓ TileLayer、✓ TileLayerData、✓ TileRange、✓ TiledLayer、✓ TiledMap、✓ TiledTileset、✓ buildTileColliders、✓ flipsOf、✓ gidOf、✓ gidRange、✓ isSolidTile、✓ mergeSolidRects、✓ parseTiledMap、✓ solidGrid、✓ tileAnimationFrame、✓ tileRangeOf、✓ tileSourceRect |
+| `@neg/render-pixi` | 5/10：✓ DEFAULT_TILE_PALETTE、· ParticleViews、· PixiRenderer、· PixiRendererOptions、· RenderStats、· TextureStore、✓ TileLayerViews、✓ TilePalette、✓ VisualRegistry、✓ VisualSpec |
+| `@neg/content` | 3/8：✓ SchemaMap、· dataKey、· formatZodError、✓ loadDataDir、✓ loadDataFile、· loadYamlFile、· parseYaml、· validateData |
+<!-- neg:api:end -->

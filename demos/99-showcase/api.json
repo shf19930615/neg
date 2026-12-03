@@ -3,5 +3,10 @@
   "modules": [],
   "total": 0,
   "covered": 0,
-  "exports": []
+  "exports": [],
+  "planMissing": [],
+  "constraints": {
+    "has": true,
+    "required": true
+  }
 }

@@ -1,7 +1,7 @@
 import {
   BUSES, SilentAudio, audioSettings, audioSinkOf, attachAudio, defaultAudioSettings, defineProbe, effectiveVolume, requestBgm, setMuted, setVolume,
   Text, UiRect, Visual,
-  type AudioLogEntry, type AudioOp, type AudioSettings, type AudioSink, type Bus, type PartialAudioSettings, type Probe, type World,
+  type AudioLogEntry, type AudioOp, type AudioSettings, type AudioBridge, type Bus, type PartialAudioSettings, type Probe, type World,
 } from '@neg/engine'
 import { tuning } from './demo'
 
@@ -108,7 +108,7 @@ export const probes: Probe<S>[] = [
       t.eq(settings.volume, tt.audio.volume, 'demo 设置来自 tuning')
       t.near(effectiveVolume(settings, 'sfx'), tt.audio.volume.master * tt.audio.volume.sfx, 1e-9, '有效音量 = master × bus')
       t.near(effectiveVolume(settings, bus), tt.audio.volume.master * tt.audio.volume.music, 1e-9, 'music 有效音量')
-      const sink: AudioSink = audioSinkOf(t.world)
+      const sink: AudioBridge = audioSinkOf(t.world)
       t.truthy(sink instanceof SilentAudio, '默认 sink 是 SilentAudio')
       t.eq(s.sink.entries('volume').map((e) => [e.bus, e.value]), [['master', tt.audio.volume.master], ['sfx', tt.audio.volume.sfx], ['music', tt.audio.volume.music]], 'attach 时把音量同步给 sink')
       t.eq(s.sink.entries('mute').length, 3, 'attach 时把静音同步给 sink')

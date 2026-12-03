@@ -8,3 +8,12 @@
 - 截图：`neg screenshot --demo 15-assets` / `neg visual-diff --demo 15-assets --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `assets` | 33/33：✓ AssetEntry、✓ AssetManifest、✓ Atlas、✓ AtlasItem、✓ AtlasRect、✓ AudioAnalysis、✓ ManifestIssue、✓ ManifestIssueKind、✓ MemoryStorage、✓ PixelBuffer、✓ PlaceholderKind、✓ PlaceholderSpec、✓ PrefixStorage、✓ StorageBridge、✓ SynthKind、✓ SynthOptions、✓ WavInfo、✓ analyzeAudio、✓ atlasOverlaps、✓ createPixels、✓ encodeWav、✓ fillPixels、✓ getAlpha、✓ getPixel、✓ hashPixels、✓ makePlaceholder、✓ packAtlas、✓ pixelsEqual、✓ setPixel、✓ sliceSheet、✓ synthAudio、✓ validateManifest、✓ wavInfo |
+| `@neg/render-pixi` | 2/10：· DEFAULT_TILE_PALETTE、· ParticleViews、· PixiRenderer、· PixiRendererOptions、· RenderStats、· TextureStore、· TileLayerViews、· TilePalette、✓ VisualRegistry、✓ VisualSpec |
+<!-- neg:api:end -->

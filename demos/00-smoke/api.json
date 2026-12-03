@@ -23,7 +23,8 @@
       "name": "AudioBridge",
       "kind": "type",
       "coveredIn": [
-        "00-smoke"
+        "00-smoke",
+        "14-audio"
       ],
       "ignored": false
     },
@@ -515,5 +516,10 @@
       ],
       "ignored": false
     }
-  ]
+  ],
+  "planMissing": [],
+  "constraints": {
+    "has": true,
+    "required": true
+  }
 }

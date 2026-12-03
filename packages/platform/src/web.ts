@@ -1,6 +1,7 @@
 import { isEmptyInput, type Axes, type ButtonName, type PartialInput, type PointerInput } from '@neg/engine'
 import { WebAudio } from './audio'
-import type { AnalyticsBridge, AudioBridge, InputBridge, LifecycleBridge, Platform, PlatformEnv, StorageBridge } from './types'
+import type { AudioBridge } from '@neg/engine'
+import type { AnalyticsBridge, InputBridge, LifecycleBridge, Platform, PlatformEnv, StorageBridge } from './types'
 
 /**
  * Web 平台：键盘 → 轴/按钮，Pointer Events（鼠标 + 触摸）→ 指针，localStorage，visibilitychange 生命周期。

@@ -14,7 +14,7 @@ neg 里"设计"不是文档，是三类**可执行**的产物。写完后 `neg p
 | 数值 | `data/tuning.yaml`（+ 按需 `levels/*.json`、`sounds.yaml`、`animations.yaml`） | 系统里不出现可调魔法数字，一律 `world.data.get()` |
 | schema | `content.ts` 导出 `schemas: SchemaMap`（zod） | 浏览器与无头用同一份校验；`loadProject` 自动套用它，坏数据两侧同时炸 |
 | 实体模板 | `data/entities.yaml` | 组件名 = 注册名；demo.ts 导出 `components` 把非内置组件交给工具层 |
-| 设计约束 | `design/constraints.ts` 导出 `constraints = defineConstraints(...)` | **区间必须引用真实 `neg simulate` 报告**，note 写依据；demo.ts **不要 import 它**（它依赖 core-api，不能进浏览器包；loadProject 按约定路径读取） |
+| 设计约束 | `design/constraints.ts` 导出 `constraints = defineConstraints(...)` | **区间必须引用真实 `neg simulate` 报告**，note 写数字；`demo.simulate{ticks,runs,bots}` 固定报告参数（区间只在那个 ticks 下成立）；demo.ts **不要 import 它**（它依赖 core-api，不能进浏览器包；loadProject 按约定路径读取） |
 | bots | `bots.ts` | 每个 bot 代表一种玩家（乱按 / 会躲 / 站桩）；随机只用 `ctx.rng`；有记忆实现 `reset()` |
 
 ## 流程
@@ -25,6 +25,8 @@ neg 里"设计"不是文档，是三类**可执行**的产物。写完后 `neg p
 4. 列出事件契约：游戏系统发什么事件（`sfx`、`wave`……），probe 用 `eventCount` 对账。
 
 ## 红线
+
+- 新模块 / 新导出先登记到 `docs/api.plan.json`（计划书合同）；`neg coverage` 对缺项直接红。
 
 - 约束区间 ≥ `maxTicks` 的阈值会被 `neg validate` 标为**不可证伪**：等于没写。
 - 不要用"命中率""受击数"当技能指标，如果所有 bot 都是 N 命即死 —— 那种指标分不出技能（见 99-showcase 的 note）。技能的信号通常是存活时长 / 得分。

@@ -1,4 +1,4 @@
-import type { Bus, EntityId, PartialInput, Rng, SceneDef, World } from '@neg/engine'
+import type { AudioBridge, EntityId, PartialInput, Rng, SceneDef, StorageBridge, World } from '@neg/engine'
 
 /**
  * 平台抽象层（PAL）：L0 不感知平台；浏览器 / 微信 / Steam 各实现一份。
@@ -21,19 +21,8 @@ export interface InputBridge {
   releaseAll(): void
 }
 
-export interface StorageBridge {
-  get(key: string): string | null
-  set(key: string, value: string): void
-  remove(key: string): void
-}
+export type { AudioBridge, StorageBridge } from '@neg/engine'
 
-export interface AudioBridge {
-  /** bus 默认 'sfx' */
-  play(key: string, bus?: Bus): void
-  bgm(key: string | null): void
-  setVolume(bus: string, v: number): void
-  mute(bus: string, m: boolean): void
-}
 
 export interface AnalyticsBridge {
   event(name: string, params?: Record<string, unknown>): void

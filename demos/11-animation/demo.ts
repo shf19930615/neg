@@ -140,7 +140,7 @@ function spawnSlots(world: World, cx: number, y: number, n: number): EntityId[] 
   return row
 }
 
-export const components = [Animator, Text]
+export const components = [Animator]
 
 export const demo: DemoDef = {
   id: '11-animation',
@@ -153,5 +153,7 @@ export const demo: DemoDef = {
   background: 0x0f1115,
   bots,
   probes,
+  // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 40, bot: 'walker', seed: 1 },
 }

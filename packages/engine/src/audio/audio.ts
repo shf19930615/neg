@@ -2,8 +2,8 @@ import type { ButtonName } from '../input/input'
 import { defineSystem, type System, type World } from '../world'
 
 /**
- * 音频（L0 纯逻辑）：游戏只"请求"声音（requestSfx / requestBgm），audioSystem 每 tick 按总线音量 / 静音 / 解锁状态决定是否交给 AudioSink。
- * AudioSink 是结构接口：无头用 SilentAudio（记录日志供 probe 断言），浏览器用 platform 的 WebAudio。
+ * 音频（L0 纯逻辑）：游戏只"请求"声音（requestSfx / requestBgm），audioSystem 每 tick 按总线音量 / 静音 / 解锁状态决定是否交给 AudioBridge。
+ * AudioBridge 是结构接口（L0 权威定义，platform 实现它）：无头用 SilentAudio（记录日志供 probe 断言），浏览器用 platform 的 WebAudio。
  * 计数 / bgm / 解锁 / 设置都是 blackboard 公开键（进哈希、进快照：restore 后音频状态与逻辑状态一起回退）；
  * 只有 sink、待处理队列和累计衰减在 `_audio` 私有键里（不进哈希）。
  */
@@ -11,8 +11,9 @@ import { defineSystem, type System, type World } from '../world'
 export const BUSES = ['master', 'sfx', 'music'] as const
 export type Bus = (typeof BUSES)[number]
 
-export interface AudioSink {
-  play(key: string, bus: Bus): void
+export interface AudioBridge {
+  /** bus 默认 'sfx' */
+  play(key: string, bus?: Bus): void
   bgm(key: string | null): void
   setVolume(bus: Bus, v: number): void
   mute(bus: Bus, m: boolean): void
@@ -43,10 +44,10 @@ export interface AudioLogEntry {
 }
 
 /** 无头 / 测试用 sink：什么都不播，只记日志 */
-export class SilentAudio implements AudioSink {
+export class SilentAudio implements AudioBridge {
   readonly log: AudioLogEntry[] = []
 
-  play(key: string, bus: Bus): void {
+  play(key: string, bus: Bus = 'sfx'): void {
     this.log.push({ op: 'play', key, bus })
   }
   bgm(key: string | null): void {
@@ -73,7 +74,7 @@ export class SilentAudio implements AudioSink {
 
 /** 私有运行态（不进哈希）：sink、待处理队列、bgm 脏标记 */
 interface AudioRuntime {
-  sink: AudioSink
+  sink: AudioBridge
   queue: Array<{ key: string; bus: Bus }>
   bgmDirty: boolean
 }
@@ -97,7 +98,7 @@ function runtime(world: World): AudioRuntime {
 }
 
 /** 接入 sink 与初始设置（场景 setup 里调用；浏览器壳在 ready 后用平台音频替换 sink）：三条总线的音量 / 静音全部同步给 sink */
-export function attachAudio(world: World, sink: AudioSink, settings: PartialAudioSettings = {}): void {
+export function attachAudio(world: World, sink: AudioBridge, settings: PartialAudioSettings = {}): void {
   const r = runtime(world)
   const d = defaultAudioSettings()
   world.blackboard.set('audioVolume', { ...d.volume, ...settings.volume })
@@ -112,12 +113,12 @@ export function attachAudio(world: World, sink: AudioSink, settings: PartialAudi
 }
 
 /** 只换 sink（保留设置与计数） */
-export function setAudioSink(world: World, sink: AudioSink): void {
+export function setAudioBridge(world: World, sink: AudioBridge): void {
   runtime(world).sink = sink
 }
 
 /** 当前 sink（测试 / 壳读取） */
-export function audioSinkOf(world: World): AudioSink {
+export function audioSinkOf(world: World): AudioBridge {
   return runtime(world).sink
 }
 

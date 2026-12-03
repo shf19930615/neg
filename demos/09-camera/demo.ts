@@ -1,5 +1,5 @@
 import {
-  Camera, Position, Tag, Velocity, activeCamera, cameraSystem, clampCamera, cullRect, defineScene, defineSystem, screenToWorld, viewportRect, worldToScreen,
+  Camera, Position, Tag, Velocity, activeCamera, cameraSet, cameraSystem, clampCamera, cullRect, defineScene, defineSystem, screenToWorld, viewportRect, worldToScreen,
   type CameraData, type World,
 } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
@@ -11,7 +11,8 @@ import type { TuningData } from './content'
 
 /**
  * 09-camera —— 1200×600 的世界里撒 40 个点；主相机（优先级 1）用指数平滑跟随玩家并钳在世界边界内；
- * 小地图相机（优先级 0，右上角视口）只是数据 —— 表现层目前只应用活动相机（见 README）。
+ * 小地图相机（优先级 0，右上角视口，zoom 0.12）与画中画相机（优先级 1，左下角视口，zoom 2，跟着右下角标记）：
+ * render-pixi 把主相机直接画到画布，其余相机各渲染进 RenderTexture 贴到自己的视口（多相机合成）。
  * ↑↓ 缩放；玩家 ←→↑↓ 移动（WASD）。
  */
 
@@ -47,9 +48,11 @@ export const scene = defineScene({
       const cam: CameraData = act.cam
       const cul = cullRect(cam, t.view.w, t.view.h)
       world.blackboard.set('cam', [round3(cam.x), round3(cam.y), cam.zoom])
+      world.blackboard.set('camZoom', cam.zoom)
       world.blackboard.set('cull', [round3(cul.x), round3(cul.y), round3(cul.w), round3(cul.h)])
       const pid = findTagged(world, 'player')
       const pp = world.get(pid, Position)!
+      world.blackboard.set('lagDist', round3(Math.hypot(cam.x - pp.x, cam.y - pp.y))) // 跟随滞后（simulate 指标）
       const s = worldToScreen(cam, t.view.w, t.view.h, pp.x, pp.y)
       world.blackboard.set('playerScreen', [round3(s.x), round3(s.y)])
       let mini = -1
@@ -70,14 +73,17 @@ export const scene = defineScene({
     const r = world.rng.stream('dots')
     for (let i = 0; i < t.dots; i++) world.spawnFrom('dot', { Position: { x: r.range(20, t.world.w - 20), y: r.range(20, t.world.h - 20) } })
     world.spawnFrom('marker', { Position: { x: 0, y: 0 } })
-    world.spawnFrom('marker', { Position: { x: t.world.w, y: t.world.h } })
+    const corner = world.spawnFrom('marker', { Position: { x: t.world.w - 40, y: t.world.h - 40 } })
     const player = world.spawnFrom('player')
-    world.spawn(Camera({ priority: 1, target: player, smooth: t.main.smooth, zoom: t.main.zoom, bounds: { x: 0, y: 0, w: t.world.w, h: t.world.h }, x: 600, y: 300 }), Tag({ value: 'mainCam' }))
+    world.spawn(Camera({ priority: 2, target: player, smooth: t.main.smooth, zoom: t.main.zoom, bounds: { x: 0, y: 0, w: t.world.w, h: t.world.h }, x: 600, y: 300 }), Tag({ value: 'mainCam' }))
+    world.spawn(Camera({ priority: 1, ...t.pip, target: corner, smooth: 0, x: t.world.w - 40, y: t.world.h - 40 }), Tag({ value: 'pipCam' }))
     world.spawn(Camera({ priority: 0, ...t.minimap, x: 600, y: 300 }), Tag({ value: 'minimapCam' }))
-    const frame = world.spawnFrom('minimapFrame', { Position: { x: 0, y: 0 } })
+    // 视口外框由 render-pixi 的多相机合成绘制（不再用黑色矩形占位）
     const vp = viewportRect({ ...Camera().data, ...t.minimap }, t.view.w, t.view.h)
-    world.get(frame, Position)!.x = vp.x + vp.w / 2
-    world.get(frame, Position)!.y = vp.y + vp.h / 2
+    const pv = viewportRect({ ...Camera().data, ...t.pip }, t.view.w, t.view.h)
+    world.blackboard.set('pipRect', [round3(pv.x), round3(pv.y), round3(pv.w), round3(pv.h)])
+    void vp
+    world.blackboard.set('cameraCount', cameraSet(world).size)
   },
 })
 
@@ -101,5 +107,7 @@ export const demo: DemoDef = {
   background: 0x0f1115,
   bots,
   probes,
+  // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 90, seed: 1, bot: 'mover' },
 }

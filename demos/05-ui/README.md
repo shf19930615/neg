@@ -7,3 +7,11 @@
 - 截图：`neg screenshot --demo 05-ui` / `neg visual-diff --demo 05-ui --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `ui` | 21/21：✓ ButtonState、✓ SliderState、✓ ToggleState、✓ UI_CANCEL、✓ UI_DOWN、✓ UI_EVENTS_KEY、✓ UI_TAP、✓ UI_UP、✓ UiEvent、✓ UiEventType、✓ UiRect、✓ UiRectData、✓ buttonApply、✓ dispatchUi、✓ hitTest、✓ layoutRect、✓ layoutUi、✓ sliderValueAt、✓ toggleApply、✓ uiEvents、✓ uiSystem |
+<!-- neg:api:end -->

@@ -80,12 +80,36 @@ export function viewportRect(cam: CameraData, viewW: number, viewH: number): Rec
 }
 
 /** 活动相机：优先级最高者（平局取 id 小者） */
-export function activeCamera(world: World): { id: EntityId; cam: CameraData } | null {
-  let best: { id: EntityId; cam: CameraData } | null = null
+/** 相机集合里的一项（纯数据快照） */
+export interface CameraEntry {
+  id: EntityId
+  cam: CameraData
+}
+
+/** 相机集合：按优先级降序（同优先级按 id 升序，确定性）；active = 第一个（主相机） */
+export interface CameraSet {
+  cameras: CameraEntry[]
+  active: CameraEntry | null
+  size: number
+}
+
+/** 全部相机，优先级降序 */
+export function camerasOf(world: World): CameraEntry[] {
+  const out: CameraEntry[] = []
   world.query(Camera, (id, cam) => {
-    if (!best || cam.priority > best.cam.priority) best = { id, cam }
+    out.push({ id, cam })
   })
-  return best
+  return out.sort((a, b) => b.cam.priority - a.cam.priority || a.id - b.id)
+}
+
+/** 相机集合快照（表现层：主相机直接画，其余相机各画进自己的视口） */
+export function cameraSet(world: World): CameraSet {
+  const cameras = camerasOf(world)
+  return { cameras, active: cameras[0] ?? null, size: cameras.length }
+}
+
+export function activeCamera(world: World): CameraEntry | null {
+  return camerasOf(world)[0] ?? null
 }
 
 /** 相机系统（pre 阶段）：跟随目标 + 钳位 */

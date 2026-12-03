@@ -18,3 +18,14 @@
 | `test/` | probes + 内容层 Node API |
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `@neg/platform` | 26/35：✓ AnalyticsBridge、✓ AudioBridge、· AudioBufferLike、· AudioBufferSourceLike、· AudioContextFactory、· AudioContextLike、· AudioNodeLike、✓ BotLike、✓ CanvasLike、✓ FixedStepLoop、· GainLike、✓ Game、✓ GameOptions、✓ InputBridge、✓ KEY_AXES、✓ KEY_BUTTONS、✓ KeyLike、✓ LifecycleBridge、✓ ListenerTarget、✓ Platform、✓ PlatformEnv、✓ PointerLike、✓ Renderer、✓ StorageBridge、✓ StorageLike、· WebAudio、· WebAudioOptions、✓ WebInput、✓ WebPlatform、✓ WebPlatformOptions、✓ WebStorage、✓ WindowLike、· browserAudioContext、✓ silentAudio、✓ startGame |
+| `@neg/render-pixi` | 7/10：· DEFAULT_TILE_PALETTE、· ParticleViews、✓ PixiRenderer、✓ PixiRendererOptions、✓ RenderStats、✓ TextureStore、· TileLayerViews、✓ TilePalette、✓ VisualRegistry、✓ VisualSpec |
+| `@neg/content` | 7/8：✓ SchemaMap、✓ dataKey、✓ formatZodError、✓ loadDataDir、· loadDataFile、✓ loadYamlFile、✓ parseYaml、✓ validateData |
+| `@neg/content/vite` | 2/2：✓ NegContentOptions、✓ negContent |
+<!-- neg:api:end -->

@@ -1,5 +1,5 @@
 import {
-  FLIP_D, FLIP_H, FLIP_V, GID_MASK, Position, TileLayer, buildTileColliders, defineProbe, flipsOf, gidOf, gidRange, mergeSolidRects, parseTiledMap, solidGrid, tileAnimationFrame, tileRangeOf,
+  FLIP_D, FLIP_H, FLIP_V, GID_MASK, Position, TileLayer, buildTileColliders, defineProbe, flipsOf, gidOf, gidRange, isSolidTile, mergeSolidRects, parseTiledMap, solidGrid, tileAnimationFrame, tileRangeOf,
   tileSourceRect,
   type ColliderSpec, type ParseOptions, type Probe, type SolidOptions, type TileAnimation, type TileLayerData, type TiledLayer, type TiledMap, type TiledTileset, type TileRange, type World,
 } from '@neg/engine'
@@ -61,6 +61,8 @@ export const probes: Probe<S>[] = [
       const opts: SolidOptions = { layers: ['ground'] }
       const groundOnly = solidGrid(m, opts)
       t.eq(groundOnly.filter(Boolean).length, 50, 'solidGrid：仅 ground')
+      t.eq([isSolidTile(0), isSolidTile(1), isSolidTile(1 | FLIP_H), isSolidTile(2)], [false, true, true, true], 'isSolidTile：默认非空即实心（翻转位不影响）')
+      t.eq([isSolidTile(2, { test: (_c, gid) => gid === 2 }), isSolidTile(1, { test: (_c, gid) => gid === 2 })], [true, false], 'isSolidTile：自定义判定')
       const both = solidGrid(m, { layers: ['ground', 'blocks'] })
       t.eq(both.filter(Boolean).length, 50 + new Set(tuning(w).blocks.map((b) => b[1] * 25 + b[0])).size, 'solidGrid：ground ∪ blocks')
       const rects = mergeSolidRects(both, 25, 15, 16, 16)

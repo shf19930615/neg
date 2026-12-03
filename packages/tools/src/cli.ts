@@ -4,13 +4,13 @@ import { resolve } from 'node:path'
 import { Command, InvalidArgumentError } from 'commander'
 import {
   computeCoverage, defaultSceneKey, formatCoverage, formatDemoProbeReport, getScene, inspectRun, listDemos, listProject, loadProject,
-  replayRecord, runDemoProbes, runHeadless, simulate, validateConstraints, writeApiJson,
+  replayRecord, runDemoProbes, runHeadless, simulate, validateConstraints, writeApiJson, writeReadmeTables,
   type ListKind, type ValidationResultLike,
 } from '@neg/core-api'
 import { latestReport, readReport, reportsDir, writeJson, writeSimulateReport, writeValidationReport } from './reports'
 import { baselinePath, diffPath, diffPng, shotName } from './visual-diff'
 import { demoUrl, startDevServer } from './dev'
-import { takeScreenshot } from './screenshot'
+import { formatHealth, takeScreenshot } from './screenshot'
 
 /**
  * neg —— AI 与终端共用的命令行。所有命令输出单行 JSON（--pretty 美化）；出错 stderr {"error"} 并退出 1。
@@ -169,16 +169,17 @@ async function main(): Promise<void> {
     .description('Run N games per bot and aggregate blackboard metrics → reports/*.simulate.{json,md}')
     .option('--scene <name>')
     .option('--bots <a,b>', 'bot keys', (v) => v.split(',').map((s) => s.trim()).filter(Boolean))
-    .option('--runs <n>', '', intArg, 20)
-    .option('--ticks <n>', '', intArg, 18_000)
+    .option('--runs <n>', 'runs per bot (default: demo.simulate.runs or 20)', intArg)
+    .option('--ticks <n>', 'max ticks per run (default: demo.simulate.ticks or 18000)', intArg)
     .option('--seed-start <n>', '', intArg, 1)
     .action(async (local: { scene?: string; bots?: string[]; runs: number; ticks: number; seedStart: number }) => {
       const o = opts()
       const p = await loadProject(projectDir(o))
       const key = local.scene ?? defaultSceneKey(p)
-      const names = local.bots ?? Object.keys(p.bots)
+      const sim = p.demo?.simulate
+      const names = local.bots ?? sim?.bots ?? Object.keys(p.bots)
       if (names.length === 0) throw new Error('project has no bots')
-      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs: local.runs, ticks: local.ticks, seedStart: local.seedStart, data: p.content, components: p.components })
+      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs: local.runs ?? sim?.runs ?? 20, ticks: local.ticks ?? sim?.ticks ?? 18_000, seedStart: local.seedStart, data: p.content, components: p.components })
       const written = writeSimulateReport(o.root, result, p.demo?.id ?? key)
       emit({ ok: true, report: written.json, markdown: written.md, bots: result.bots.map((b) => ({ bot: b.bot, stats: b.stats })), maxTicks: result.maxTicks, runsPerBot: result.runsPerBot })
     })
@@ -202,12 +203,15 @@ async function main(): Promise<void> {
   // ── coverage ─────────────────────────────────────────────────────────────
   program
     .command('coverage')
-    .description('Every module export must be touched by its demo (exit 1 otherwise)')
-    .option('--write', 'write demos/<id>/api.json for the in-page "API 覆盖" panel')
+    .description('Every module export must be touched by its demo, every planned export (docs/api.plan.json) must exist, every demo with bots must have design/constraints.ts (exit 1 otherwise)')
+    .option('--write', 'write demos/<id>/api.json for the in-page "API 覆盖" panel + README "API 覆盖" table')
     .action(async (local: { write?: boolean }) => {
       const o = opts()
       const result = computeCoverage(o.root)
-      if (local.write) writeApiJson(result)
+      if (local.write) {
+        writeApiJson(result)
+        writeReadmeTables(result)
+      }
       if (o.pretty) {
         console.log(formatCoverage(result))
       } else emit(result)
@@ -217,7 +221,7 @@ async function main(): Promise<void> {
   // ── screenshot / visual-diff ─────────────────────────────────────────────
   program
     .command('screenshot')
-    .description('Deterministic screenshot of a demo at a tick (headless Chromium)')
+    .description('Deterministic screenshot of a demo at a tick (headless Chromium) + health: no JS errors, non-blank, draw budget (demo.screenshot.budget)')
     .option('--tick <n>', '', intArg)
     .option('--bot <name>')
     .option('--seed <n>', '', intArg)
@@ -233,14 +237,17 @@ async function main(): Promise<void> {
         const tick = local.tick ?? sc?.tick ?? 300
         const bot = local.bot ?? sc?.bot ?? null
         const seed = local.seed ?? sc?.seed ?? 0
-        results.push(await takeScreenshot({ root: o.root, demo: id, tick, bot, seed, out: local.out, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h }))
+        results.push(await takeScreenshot({ root: o.root, demo: id, tick, bot, seed, out: local.out, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: sc?.budget }))
       }
-      emit(local.all ? { ok: true, shots: results } : results[0])
+      const ok = results.every((r) => r.ok)
+      if (o.pretty) for (const r of results) console.log(formatHealth(r))
+      emit(local.all ? { ok, shots: results } : results[0])
+      if (!ok) process.exitCode = 1
     })
 
   program
     .command('visual-diff')
-    .description('Compare a fresh screenshot with reports/baseline (exit 1 if drift > 0.1%); --update refreshes baseline')
+    .description('Fresh screenshot (must be healthy) compared with reports/baseline (exit 1 if drift > 0.1%); --update refreshes baseline')
     .option('--tick <n>', '', intArg)
     .option('--bot <name>')
     .option('--seed <n>', '', intArg)
@@ -252,17 +259,23 @@ async function main(): Promise<void> {
       const tick = local.tick ?? p.demo?.screenshot?.tick ?? 300
       const bot = local.bot ?? p.demo?.screenshot?.bot ?? null
       const seed = local.seed ?? p.demo?.screenshot?.seed ?? 0
-      const shot = await takeScreenshot({ root: o.root, demo: o.demo, tick, bot, seed, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h })
+      const shot = await takeScreenshot({ root: o.root, demo: o.demo, tick, bot, seed, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: p.demo?.screenshot?.budget })
+      if (o.pretty) console.log(formatHealth(shot))
+      if (!shot.ok) {
+        emit({ ok: false, health: shot.problems, current: shot.path, hash: shot.hash })
+        process.exitCode = 1
+        return
+      }
       const name = shotName(o.demo, tick, bot, seed)
       const baseline = baselinePath(o.root, name)
       if (local.update || !existsSync(baseline)) {
         mkdirSync(resolve(baseline, '..'), { recursive: true })
         copyFileSync(shot.path, baseline)
-        emit({ ok: true, updated: true, baseline, current: shot.path, hash: shot.hash })
+        emit({ ok: true, updated: true, baseline, current: shot.path, hash: shot.hash, image: shot.image, stats: shot.stats })
         return
       }
       const diff = diffPng(baseline, shot.path, diffPath(o.root, name))
-      emit({ ...diff, hash: shot.hash, ratio: diff.ratio })
+      emit({ ...diff, hash: shot.hash, ratio: diff.ratio, image: shot.image, stats: shot.stats })
       if (!diff.ok) process.exitCode = 1
     })
 

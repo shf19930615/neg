@@ -1,5 +1,6 @@
 import { FixedStepLoop, type Platform, type AnalyticsBridge, type AudioBridge, type BotLike, type CanvasLike, type Game, type GameOptions, type InputBridge, type KeyLike, type LifecycleBridge, type ListenerTarget, type PlatformEnv, type PointerLike, type Renderer, type StorageBridge, type StorageLike, type WebPlatformOptions, type WindowLike } from '@neg/platform'
 import type { Bot } from '@neg/core-api'
+import type { Bus } from '@neg/engine'
 
 /**
  * 平台层接口面速查：smoke demo 的 HUD 用这些小适配器把 @neg/platform 的每个类型都真实地用一遍。
@@ -21,7 +22,7 @@ export function storageSummary(storage: StorageBridge): string {
   return `visits ${visits}`
 }
 
-export function audioSummary(audio: AudioBridge, bus: string): string {
+export function audioSummary(audio: AudioBridge, bus: Bus): string {
   audio.setVolume(bus, 0.8)
   audio.mute(bus, false)
   return `${bus} 80%`

@@ -1,8 +1,9 @@
 import {
-  MemoryStorage, PrefixStorage, Rng, Text, UiRect, Visual, analyzeAudio, atlasOverlaps, createPixels, defineScene, defineSystem, encodeWav, hashPixels, makePlaceholder,
-  packAtlas, setPixel, sliceSheet, synthAudio, validateManifest, wavInfo, type AtlasItem, type PixelBuffer, type StorageLike, type SynthOptions, type World,
+  MemoryStorage, PrefixStorage, Rng, Visual, analyzeAudio, atlasOverlaps, createPixels, defineScene, defineSystem, encodeWav, hashPixels, makePlaceholder,
+  packAtlas, setPixel, sliceSheet, synthAudio, validateManifest, wavInfo, type AtlasItem, type PixelBuffer, type StorageBridge, type SynthOptions, type World,
 } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
+import type { ComponentDefBase } from '@neg/engine'
 import { bots } from './bots'
 import { probes } from './probes'
 import { view } from './view'
@@ -24,11 +25,11 @@ interface SaveState {
   clicks: number
 }
 
-function storageOf(world: World): StorageLike {
-  return world.blackboard.get('_storage') as StorageLike
+function storageOf(world: World): StorageBridge {
+  return world.blackboard.get('_storage') as StorageBridge
 }
 
-export function readState(storage: StorageLike): SaveState {
+export function readState(storage: StorageBridge): SaveState {
   const raw = storage.get('state')
   if (!raw) return { visits: 0, clicks: 0 }
   try {
@@ -39,7 +40,7 @@ export function readState(storage: StorageLike): SaveState {
   }
 }
 
-export function writeState(storage: StorageLike, state: SaveState): void {
+export function writeState(storage: StorageBridge, state: SaveState): void {
   storage.set('state', JSON.stringify(state))
 }
 
@@ -177,7 +178,7 @@ export function pixelsOf(world: World, key: string): PixelBuffer | undefined {
   return (world.blackboard.get('_pixels') as Map<string, PixelBuffer>).get(key)
 }
 
-export const components = [UiRect, Text]
+export const components: ComponentDefBase[] = [] // Text / UiRect 是内置组件
 
 export const demo: DemoDef = {
   id: '15-assets',
@@ -190,5 +191,7 @@ export const demo: DemoDef = {
   background: 0x0f1115,
   bots,
   probes,
+  // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 45, seed: 1 },
 }

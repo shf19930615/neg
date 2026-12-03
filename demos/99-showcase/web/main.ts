@@ -1,4 +1,4 @@
-import { Rng, TweenManager, makePlaceholder, setAudioSink, synthAudio, type PixelBuffer } from '@neg/engine'
+import { Rng, TweenManager, makePlaceholder, setAudioBridge, synthAudio, type PixelBuffer } from '@neg/engine'
 import { FixedStepLoop } from '@neg/platform'
 import { mountDemo, type HudRow, type Shell } from '../../_shared/web/shell'
 import api from '../api.json'
@@ -47,8 +47,8 @@ void shell.game.ready.then(() => {
   const world = shell.game.world
   for (const [key, buf] of makeSprites(t.sprites.seed, t.sprites.size)) shell.textures.fromPixels(key, buf)
   shell.renderer.refresh()
-  setAudioSink(world, shell.platform.audio)
-  for (const [key, spec] of Object.entries(sounds)) shell.platform.audio.load(key, synthAudio(spec))
+  setAudioBridge(world, shell.platform.audio)
+  for (const [key, spec] of Object.entries(sounds)) shell.platform.audio.load(key, synthAudio(spec, new Rng(1))) // noise 需要 rng（与 15-assets 同 seed）
 
   // 震屏：L0 只记 shakeSeq（进哈希）；表现层用 TweenManager 把幅度按 quadOut 衰减（不进哈希、不影响逻辑）
   const tween = new TweenManager()

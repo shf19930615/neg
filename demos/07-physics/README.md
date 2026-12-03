@@ -7,3 +7,11 @@
 - 截图：`neg screenshot --demo 07-physics` / `neg visual-diff --demo 07-physics --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `physics` | 7/7：✓ CharacterController2D、✓ CharacterControllerOptions、✓ CharacterState、✓ CharacterStateData、✓ DEFAULT_CHARACTER_OPTIONS、✓ MoveResult、✓ TopDownController2D |
+<!-- neg:api:end -->

@@ -171,6 +171,12 @@ export interface SolidOptions {
 }
 
 /** 实心格：选中图层按位 OR */
+/** 单个格子值（含翻转位）是否实心：默认非空即实心；可用与 solidGrid 相同的 test（layer 可选） */
+export function isSolidTile(cell: number, opts: { test?: (cell: number, gid: number, layer?: TiledLayer) => boolean; layer?: TiledLayer } = {}): boolean {
+  const gid = gidOf(cell)
+  return opts.test ? opts.test(cell, gid, opts.layer) : gid !== 0
+}
+
 export function solidGrid(map: TiledMap, opts: SolidOptions = {}): boolean[] {
   const grid = new Array<boolean>(map.width * map.height).fill(false)
   for (const layer of map.layers) {

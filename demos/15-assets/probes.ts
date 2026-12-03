@@ -2,7 +2,7 @@ import {
   MemoryStorage, PrefixStorage, Rng, Visual, analyzeAudio, atlasOverlaps, createPixels, defineProbe, encodeWav, fillPixels, getAlpha, getPixel, hashPixels, makePlaceholder, packAtlas,
   pixelsEqual, setPixel, sliceSheet, synthAudio, validateManifest, wavInfo,
   type AssetEntry, type AssetManifest, type Atlas, type AtlasItem, type AtlasRect, type AudioAnalysis, type ManifestIssue, type ManifestIssueKind, type PixelBuffer, type PlaceholderKind, type PlaceholderSpec, type Probe,
-  type SynthKind, type SynthOptions, type StorageLike, type WavInfo, type World,
+  type SynthKind, type SynthOptions, type StorageBridge, type WavInfo, type World,
 } from '@neg/engine'
 import { pixelsOf, readState, touchStorage, tuning, writeState } from './demo'
 import type { ManifestData, SoundsData } from './content'
@@ -177,9 +177,9 @@ export const probes: Probe<S>[] = [
       t.world.step()
       t.eq(readState(slotted).clicks, 4, '按 a → clicks 写回')
       t.eq(t.world.blackboard.get('storageKeys'), 1, 'HUD storageKeys')
-      const like: StorageLike = new MemoryStorage()
+      const like: StorageBridge = new MemoryStorage()
       like.set('k', 'v')
-      t.eq([like.get('k'), new PrefixStorage({ get: () => null, set: () => {}, remove: () => {} }, 'p:').keys()], ['v', []], 'StorageLike 结构兼容；无 keys 的底层返回空')
+      t.eq([like.get('k'), new PrefixStorage({ get: () => null, set: () => {}, remove: () => {} }, 'p:').keys()], ['v', []], 'StorageBridge 结构兼容；无 keys 的底层返回空')
       inner.clear()
       t.eq(inner.size, 0, 'clear')
     },

@@ -3,6 +3,7 @@ import {
   setMuted, setVolume, type Bus, type ButtonName, type EntityId, type World,
 } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
+import type { ComponentDefBase } from '@neg/engine'
 import { bots } from './bots'
 import { probes } from './probes'
 import { view } from './view'
@@ -141,7 +142,7 @@ function hit(world: World, key: string): void {
   if (pad) pad.flash = 0.5
 }
 
-export const components = [UiRect, Text]
+export const components: ComponentDefBase[] = [] // Text / UiRect 是内置组件
 
 export const demo: DemoDef = {
   id: '14-audio',
@@ -154,5 +155,7 @@ export const demo: DemoDef = {
   background: 0x0f1115,
   bots,
   probes,
+  // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 42, bot: 'drummer', seed: 1 },
 }

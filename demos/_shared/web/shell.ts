@@ -40,7 +40,7 @@ export interface Shell {
 
 declare global {
   interface Window {
-    __neg?: Game & { isReady: boolean; version: string }
+    __neg?: Game & { isReady: boolean; version: string; stats?: () => RenderStats }
   }
 }
 
@@ -63,7 +63,8 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   const bot = botKey ? (demo.bots?.[botKey] ?? null) : null
   const game: Game = startGame({ platform, scene: demo.scene, renderer, canvas, data: opts.data, seed, bot, deterministic })
 
-  const handle: Window['__neg'] = Object.assign(game, { isReady: false, version: '0.1.0' })
+  // stats()：neg screenshot 的绘制预算检查读它（Pixi 实测 batches / visible）
+  const handle: Window['__neg'] = Object.assign(game, { isReady: false, version: '0.1.0', stats: () => renderer.stats() })
   window.__neg = handle
   void game.ready.then(() => {
     handle.isReady = true

@@ -1,6 +1,6 @@
 # neg 架构设计文档
 
-版本 1.0 · 状态：B8 完成（路线图全部打勾） · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
+版本 1.1 · 状态：B8 完成 + 计划符合性对齐（V1–V4） · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
 
 ## 0. 一句话
 
@@ -108,11 +108,34 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | 首帧用品红占位画过后纹理才上传（fromPixels 在 ready 之后）→ 视图缓存永远不换 | neg B7 | PixiRenderer.refresh() 显式重建；表现层"晚到的资源"必须配一次重建 |
 | Float32 存储 0.8 → 0.8000000119，"peak ≤ 音量"差 1e-8 失败 | neg B7 | 断言带 Float32 容差（1e-6）；引擎承诺是"不削波"而不是"位相等" |
 | 音频计数放私有键会让 restore 后哈希与首次运行不一致；sink 名放公开键会让浏览器与无头哈希不一致 | neg B7 | 逻辑状态（计数 / bgm / 解锁 / 设置）进公开键，表现信息（sink 对象 / sink 名）进私有键 |
+| 覆盖率 100% 只证明"存在的导出都被用了"，不证明"计划里的都存在"：resolveUi→uiSystem、CameraSet 缺失、Text 挪模块、drawCallsBelow 没写 —— 全部静默通过 | neg V1 | 计划书变成合同 `docs/api.plan.json`：`neg coverage` 对计划缺项直接红；刻意改名写 renamed、取舍写 notes，不允许沉默偏差 |
+| 截图工具只靠 isReady 超时间接发现错误：03-input 的 HUD 在第一步之前每帧抛异常、99-showcase 的壳在噪声 synth 没 rng 处中断（震屏 / 重开从未启动）—— 两张截图都"看起来正常" | neg V1 | `neg screenshot` 收集 pageerror / console.error / HTTP ≥ 400、统计色数与墨水比、检查 demo.screenshot.budget；不健康退出码 1 |
+| validateConstraints 对不带 bot 的规则恒失败（找不到 bot 为 undefined 的序列） | neg V1 | 不带 bot = 对该指标的每个 bot 序列都必须成立；没有该指标的序列不参与 |
+| UiRect 布局 = root 的 (ax, ay) 锚点 + (ox, oy)，与 Position 无关 → 控件全叠在 root 中心，脚本化点击落空 | neg V1 | ox/oy = 控件中心 − root 中心；每个有 UI 的 demo 必含一次脚本化点击 / 拖动 |
+| 多相机：按主相机剔除后，画中画里的目标（主视图外）永远没有视图 | neg V3 | 多相机时剔除取所有相机可见集合的并集（不剔除）；非主相机各渲染进 RenderTexture |
+| 约束区间是"某个 maxTicks 下的终态 / 分位"，换 ticks 就失效（rotation_mean 在 600 tick = 20，18000 tick = 600） | neg V4 | `DemoDef.simulate` 固定每个 demo 的标准参数（ticks / runs / bots），constraints 的 note 写明依据；`neg simulate` 默认用它 |
 | 粒子发射累计器放私有键：restore 后发射相位漂移 → 'particles' 随机流分叉，snapshot→restore→replay 哈希不一致 | neg B8 | 凡是消耗 rng 的相位必须是公开键（累计器进哈希）；表现态总数（粒子数）才放私有键 |
 | demo.ts import 了 design/constraints.ts（依赖 core-api）→ 浏览器包炸 "Invalid or unexpected token" | neg B8 | 逻辑层只 import type core-api；约束文件由 loadProject 按约定路径读取 |
 | 道具落在玩家头上 → 站桩 bot 70% 活满 5 分钟；dart 追踪 1.4/s → 所有 bot 20 s 内死 | neg B8 | 平衡闭环用三种 bot 的 ticks_p50 定位"太容易 / 太难"；调 yaml 不调区间（/balance 技能记录了两次迭代） |
 | UiRect 用 ax/ay 锚点布局、与 Position 无关 → 控件全叠在 root 中心，脚本化点击落空 | neg B8 | ox/oy = 控件中心 − root 中心；probe 必含一次 UI 点击 / 拖动 |
 
-## 10. 已知风险
+## 10. 与计划书的偏差（全部已声明，合同见 `docs/api.plan.json`）
+
+| 计划书 | 实际 | 性质 |
+|---|---|---|
+| `ui.resolveUi(world)` | `uiSystem(root)`（pre：布局 + 分发 + 记录）+ `uiEvents(world)`（消费） | 改名（api.plan.json renamed） |
+| `tilemap.tileRange` | `tileRangeOf` | 改名 |
+| `camera.CameraSet` | V3 已实现：`CameraEntry / CameraSet / camerasOf / cameraSet`；多相机合成走 RenderTexture（不依赖 GL viewport/scissor） | 已对齐 |
+| L0 `render.VisualSpec / VisualRegistry` | V2 已下沉到 L0；render-pixi 重导出 | 已对齐 |
+| L0 `audio.AudioBridge` | V2：L0 权威定义 `AudioBridge`（原 AudioSink），platform 重导出并实现 | 已对齐 |
+| `assets.StorageBridge` | V2：原 StorageLike 改名 | 已对齐 |
+| world 内置 `Text / UiRect / TileLayer` | V2 改为 `defineBuiltin`（仍定义在各自模块并导出） | 已对齐 |
+| `FrameStats{visible culled texts sprites}` | `total/visible/culled/world/screen/texts`，无单独 sprites（L0 不知道 spec 类型） | 取舍（notes） |
+| 视图 `text.ts`、tiles 用 `ParticleContainer` | text 并入 renderer.ts；tiles 用 Sprite（百级瓦片无差别，千级再换） | 取舍（notes） |
+| 13-render "draw call 预算（Pixi 实测）"、probe `drawCallsBelow / visibleAtLeast` | V1：`demo.screenshot.budget{maxBatches}` 由 `neg screenshot` 实测执行；probe 侧 `visibleAtLeast / visibleBelow / frameStats`（无头代理） | 已对齐（drawCallsBelow 由预算替代） |
+| 99 验收 `hits_mean(dodge) < hits_mean(random)` | 改用 ticks_p50 / score_mean / *_rate：3 命即死时 hits 对三种 bot 都是 ≈3，分不出技能（constraints note 写明） | 取舍 |
+| §5 "有 bot 时必带 constraints" | V4：17 个 demo 全部有 `design/constraints.ts`，区间来自 `demo.simulate` 标准参数的报告 | 已对齐 |
+
+## 11. 已知风险
 
 PixiJS `Text` 依赖 canvas 栅格化（微信需 weapp-adapter）；多相机需 GL viewport/scissor（SwiftShader 下可能回退 RenderTexture）；跨运行时哈希不保证；Playwright Chromium 用缓存回退 + `NEG_CHROMIUM_PATH`；tween/粒子不进哈希（流隔离，文档写明）。

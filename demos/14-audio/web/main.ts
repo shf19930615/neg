@@ -1,4 +1,4 @@
-import { synthAudio, setAudioSink } from '@neg/engine'
+import { synthAudio, setAudioBridge } from '@neg/engine'
 import { mountDemo, type HudRow, type Shell } from '../../_shared/web/shell'
 import api from '../api.json'
 import { demo } from '../demo'
@@ -27,6 +27,6 @@ const shell: Shell = mountDemo(demo, view, {
 
 // 浏览器：换 sink + 用 L0 合成的样本填充 WebAudio（同样的参数无头侧可分析 / 编码）
 void shell.game.ready.then(() => {
-  setAudioSink(shell.game.world, shell.platform.audio)
+  setAudioBridge(shell.game.world, shell.platform.audio)
   for (const [key, spec] of Object.entries(sounds)) shell.platform.audio.load(key, synthAudio(spec))
 })

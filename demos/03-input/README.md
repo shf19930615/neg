@@ -8,3 +8,11 @@
 - 截图：`neg screenshot --demo 03-input` / `neg visual-diff --demo 03-input --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `input` | 23/23：✓ Axes、✓ BUTTONS、✓ ButtonName、✓ DEFAULT_GESTURE_CONFIG、✓ GESTURE_EVENT、✓ Gesture、✓ GestureConfig、✓ GestureState、✓ GestureTrack、✓ GestureType、✓ InputManager、✓ InputSnapshot、✓ InputState、✓ PartialInput、✓ PointerInput、✓ PointerState、✓ clonePartial、✓ emptyGestureState、✓ gestureSystem、✓ isEmptyInput、✓ pointersIn、✓ recognizeGestures、✓ zeroInput |
+<!-- neg:api:end -->

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Rng } from '../src/core/rng'
-import { BUSES, SilentAudio, attachAudio, audioSettings, audioSinkOf, audioSystem, defaultAudioSettings, effectiveVolume, requestBgm, requestSfx, setAudioSink, setMuted, setVolume, type AudioSettings } from '../src/audio/audio'
+import { BUSES, SilentAudio, attachAudio, audioSettings, audioSinkOf, audioSystem, defaultAudioSettings, effectiveVolume, requestBgm, requestSfx, setAudioBridge, setMuted, setVolume, type AudioSettings } from '../src/audio/audio'
 import {
   MemoryStorage, PrefixStorage, analyzeAudio, atlasOverlaps, createPixels, encodeWav, fillPixels, getAlpha, getPixel, hashPixels, makePlaceholder, packAtlas, pixelsEqual, setPixel, sliceSheet,
   synthAudio, validateManifest, wavInfo, type AssetManifest, type AtlasRect,
@@ -131,7 +131,7 @@ function createWorldAndRun(scene: ReturnType<typeof defineScene>, sink: SilentAu
   expect(h0).not.toBe(hA)
   // 换 sink
   const s2 = new SilentAudio()
-  setAudioSink(w, s2)
+  setAudioBridge(w, s2)
   expect(audioSinkOf(w)).toBe(s2)
   w.setInput({ buttons: { a: false } })
   w.step()

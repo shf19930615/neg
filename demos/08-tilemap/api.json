@@ -5,8 +5,8 @@
     "@neg/render-pixi",
     "@neg/content"
   ],
-  "total": 42,
-  "covered": 42,
+  "total": 43,
+  "covered": 43,
   "exports": [
     {
       "module": "tilemap",
@@ -164,6 +164,15 @@
     {
       "module": "tilemap",
       "name": "gidRange",
+      "kind": "value",
+      "coveredIn": [
+        "08-tilemap"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tilemap",
+      "name": "isSolidTile",
       "kind": "value",
       "coveredIn": [
         "08-tilemap"
@@ -397,5 +406,10 @@
       ],
       "ignored": false
     }
-  ]
+  ],
+  "planMissing": [],
+  "constraints": {
+    "has": true,
+    "required": true
+  }
 }

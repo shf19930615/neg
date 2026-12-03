@@ -8,3 +8,11 @@
 - 截图：`neg screenshot --demo 12-particles` / `neg visual-diff --demo 12-particles --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `particles` | 9/9：✓ Emitter、✓ EmitterData、✓ PRESETS、✓ ParticleConfig、✓ ParticleSim、✓ configOf、✓ particleCount、✓ particleSystem、✓ particlesOf |
+<!-- neg:api:end -->

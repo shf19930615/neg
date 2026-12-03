@@ -49,6 +49,13 @@ export const scene = defineScene({
         world.blackboard.set('mode', SCREEN_MODES[(SCREEN_MODES.indexOf(cur) + 1) % SCREEN_MODES.length])
       }
       if (world.blackboard.get('canvas') === undefined) world.blackboard.set('canvas', { ...tuning(world).canvas })
+      // 数值镜像（simulate 指标）：当前模式索引与切换次数
+      const cur = (world.blackboard.get('mode') as ScreenMode | undefined) ?? 'contain'
+      const idx = SCREEN_MODES.indexOf(cur)
+      if (world.blackboard.get('modeIndex') !== idx) {
+        world.blackboard.set('modeIndex', idx)
+        world.blackboard.set('modeChanges', Number(world.blackboard.get('modeChanges') ?? 0) + 1)
+      }
     }),
     defineSystem('sim', 'layout', (world) => {
       const t = tuning(world)
@@ -116,5 +123,7 @@ export const demo: DemoDef = {
   background: 0x0b0d10,
   bots,
   probes,
+  // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 30, seed: 1, bot: 'cycler' },
 }

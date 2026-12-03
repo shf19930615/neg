@@ -8,3 +8,11 @@
 - 截图：`neg screenshot --demo 10-tween` / `neg visual-diff --demo 10-tween --update`
 
 API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+
+<!-- neg:api:start -->
+## API 覆盖（由 `neg coverage --write` 生成，勿手改）
+
+| 模块 | 导出（✓ = 本 demo 触及） |
+|---|---|
+| `tween` | 6/6：✓ EASE_NAMES、✓ Tween、✓ TweenManager、✓ TweenSpec、✓ easings、✓ linear |
+<!-- neg:api:end -->

@@ -9,8 +9,9 @@ const shell: Shell = mountDemo(demo, view, {
   data: { tuning: tuningJson, entities: entitiesJson },
   api,
   hud: (world): HudRow[] => {
-    const g = world.blackboard.get('gestures') as Array<{ type: string; x: number; y: number }>
-    const held = world.blackboard.get('held') as string[]
+    // HUD 在第一步之前就可能渲染（ready 后立刻开始）：blackboard 键可能还没有
+    const g = (world.blackboard.get('gestures') as Array<{ type: string; x: number; y: number }> | undefined) ?? []
+    const held = (world.blackboard.get('held') as string[] | undefined) ?? []
     return [
       ['axes', `${world.input.axes.x},${world.input.axes.y}`],
       ['held', held.join(',') || '-'],

@@ -195,8 +195,13 @@ describe('coverage tool', () => {
     mkdirSync(join(dir, 'demos', '01-x'), { recursive: true })
     writeFileSync(join(dir, 'demos', '01-x', 'demo.ts'), "export const demo = { id: '01-x', title: 'X Demo', modules: ['core', 'world'], scene: {} }")
     mkdirSync(join(dir, 'demos', 'not-a-demo'), { recursive: true })
-    expect(readDemoMeta(join(dir, 'demos', '01-x', 'demo.ts'))).toEqual({ id: '01-x', modules: ['core', 'world'], title: 'X Demo', includes: [] })
-    expect(listDemos(dir).map((d) => d.id)).toEqual(['01-x'])
+    expect(readDemoMeta(join(dir, 'demos', '01-x', 'demo.ts'))).toEqual({ id: '01-x', modules: ['core', 'world'], title: 'X Demo', includes: [], hasBots: false, hasConstraints: false })
+    // bots / constraints 的静态识别：shorthand 属性、design/constraints.ts 文件
+    mkdirSync(join(dir, 'demos', '02-y', 'design'), { recursive: true })
+    writeFileSync(join(dir, 'demos', '02-y', 'demo.ts'), "export const bots = {}\nexport const demo = { id: '02-y', title: 'Y', modules: [], scene: {}, bots }")
+    writeFileSync(join(dir, 'demos', '02-y', 'design', 'constraints.ts'), 'export const constraints = null')
+    expect(readDemoMeta(join(dir, 'demos', '02-y', 'demo.ts'))).toMatchObject({ id: '02-y', hasBots: true, hasConstraints: true })
+    expect(listDemos(dir).map((d) => d.id)).toEqual(['01-x', '02-y'])
   })
 
   it('computeCoverage：未认领模块失败、豁免、过期豁免、--write 数据', () => {

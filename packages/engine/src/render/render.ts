@@ -1,5 +1,6 @@
 import { rectContains, type Rect } from '../core/math'
-import { defineComponent, type EntityId, type World } from '../world'
+import { defineBuiltin } from '../world/component'
+import type { EntityId, World } from '../world'
 import { Position, Visual, type VisualData } from '../world/components'
 import { cullRect, type CameraData } from '../camera/camera'
 
@@ -17,7 +18,17 @@ export interface TextData {
   dy: number
 }
 
-export const Text = defineComponent<TextData>('Text', (i) => ({ text: '', size: 12, color: 0xffffff, dx: 0, dy: 0, ...i }))
+export const Text = defineBuiltin<TextData>('Text', (i) => ({ text: '', size: 12, color: 0xffffff, dx: 0, dy: 0, ...i }))
+
+/** 视觉规格（纯数据；表现层按它建视图）。rect / sprite 尺寸优先级：spec.w/h → UiRect → Collider → 默认 */
+export type VisualSpec =
+  | { type: 'circle'; color: number; radius?: number; stroke?: number; strokeWidth?: number }
+  | { type: 'rect'; color: number; w?: number; h?: number; stroke?: number; strokeWidth?: number }
+  | { type: 'sprite'; texture?: string; w?: number; h?: number; tint?: number }
+  /** 文本视图：内容 / 字号 / 颜色来自 Text 组件；anchor 0.5 = 居中（默认），0 = 左上对齐（HUD） */
+  | { type: 'text'; font?: string; color?: number; size?: number; w?: number; h?: number; anchor?: number }
+
+export type VisualRegistry = Record<string, VisualSpec>
 
 export type ItemSpace = 'world' | 'screen'
 

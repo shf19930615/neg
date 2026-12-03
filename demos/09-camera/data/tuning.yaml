@@ -2,5 +2,6 @@ view: { w: 400, h: 300 }
 world: { w: 1200, h: 600 }
 player: { speed: 180 }
 main: { smooth: 8, zoom: 1 }
-minimap: { vx: 0.75, vy: 0.02, vw: 0.23, vh: 0.3, zoom: 0.12 }
+minimap: { vx: 0.75, vy: 0.02, vw: 0.23, vh: 0.3, zoom: 0.12 }   # 右上角小地图（整张世界）
+pip: { vx: 0.02, vy: 0.68, vw: 0.25, vh: 0.3, zoom: 2 }          # 左下角画中画：跟着世界右下角的标记，放大 2 倍
 dots: 40

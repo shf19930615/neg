@@ -1,5 +1,6 @@
 import { rectContains, type Rect } from '../core/math'
-import { defineComponent, defineSystem, type ComponentDefWithDefaults, type EntityId, type System, type World } from '../world'
+import { defineBuiltin } from '../world/component'
+import { defineSystem, type ComponentDefWithDefaults, type EntityId, type System, type World } from '../world'
 import { Position, Visual } from '../world/components'
 
 /**
@@ -21,7 +22,7 @@ export interface UiRectData {
   disabled: boolean
 }
 
-export const UiRect: ComponentDefWithDefaults<UiRectData> = defineComponent<UiRectData>('UiRect', (i) => ({ interactive: true, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 80, h: 24, disabled: false, ...i }))
+export const UiRect: ComponentDefWithDefaults<UiRectData> = defineBuiltin<UiRectData>('UiRect', (i) => ({ interactive: true, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 80, h: 24, disabled: false, ...i }))
 
 export const UI_DOWN = 'ui:down'
 export const UI_UP = 'ui:up'

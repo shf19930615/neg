@@ -367,7 +367,7 @@ export const scene = defineScene({
   },
 })
 
-export const components: ComponentDefBase[] = [Text, UiRect, Animator, Emitter, Camera]
+export const components: ComponentDefBase[] = [Animator, Emitter, Camera] // Text / UiRect 是内置组件
 
 export const demo: DemoDef = {
   id: '99-showcase',
@@ -382,5 +382,6 @@ export const demo: DemoDef = {
   bots,
   probes,
   // constraints 不在这里 import：loadProject 按约定从 design/constraints.ts 读取（它依赖 core-api，不能进浏览器包）
-  screenshot: { tick: 300, bot: 'dodge', seed: 1 },
+  simulate: { ticks: 18_000, runs: 20, bots: ['random', 'dodge', 'camper'] }, // 约束区间以它为依据
+  screenshot: { tick: 300, bot: 'dodge', seed: 1, budget: { maxBatches: 6, minVisible: 15 } },
 }

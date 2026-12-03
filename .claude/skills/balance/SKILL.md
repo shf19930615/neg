@@ -10,8 +10,8 @@ ge 的教训：平衡闭环跑在"蹭墙扣血"的 bug 上，指标全绿。所�
 ## 闭环
 
 ```bash
-# 1. 三个 bot 代表三种玩家：random（乱按）/ 有技能的（dodge）/ 站桩（camper）
-corepack pnpm neg simulate --demo 99-showcase --bots random,dodge,camper --runs 20 --ticks 18000
+# 1. 三个 bot 代表三种玩家：random（乱按）/ 有技能的（dodge）/ 站桩（camper）；默认参数来自 demo.simulate
+corepack pnpm neg simulate --demo 99-showcase            # = --bots random,dodge,camper --runs 20 --ticks 18000
 #    → reports/<demo>-<stamp>.simulate.{json,md}：每个 blackboard 指标的 mean/min/p10/p50/p90/max、ticks_*、*_rate
 # 2. 读报告：ticks_p50 是存活时长；score_mean / kills_mean 是正反馈；*_rate 是"有多少局真的结束"
 # 3. 只改 data/tuning.yaml（敌人速度 / 波次 / 道具位置……），不改 constraints
@@ -19,6 +19,10 @@ corepack pnpm neg simulate --demo 99-showcase --bots random,dodge,camper --runs 
 # 5. 把真实区间写进 design/constraints.ts（note 写报告日期与数值）
 corepack pnpm neg validate --demo 99-showcase          # exit 1 = 某条不满足或有不可证伪阈值
 ```
+
+## 每个 demo 都有约束（不只是游戏）
+
+模块 demo 的约束是"行为不变量"：脉冲 10 次 / 连跳 600 tick 后 x ≈ 370 / 火焰稳态 ≈ 65 粒 / 未解锁 0 次播放……写进 `design/constraints.ts`，note 写报告数字，`demo.simulate` 固定 ticks / runs（区间只在那个 ticks 下成立）。不带 bot 的规则 = 对所有 bot 序列都必须成立。
 
 ## 读约束的方式
 

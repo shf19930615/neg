@@ -50,6 +50,9 @@ export const probes: Probe<S>[] = [
       const expected = tt.field.cols * tt.field.rows + tt.labels + HUD_TEXTS.length + 2 // 精灵 + 标签 + HUD + hero + hero 标签
       t.eq(stats.total, expected, `total = ${expected}（120 精灵 + 10 标签 + 3 HUD + hero + hero 标签）`)
       t.eq(stats.visible + stats.culled, stats.total, 'visible + culled = total')
+      t.visibleAtLeast(20, '绘制预算：可见条目 ≥ 20（画面不空）')
+      t.visibleBelow(stats.total, '绘制预算：剔除生效，可见 < 全部')
+      t.eq(t.frameStats(), stats, 't.frameStats() 与直接 buildFrame 一致（视口来自 demo.viewSize）')
       t.eq(f.items.length, stats.visible, 'items.length = visible')
       t.eq(stats.screen, HUD_TEXTS.length, '3 个屏幕层 HUD 文字')
       t.eq(stats.texts, f.items.filter((i) => i.text !== undefined).length, 'texts = 可见条目里带 Text 的')

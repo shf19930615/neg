@@ -62,6 +62,10 @@ corepack pnpm neg validate --demo <id>
 
 读 `ticks_p50`（存活）、`score_mean`（正反馈）、`*_rate`（是否真的结束）。只改 yaml；区间最后写一次；`unfalsifiable` 必须为空。范本：`demos/99-showcase/design/constraints.ts` 与 `/balance` 技能里的两次迭代表。
 
+## 4.5 · 计划书是合同
+
+`docs/api.plan.json` 逐模块列出计划承诺的导出；`neg coverage` 对缺项直接红，刻意改名写 `renamed`、取舍写 `notes`。与计划的全部偏差表在 `docs/ARCHITECTURE.md §10`。
+
 ## 5 · review：证据，不是印象
 
 `/review` 清单：全部门禁 + 14 条规则逐条证据 + 教训表自问"这次会不会重踩"。
@@ -79,8 +83,8 @@ corepack pnpm neg validate --demo <id>
 | 跑一个 bot | `corepack pnpm neg run --demo 99-showcase --bot dodge --ticks 600 --seed 1` |
 | 看 inspect | `corepack pnpm neg inspect --demo 99-showcase --tick 120 --query "Position & Tag"` |
 | probes | `corepack pnpm neg probe --demo <id> [--all]` |
-| 覆盖率 | `corepack pnpm neg coverage [--write]` |
-| 平衡 | `corepack pnpm neg simulate ...` → `corepack pnpm neg validate --demo <id>` |
-| 截图 | `corepack pnpm neg screenshot --demo <id>` → `corepack pnpm neg visual-diff --demo <id> [--update]` |
+| 覆盖率 + 计划合同 + constraints 规则 | `corepack pnpm neg coverage [--write]`（红 = 未达 100% / `docs/api.plan.json` 缺项 / 有 bots 无 constraints） |
+| 平衡（默认 demo.simulate 参数） | `corepack pnpm neg simulate --demo <id>` → `corepack pnpm neg validate --demo <id>` |
+| 截图（含健康检查：JS 错误 / 空白 / 绘制预算） | `corepack pnpm neg screenshot --demo <id>` → `corepack pnpm neg visual-diff --demo <id> [--update]` |
 | 文本化调试器 | MCP：`neg_session_open → input → step → snapshot → step → restore → inspect` |
 | API 文档 | MCP `neg_docs({ topic })` / `docs/ENGINE_API.md` |

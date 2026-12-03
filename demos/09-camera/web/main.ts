@@ -15,9 +15,10 @@ const shell: Shell = mountDemo(demo, view, {
     ['screen center → world', (world.blackboard.get('centerBack') as number[] | undefined)?.join(',') ?? '-'],
     ['minimap viewport (norm)', (world.blackboard.get('minimapViewport') as number[] | undefined)?.join(',') ?? '-'],
     ['minimap rect (design)', (world.blackboard.get('minimapRect') as number[] | undefined)?.join(',') ?? '-'],
+    ['cameras (set size)', Number(world.blackboard.get('cameraCount') ?? 0)],
     ['cameras', String(world.count({ name: 'Camera' } as never))],
     ['controls', 'WASD/←→↑↓ move · X 缩小 / Y 放大（0.5..2）'],
-    ['note', '多相机视口合成属于表现层（未实现）；小地图相机只作为数据与外框'],
+    ['note', '多相机合成：主相机直接画；右上小地图（zoom 0.12）与左下画中画（跟着右下角标记，zoom 2）各渲染进 RenderTexture 贴到自己的视口'],
   ],
 })
 void shell

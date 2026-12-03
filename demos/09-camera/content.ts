@@ -7,6 +7,7 @@ export const Tuning = z.object({
   player: z.object({ speed: z.number().positive() }),
   main: z.object({ smooth: z.number(), zoom: z.number().positive() }),
   minimap: z.object({ vx: z.number(), vy: z.number(), vw: z.number(), vh: z.number(), zoom: z.number().positive() }),
+  pip: z.object({ vx: z.number(), vy: z.number(), vw: z.number(), vh: z.number(), zoom: z.number().positive() }),
   dots: z.number().int().min(0),
 })
 

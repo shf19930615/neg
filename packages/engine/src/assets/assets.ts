@@ -395,8 +395,8 @@ export function wavInfo(bytes: Uint8Array): WavInfo {
 
 // ---------- 存储 ----------
 
-/** 与平台 StorageBridge 同构（L0 不依赖 platform） */
-export interface StorageLike {
+/** 存储桥（与 platform 的 StorageBridge 同构；L0 不依赖 platform，由 platform 重导出这一份） */
+export interface StorageBridge {
   get(key: string): string | null
   set(key: string, value: string): void
   remove(key: string): void
@@ -405,7 +405,7 @@ export interface StorageLike {
 }
 
 /** 内存存储：无头测试与"刷新仍在"的逻辑验证 */
-export class MemoryStorage implements StorageLike {
+export class MemoryStorage implements StorageBridge {
   private readonly map = new Map<string, string>()
   get(key: string): string | null {
     return this.map.get(key) ?? null
@@ -428,9 +428,9 @@ export class MemoryStorage implements StorageLike {
 }
 
 /** 键前缀包装：多个游戏 / 多个存档槽共用一个底层存储而不互相污染 */
-export class PrefixStorage implements StorageLike {
+export class PrefixStorage implements StorageBridge {
   constructor(
-    private readonly inner: StorageLike & { keys?(): string[] },
+    private readonly inner: StorageBridge & { keys?(): string[] },
     readonly prefix: string,
   ) {}
 

@@ -63,39 +63,43 @@ export interface ValidationResult {
   unfalsifiable: string[]
 }
 
+/**
+ * 对照报告逐条验证。带 bot 的规则只看该 bot 的序列；不带 bot 的规则对该指标的**每个**序列都必须成立
+ * （场景级不变量：与玩家行为无关的量，如"实体数有界"）。没有该指标的序列不参与（不适用）。
+ */
 export function validateConstraints(constraints: Constraints, result: SimulateResult): ValidationResult {
   const results: ConstraintRule[] = [...constraints.rules]
   const out: ConstraintResult[] = []
   const unfalsifiable: string[] = []
   const cap = result.maxTicks
-  for (const r of results) {
-    const series = result.bots.find((b) => b.bot === r.bot)
-    const stats = series?.stats ?? {}
-    const key = r.metric
-    const actual = typeof stats[key] === 'number' ? (stats[key] as number) : null
-    const label = `${key}${r.bot ? `[${r.bot}]` : ''}`
-    let ok: boolean
-    let expected: string
+  const satisfies = (r: ConstraintRule, v: number): boolean => {
     switch (r.op) {
       case 'between':
-        expected = `∈ [${fmt(r.min)}, ${fmt(r.max)}]`
-        ok = actual !== null && actual >= (r.min ?? -Infinity) && actual <= (r.max ?? Infinity)
-        if (key.startsWith('ticks_') && r.min !== undefined && r.min > cap) unfalsifiable.push(`${label} 下界 ${r.min} > maxTicks ${cap}`)
-        if (key.startsWith('ticks_') && r.max !== undefined && r.max >= cap) unfalsifiable.push(`${label} 上界 ${r.max} ≥ maxTicks ${cap}`)
-        break
+        return v >= (r.min ?? -Infinity) && v <= (r.max ?? Infinity)
       case 'above':
-        expected = `> ${fmt(r.value)}`
-        ok = actual !== null && actual > (r.value ?? -Infinity)
-        if (key.startsWith('ticks_') && (r.value ?? 0) >= cap) unfalsifiable.push(`${label} 阈值 ${r.value} ≥ maxTicks ${cap}`)
-        break
-      case 'below':
-        expected = `< ${fmt(r.value)}`
-        ok = actual !== null && actual < (r.value ?? Infinity)
-        if (key.startsWith('ticks_') && (r.value ?? 0) > cap) unfalsifiable.push(`${label} 阈值 ${r.value} > maxTicks ${cap}`)
-        break
+        return v > (r.value ?? -Infinity)
+      default:
+        return v < (r.value ?? Infinity)
     }
-    if (r.bot && !series) ok = false
-    out.push({ metric: r.metric, bot: r.bot, op: r.op, expected: r.bot && !series ? `${expected} (series present)` : expected, actual, ok, note: r.note })
+  }
+  for (const r of results) {
+    const key = r.metric
+    const label = `${key}${r.bot ? `[${r.bot}]` : ''}`
+    const expected = r.op === 'between' ? `∈ [${fmt(r.min)}, ${fmt(r.max)}]` : r.op === 'above' ? `> ${fmt(r.value)}` : `< ${fmt(r.value)}`
+    const targets = r.bot ? result.bots.filter((b) => b.bot === r.bot) : result.bots
+    const actuals = targets.map((b) => (typeof b.stats[key] === 'number' ? (b.stats[key] as number) : null))
+    const applicable = actuals.filter((v): v is number => v !== null)
+    let ok = applicable.length > 0 && applicable.every((v) => satisfies(r, v))
+    if (r.bot && targets.length === 0) ok = false
+    // 汇报值：不满足的那一个（最容易读出问题），否则第一个
+    const worst = applicable.find((v) => !satisfies(r, v)) ?? applicable[0] ?? null
+    if (key.startsWith('ticks_')) {
+      if (r.op === 'between' && r.min !== undefined && r.min > cap) unfalsifiable.push(`${label} 下界 ${r.min} > maxTicks ${cap}`)
+      if (r.op === 'between' && r.max !== undefined && r.max >= cap) unfalsifiable.push(`${label} 上界 ${r.max} ≥ maxTicks ${cap}`)
+      if (r.op === 'above' && (r.value ?? 0) >= cap) unfalsifiable.push(`${label} 阈值 ${r.value} ≥ maxTicks ${cap}`)
+      if (r.op === 'below' && (r.value ?? 0) > cap) unfalsifiable.push(`${label} 阈值 ${r.value} > maxTicks ${cap}`)
+    }
+    out.push({ metric: r.metric, bot: r.bot, op: r.op, expected: r.bot && targets.length === 0 ? `${expected} (series present)` : expected, actual: worst, ok, note: r.note })
   }
   return { pass: out.every((r) => r.ok), name: constraints.name, scene: result.scene, results: out, unfalsifiable }
 }

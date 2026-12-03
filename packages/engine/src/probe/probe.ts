@@ -1,4 +1,6 @@
 import type { GameEvent } from '../core/events'
+import { buildFrame, type FrameStats } from '../render/render'
+import { activeCamera } from '../camera/camera'
 import type { ButtonName, PointerInput, PartialInput } from '../input/input'
 import { stableStringify } from '../core/hash'
 import { isPlainData } from '../world/world'
@@ -36,6 +38,8 @@ export interface ProbeContext {
   components?: readonly ComponentDefBase[]
   /** 提前停止条件（默认 scene.isOver） */
   stopWhen?: (world: World) => boolean
+  /** 视口尺寸（visibleAtLeast / frameStats 用；默认 400×300） */
+  viewSize?: { w: number; h: number }
 }
 
 export interface Assertion {
@@ -75,6 +79,10 @@ export interface AssertTools {
   countAtMost(type: string, n: number, label: string): void
   /** begin 阶段碰撞按 Tag 分组计数（教训：指标绿在蹭墙扣血的 bug 上 —— 必须能问"是谁撞了谁"） */
   collisionPairCount(tagA: string, tagB: string): number
+  /** 本帧可见条目数（buildFrame，按 ProbeContext.viewSize 剔除）—— 绘制成本的无头代理指标 */
+  visibleAtLeast(n: number, label: string): void
+  visibleBelow(n: number, label: string): void
+  frameStats(): FrameStats
 }
 
 export function defineProbe<S>(p: Probe<S>): Probe<S> {
@@ -180,7 +188,7 @@ export function runProbe<S>(probe: Probe<S>, ctx: ProbeContext): ProbeResult {
     }
   }
 
-  const tools = makeTools(world, events, pairs, assertions)
+  const tools = makeTools(world, events, pairs, assertions, ctx.viewSize ?? { w: 400, h: 300 })
   if (state !== undefined && errors.length === 0) {
     try {
       probe.expect(state, tools)
@@ -227,6 +235,7 @@ function makeTools(
   events: readonly GameEvent[],
   pairs: Map<string, number>,
   out: Assertion[],
+  viewSize: { w: number; h: number },
 ): AssertTools {
   const push = (ok: boolean, label: string, detail?: string): void => {
     out.push(ok ? { ok, label } : { ok, label, detail })
@@ -258,6 +267,19 @@ function makeTools(
       push(c <= n, l, `expected <= ${n} × ${type}, got ${c}`)
     },
     collisionPairCount: (ta, tb) => pairs.get([ta, tb].sort().join('|')) ?? 0,
+    visibleAtLeast: (n, l) => {
+      const v = frameStats().visible
+      push(v >= n, l, `expected >= ${n} visible, got ${v}`)
+    },
+    visibleBelow: (n, l) => {
+      const v = frameStats().visible
+      push(v < n, l, `expected < ${n} visible, got ${v}`)
+    },
+    frameStats,
+  }
+
+  function frameStats(): FrameStats {
+    return buildFrame(world, activeCamera(world)?.cam ?? null, viewSize.w, viewSize.h).stats
   }
 }
 

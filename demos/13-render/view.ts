@@ -1,4 +1,4 @@
-import type { VisualRegistry, VisualSpec } from '@neg/render-pixi'
+import type { VisualRegistry, VisualSpec } from '@neg/engine'
 
 /** 精灵：纹理来自 TextureStore（web/main.ts 里程序化棋盘格 / 纯色） */
 export const orb: VisualSpec = { type: 'sprite', texture: 'orb', w: 14, h: 14 }

@@ -132,5 +132,7 @@ export const demo: DemoDef = {
   background: 0x0f1115,
   bots,
   probes,
+  // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 150, seed: 1, bot: 'jumper' },
 }

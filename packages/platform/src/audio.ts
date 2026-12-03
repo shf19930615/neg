@@ -1,5 +1,4 @@
-import type { Bus } from '@neg/engine'
-import type { AudioBridge } from './types'
+import type { AudioBridge, Bus } from '@neg/engine'
 
 /**
  * WebAudio 桥：总线增益图（source → bus gain → master gain → destination）。

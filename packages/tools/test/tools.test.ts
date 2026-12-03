@@ -119,3 +119,29 @@ describe.skipIf(!hasDist)('neg CLI (dist)', () => {
     expect(r.status).toBe(cov.ok ? 0 : 1)
   })
 })
+
+describe('截图健康检查（无浏览器部分）', () => {
+  it('imageStats：色数与墨水比（背景 = 出现最多的颜色）', async () => {
+    const { PNG } = await import('pngjs')
+    const { imageStats, checkHealth } = await import('../src/screenshot')
+    const png = new PNG({ width: 4, height: 2 })
+    // 一半背景 (10,20,30)，一半两种前景
+    for (let i = 0; i < 8; i++) {
+      const [r, g, b] = i < 4 ? [10, 20, 30] : i < 6 ? [200, 0, 0] : [0, 200, 0]
+      png.data[i * 4] = r
+      png.data[i * 4 + 1] = g
+      png.data[i * 4 + 2] = b
+      png.data[i * 4 + 3] = 255
+    }
+    const s = imageStats(PNG.sync.write(png))
+    expect([s.colors, s.inkRatio]).toEqual([3, 0.5])
+    const blank = imageStats(PNG.sync.write(new PNG({ width: 3, height: 3 })))
+    expect([blank.colors, blank.inkRatio]).toEqual([1, 0])
+    // 健康规则
+    const okStats = { views: 10, visible: 10, batches: 2, culled: 0, texts: 0 }
+    expect(checkHealth({ jsErrors: [], image: s, stats: okStats, budget: { maxBatches: 4, minVisible: 5, minColors: 2 } })).toEqual([])
+    const problems = checkHealth({ jsErrors: ['pageerror: boom'], image: blank, stats: { ...okStats, batches: 9, visible: 2 }, budget: { maxBatches: 4, minVisible: 5 } })
+    expect(problems).toEqual(['pageerror: boom', '画面色数 1 < 8（疑似空白）', '墨水比 0.00% < 0.5%（疑似空白）', 'batches 9 > 4', 'visible 2 < 5'])
+    expect(checkHealth({ jsErrors: [], image: s, stats: null, budget: { maxBatches: 1, minColors: 2 } })).toEqual(['有绘制预算但页面没有暴露 window.__neg.stats()'])
+  })
+})
