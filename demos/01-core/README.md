@@ -12,12 +12,12 @@
 | `probes.ts` | core 全部语义的验收 |
 | `web/main.ts` | HUD 用 `Accumulator` 节流与 core 哈希展示 |
 
-API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.json`）。
 
 <!-- neg:api:start -->
 ## API 覆盖（由 `neg coverage --write` 生成，勿手改）
 
-| 模块 | 导出（✓ = 本 demo 触及） |
+| 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
 | `core` | 35/35：✓ ALL_LAYERS、✓ Accumulator、✓ EventBus、✓ EventHandler、✓ FIXED_DT、✓ GameEvent、✓ HashState、✓ Layered、✓ Rect、✓ Rng、✓ RngStreams、✓ TAU、✓ Vec2、✓ add、✓ approxEq、✓ clamp、✓ damp、✓ dist、✓ dot、✓ hashString、✓ hashString64、✓ layer、✓ len、✓ lerp、✓ masksMatch、✓ rectContains、✓ rectFromCenter、✓ rectsOverlap、✓ scale、✓ secToTick、✓ sign、✓ stableStringify、✓ sub、✓ tickToSec、✓ v2 |
 <!-- neg:api:end -->

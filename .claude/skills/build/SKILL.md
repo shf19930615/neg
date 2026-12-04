@@ -19,7 +19,7 @@ description: 按设计实现系统 / 场景 / 视图：L0 逻辑进 demo.ts 的 
 ## 语义红线（文档没写、不写就会咬）
 
 1. **probe 的 `f` 是 1 起的步序号**：`f: 1` 的输入在第一步之前注入，系统在第一步看到 `world.tick === 0`。切换 clip / 状态发生在系统里 → 第一次"推进"在下一步。
-2. **`pressed` / `released` 是单 tick 边沿**；`buttons` 是按住态。连发用 `buttons`，触发动作用 `pressed`。同一 `f` 先 down 再 up 等于没按。
+2. **`pressed` / `released` 是单 tick 边沿**；`buttons` 是按住态。连发用 `buttons`，触发动作用 `pressed`。同一 `f` 先 down 再 up 等于没按。**`PartialInput` 是合并语义**：`set` 只覆盖给出的字段，省略 axes / 某个按钮 = 保持上一次的值（不是归零）—— bot 要松开就显式给 0 / false（99-showcase 的 random bot 曾因省略 axes 把 1 tick 的随机方向变成了持续 12 tick，random 中位寿命从 59 s 掉到 28 s，validate 抓到）。
 3. **Rect 的 x/y 是左上角，实体的 Position 是中心**；`buildTileColliders` 给的是左上角矩形 → spawn 在 `(x + w/2, y + h/2)`。
 4. **Visual 尺寸优先级**：`spec.w/h → UiRect.w/h → Collider → 默认 32`。动态宽度的条（血条 / 音量条）用 `UiRect.w`，并把 Position 挪到 `left + w/2`（渲染以中心画）。
 5. **UiRect 布局 = root 的 (ax, ay) 锚点 + (ox, oy) 偏移**，与 Position 无关：`ox = 控件中心 x - root.w·ax`。UI 事件经 `uiEvents(world)` 消费（`uiSystem` 已分发，不要再 dispatch）。

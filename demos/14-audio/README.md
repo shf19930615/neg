@@ -7,12 +7,12 @@
 - 音频计数、bgm、解锁状态都在 blackboard 公开键（进哈希、进快照）；sink 名放私有键（浏览器与无头的哈希一致）
 - 截图：`neg screenshot --demo 14-audio` / `neg visual-diff --demo 14-audio --update`
 
-API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.json`）。
 
 <!-- neg:api:start -->
 ## API 覆盖（由 `neg coverage --write` 生成，勿手改）
 
-| 模块 | 导出（✓ = 本 demo 触及） |
+| 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
 | `audio` | 19/19：✓ AudioBridge、✓ AudioLogEntry、✓ AudioOp、✓ AudioSettings、✓ BUSES、✓ Bus、✓ PartialAudioSettings、✓ SilentAudio、✓ attachAudio、✓ audioSettings、✓ audioSinkOf、✓ audioSystem、✓ defaultAudioSettings、✓ effectiveVolume、✓ requestBgm、✓ requestSfx、✓ setAudioBridge、✓ setMuted、✓ setVolume |
 | `@neg/platform` | 10/35：· AnalyticsBridge、✓ AudioBridge、✓ AudioBufferLike、✓ AudioBufferSourceLike、✓ AudioContextFactory、✓ AudioContextLike、✓ AudioNodeLike、· BotLike、· CanvasLike、· FixedStepLoop、✓ GainLike、· Game、· GameOptions、· InputBridge、· KEY_AXES、· KEY_BUTTONS、· KeyLike、· LifecycleBridge、· ListenerTarget、· Platform、· PlatformEnv、· PointerLike、· Renderer、· StorageBridge、· StorageLike、✓ WebAudio、✓ WebAudioOptions、· WebInput、· WebPlatform、· WebPlatformOptions、· WebStorage、· WindowLike、✓ browserAudioContext、· silentAudio、· startGame |

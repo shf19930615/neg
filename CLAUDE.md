@@ -54,7 +54,9 @@ corepack pnpm build                 # 按依赖顺序构建（tests / MCP / CLI 
 corepack pnpm check                 # typecheck + lint + build + 全部测试 + 分层反证 —— 提交前必须全绿
 corepack pnpm neg list demos        # 有哪些 demo
 corepack pnpm neg probe --all       # 每个 demo 的 probes（两次哈希一致）
-corepack pnpm neg coverage --write  # API 覆盖率 100% + 生成 demos/<id>/api.json
+corepack pnpm neg coverage --write  # 100% + 计划合同 + 有 bots 必有 constraints；写 api.json 与 README 表
+corepack pnpm neg simulate --all    # 每个 demo 按 demo.simulate 跑报告
+corepack pnpm neg validate --all    # 每个有 constraints 的 demo 对最新报告验证
 corepack pnpm neg run --demo 00-smoke --bot spinner --ticks 120 --seed 1
 corepack pnpm neg inspect --demo 00-smoke --tick 60 --query "Position & Tag"
 corepack pnpm neg screenshot --all  # 确定性截图（Playwright Chromium）

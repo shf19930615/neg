@@ -377,13 +377,13 @@ loadProject(dir): Promise<Project>   reloadProject(p)   getScene(p, name)   defa
 interface Project { dir; name; kind:'demo'|'game'; config; scenes; bots; content; schemas; constraints; demo; version }
 runHeadless({ scene, seed?, ticks, bot?, hashEvery?, record?, stopWhen?, eventTail?, data?, onWorld? }): RunResult
 replayRecord(scene, record, { stopAtDivergence?, data? }): ReplayResult
-interface Bot { name; skill?; selfTag?; decide(world, self, ctx): PartialInput; reset? }
+interface Bot { name; skill?; selfTag?; decide(world, self, ctx): PartialInput; reset? }   // PartialInput 合并语义：省略的字段保持上一次（要松开显式给 0 / false）
 simulate({ scene, bots, botNames, runs?, ticks?, seedStart?, data? }): SimulateResult   summarize(runs)
 defineConstraints(name, c => ...)   validateConstraints(constraints, result): ValidationResult（含 unfalsifiable）
 // 规则带 bot = 只看该序列；不带 bot = 对该指标的每个 bot 序列都必须成立（场景级不变量）；没有该指标的序列不参与
 runDemoProbes(demo, { data?, seed?, components? })   DemoDef { id; title; modules; includes?; components?; scene; view?; bots?; probes?; constraints?; simulate?: { ticks; runs; bots }; screenshot?: { tick; bot?; seed?; budget?: { maxBatches?; minVisible?; maxVisible?; minColors? } }; viewSize?; background? }
 // loadProject 对 demo：schemas 取 content.ts；constraints 取 design/constraints.ts（demo.ts 不 import 它）；数据套 zod 校验
-listProject(p, kind, scene?)   listDemos(root)
+listProject(p, kind, scene?)   listDemos(root)   // 运行时 barrel 校验：packages/core-api/test/barrels.test.ts（Object.keys = 静态 value 导出）
 computeCoverage(root, { ignoreFile?, planFile?, today? })  listExports(barrel, options)  scanUsage(files)  readDemoMeta(file)  readPlan(file)
 writeApiJson(result)  writeReadmeTables(result)  formatApiTable(demo)  formatCoverage(result)
 // 计划符合性：docs/api.plan.json 承诺的导出必须存在（或写 renamed / notes）；有 bots 的 demo 必须有 design/constraints.ts（constraintsExempt 可带理由豁免）
@@ -398,7 +398,9 @@ neg inspect [--scene] [--seed] [--tick] [--query "Position & Tag"] [--limit] [--
 neg replay --file record.json
 neg probe [--demo <id> | --all]
 neg simulate [--demo] [--bots a,b] [--runs] [--ticks] [--seed-start]   默认 = demo.simulate；→ reports/<demo>-<stamp>.simulate.{json,md}
+neg simulate --all                                                   每个 demo 按各自的 demo.simulate 跑（批次闸门用）
 neg validate [--demo] [--report file]                                退出码 1 = 不通过或有不可证伪阈值
+neg validate --all                                                  每个有 constraints 的 demo 对最新报告验证；缺报告也算失败
 neg coverage [--write]                                               退出码 1 = 未达 100% / 计划缺项 / 有 bots 无 constraints；--write 同时写 api.json 与 README 的 API 覆盖表
 neg screenshot [--demo <id> | --all] [--tick] [--bot] [--seed] [--out]   健康：无 JS 错误、色数 ≥ 8 且墨水比 ≥ 0.5%、demo.screenshot.budget（Pixi batches / visible）；不健康退出码 1
 neg visual-diff --demo <id> [--update]                              先过健康检查再比对基线

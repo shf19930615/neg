@@ -7,12 +7,12 @@
 - 粒子是 SoA `Float32Array`，不进哈希；`particles` 随机流在哈希里 → 同 seed 回放一致（`runProbeTwice`）
 - 截图：`neg screenshot --demo 12-particles` / `neg visual-diff --demo 12-particles --update`
 
-API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.json`）。
 
 <!-- neg:api:start -->
 ## API 覆盖（由 `neg coverage --write` 生成，勿手改）
 
-| 模块 | 导出（✓ = 本 demo 触及） |
+| 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
 | `particles` | 9/9：✓ Emitter、✓ EmitterData、✓ PRESETS、✓ ParticleConfig、✓ ParticleSim、✓ configOf、✓ particleCount、✓ particleSystem、✓ particlesOf |
 <!-- neg:api:end -->

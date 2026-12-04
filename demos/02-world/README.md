@@ -6,12 +6,12 @@
 - 无头：`neg probe --demo 02-world` → `entities` / `query_overloads` / `snapshot_restore_save_load` / `spawn_from_and_solids` / `datastore_and_options` / `probe_dsl` / `rewind_and_pipeline`
 - 截图：`neg screenshot --demo 02-world` / `neg visual-diff --demo 02-world --update`
 
-API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.json`）。
 
 <!-- neg:api:start -->
 ## API 覆盖（由 `neg coverage --write` 生成，勿手改）
 
-| 模块 | 导出（✓ = 本 demo 触及） |
+| 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
 | `world` | 37/37：✓ AnyComponentFactory、✓ Collider、✓ ColliderData、✓ ColliderShape、✓ ComponentDef、✓ ComponentDefBase、✓ ComponentDefWithDefaults、✓ ComponentInstance、✓ DataStore、✓ EntityId、✓ EntityTemplate、✓ Position、✓ PositionData、✓ STAGES、✓ SceneDef、✓ SolidInfo、✓ Stage、✓ Store、✓ System、✓ Tag、✓ TagData、✓ Velocity、✓ VelocityData、✓ Visual、✓ VisualData、✓ VisualSpace、✓ World、✓ WorldOptions、✓ WorldSnapshot、✓ WorldStats、✓ componentByName、✓ createWorld、✓ defineComponent、✓ defineScene、✓ defineSystem、✓ isPlainData、✓ registeredComponents |
 | `probe` | 11/11：✓ AssertTools、✓ Assertion、✓ Probe、✓ ProbeContext、✓ ProbeResult、✓ ProbeTwiceResult、✓ ScriptedInput、✓ defineProbe、✓ formatProbeReport、✓ runProbe、✓ runProbeTwice |

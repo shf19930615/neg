@@ -37,7 +37,8 @@ export const bots: Record<string, Bot> = {
     skill: 0.1,
     decide: (_w, _s, ctx) => {
       if (ctx.tick % 12 === 0) return { axes: { x: Math.floor(ctx.rng.next() * 3) - 1 }, buttons: { a: ctx.rng.chance(0.5) } }
-      return { buttons: { a: ctx.tick % 6 < 3 } }
+      // PartialInput 是合并语义（省略 = 保持上一次）：轴必须显式归零，否则每 12 tick 的一次随机方向会被持续按住
+      return { axes: { x: 0 }, buttons: { a: ctx.tick % 6 < 3 } }
     },
   },
   /** 躲开头顶的敌人，对准时开火 */

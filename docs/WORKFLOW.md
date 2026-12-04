@@ -40,7 +40,7 @@ corepack pnpm neg dev --demo 99-showcase           # 浏览器里看一眼最终
 - 数值进 `data/tuning.yaml`，schema 进 `content.ts`，实体进 `data/entities.yaml`。
 - 设计约束进 `design/constraints.ts`：每条 `c('metric', { bot, note })` 都是一句可证伪的话（"乱按的玩家中位存活 30 s–2 min"）。先放占位区间，**等 simulate 出数据再写真实区间**。
 - bots 进 `bots.ts`：random（基线）/ 有技能的 / 站桩 —— 三种玩家。
-- 新模块？`packages/engine/src/<m>/` → `node tools/gen-demo.mjs NN-name "标题" <m>`，模块必须有认领它的 demo。
+- 新模块？`packages/engine/src/<m>/` → 在 `docs/api.plan.json` 登记它的导出 → `node tools/gen-demo.mjs NN-name "标题" <m>`（脚手架自带 constraints 占位 / demo.simulate / README 标记，开箱即过门禁的形状）。
 
 ## 2 · build：先无头，再表现
 
@@ -84,7 +84,7 @@ corepack pnpm neg validate --demo <id>
 | 看 inspect | `corepack pnpm neg inspect --demo 99-showcase --tick 120 --query "Position & Tag"` |
 | probes | `corepack pnpm neg probe --demo <id> [--all]` |
 | 覆盖率 + 计划合同 + constraints 规则 | `corepack pnpm neg coverage [--write]`（红 = 未达 100% / `docs/api.plan.json` 缺项 / 有 bots 无 constraints） |
-| 平衡（默认 demo.simulate 参数） | `corepack pnpm neg simulate --demo <id>` → `corepack pnpm neg validate --demo <id>` |
+| 平衡（默认 demo.simulate 参数） | `corepack pnpm neg simulate --demo <id>` → `corepack pnpm neg validate --demo <id>`；全部 demo：`neg simulate --all` → `neg validate --all` |
 | 截图（含健康检查：JS 错误 / 空白 / 绘制预算） | `corepack pnpm neg screenshot --demo <id>` → `corepack pnpm neg visual-diff --demo <id> [--update]` |
 | 文本化调试器 | MCP：`neg_session_open → input → step → snapshot → step → restore → inspect` |
 | API 文档 | MCP `neg_docs({ topic })` / `docs/ENGINE_API.md` |

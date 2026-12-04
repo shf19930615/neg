@@ -13,7 +13,7 @@ description: 收尾与提交：所有门禁、api.json 与基线更新、文档�
 2. `corepack pnpm neg probe --all` → 17 个 demo 全绿，每个 probe `deterministic: true`
 3. `corepack pnpm neg coverage --write` → 21 模块 100% + 计划合同无缺项 + 有 bots 必有 constraints；`demos/*/api.json` 与 README 的 API 覆盖表已更新（coverage.test 会比对）
 4. `corepack pnpm neg screenshot --all`（每个 demo 健康 ✓）+ 每个 demo `neg visual-diff --demo <id>` 0 像素；新 demo / 改了表现 → `--update` 基线并**人眼看图**
-5. 有 bots 的 demo：`neg simulate --demo <id>`（默认 demo.simulate）+ `neg validate --demo <id>` 全绿、`unfalsifiable: []`
+5. `corepack pnpm neg simulate --all` → `corepack pnpm neg validate --all`：每个有 bots 的 demo 全绿、`unfalsifiable: []`
 6. MCP 冒烟：`packages/tools/test/mcp.test.ts`（真实 stdio：list / run / probe / coverage / screenshot / session_*）
 7. 文档：新 API 进 `docs/ENGINE_API.md` 对应章节；`docs/ARCHITECTURE.md` 路线图打勾 + 新教训进 §9 表；`CLAUDE.md` 当前状态更新
 8. `git status`：`reports/baseline/` 之外的 reports 产物被忽略；没有临时脚本（`_fix.cjs`、`_dbg.*`）

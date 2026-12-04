@@ -6,12 +6,12 @@
 - 无头：`neg probe --demo 09-camera` → `priority_and_follow` / `clamp_at_corner`（四角 + 缩放）/ `coordinates`（worldToScreen / screenToWorld / viewportRect）/ `follow_math_and_hash`（帧率无关、硬跟随、进哈希）
 - 截图：`neg screenshot --demo 09-camera` / `neg visual-diff --demo 09-camera --update`
 
-API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.json`）。
 
 <!-- neg:api:start -->
 ## API 覆盖（由 `neg coverage --write` 生成，勿手改）
 
-| 模块 | 导出（✓ = 本 demo 触及） |
+| 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
 | `camera` | 14/14：✓ Camera、✓ CameraData、✓ CameraEntry、✓ CameraSet、✓ activeCamera、✓ cameraFollow、✓ cameraSet、✓ cameraSystem、✓ camerasOf、✓ clampCamera、✓ cullRect、✓ screenToWorld、✓ viewportRect、✓ worldToScreen |
 <!-- neg:api:end -->

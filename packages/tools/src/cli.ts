@@ -172,8 +172,24 @@ async function main(): Promise<void> {
     .option('--runs <n>', 'runs per bot (default: demo.simulate.runs or 20)', intArg)
     .option('--ticks <n>', 'max ticks per run (default: demo.simulate.ticks or 18000)', intArg)
     .option('--seed-start <n>', '', intArg, 1)
-    .action(async (local: { scene?: string; bots?: string[]; runs: number; ticks: number; seedStart: number }) => {
+    .option('--all', 'every demo under demos/ (each with its demo.simulate defaults)')
+    .action(async (local: { scene?: string; bots?: string[]; runs?: number; ticks?: number; seedStart: number; all?: boolean }) => {
       const o = opts()
+      if (local.all) {
+        const out = []
+        for (const d of listDemos(o.root)) {
+          const p = await loadProject(d.dir)
+          const sim = p.demo?.simulate
+          const names = local.bots ?? sim?.bots ?? Object.keys(p.bots)
+          if (names.length === 0) continue
+          const result = simulate({ scene: getScene(p, defaultSceneKey(p)), sceneKey: defaultSceneKey(p), projectName: p.name, bots: p.bots, botNames: names, runs: local.runs ?? sim?.runs ?? 20, ticks: local.ticks ?? sim?.ticks ?? 18_000, seedStart: local.seedStart, data: p.content, components: p.components })
+          const written = writeSimulateReport(o.root, result, p.demo?.id ?? defaultSceneKey(p))
+          out.push({ demo: d.id, report: written.json, runsPerBot: result.runsPerBot, maxTicks: result.maxTicks })
+          if (o.pretty) console.log(`✓ simulate ${d.id} (${result.bots.length} bots × ${result.runsPerBot} runs × ${result.maxTicks} ticks)`)
+        }
+        emit({ ok: true, demos: out })
+        return
+      }
       const p = await loadProject(projectDir(o))
       const key = local.scene ?? defaultSceneKey(p)
       const sim = p.demo?.simulate
@@ -186,10 +202,33 @@ async function main(): Promise<void> {
 
   program
     .command('validate')
-    .description('Check the latest simulate report against design constraints (exit 1 on fail)')
+    .description('Check the latest simulate report against design constraints (exit 1 on fail); --all = every demo with bots')
     .option('--report <file>', 'simulate json (default: latest for this demo/scene)')
-    .action(async (local: { report?: string }) => {
+    .option('--all', 'validate every demo under demos/ against its latest report')
+    .action(async (local: { report?: string; all?: boolean }) => {
       const o = opts()
+      if (local.all) {
+        const results = []
+        let ok = true
+        for (const d of listDemos(o.root).filter((x) => x.hasConstraints)) {
+          const p = await loadProject(d.dir)
+          const file = latestReport(o.root, d.id)
+          if (!file) {
+            ok = false
+            results.push({ demo: d.id, pass: false, problems: [`no simulate report — run \`neg simulate --all\` first`] })
+            if (o.pretty) console.log(`✗ ${d.id}: 没有 simulate 报告`)
+            continue
+          }
+          const v = validateConstraints(p.constraints ?? { name: d.id, rules: [] }, readReport(file))
+          writeValidationReport(o.root, v, d.id)
+          ok &&= v.pass && v.unfalsifiable.length === 0
+          results.push({ demo: d.id, pass: v.pass, unfalsifiable: v.unfalsifiable, failed: v.results.filter((r) => !r.ok).map((r) => `${r.metric}${r.bot ? `[${r.bot}]` : ''} ${r.expected} actual ${r.actual}`) })
+          if (o.pretty) console.log(`${v.pass && v.unfalsifiable.length === 0 ? '✓' : '✗'} ${d.id}: ${v.results.length} 条规则${v.results.some((r) => !r.ok) ? '，失败 ' + v.results.filter((r) => !r.ok).length : ''}${v.unfalsifiable.length ? '，不可证伪 ' + v.unfalsifiable.length : ''}`)
+        }
+        emit({ ok, results })
+        if (!ok) process.exitCode = 1
+        return
+      }
       const p = await loadProject(projectDir(o))
       const prefix = p.demo?.id ?? defaultSceneKey(p)
       const file = local.report ?? latestReport(o.root, prefix)

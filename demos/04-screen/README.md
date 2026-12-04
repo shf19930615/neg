@@ -6,12 +6,12 @@
 - 无头：`neg probe --demo 04-screen` → `modes_via_keys` / `fit_numbers`（含 800×400 非等比画布）/ `coordinate_roundtrip_and_rects` / `safe_area`
 - 截图：`neg screenshot --demo 04-screen` / `neg visual-diff --demo 04-screen --update`
 
-API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.json`）。
 
 <!-- neg:api:start -->
 ## API 覆盖（由 `neg coverage --write` 生成，勿手改）
 
-| 模块 | 导出（✓ = 本 demo 触及） |
+| 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
 | `screen` | 8/8：✓ SCREEN_MODES、✓ ScreenFit、✓ ScreenMode、✓ canvasToDesign、✓ computeScreen、✓ contentRect、✓ designToCanvas、✓ safeAreaToDesign |
 <!-- neg:api:end -->

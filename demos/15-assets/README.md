@@ -7,12 +7,12 @@
 - 表现层：`TextureStore.fromPixels` 把 L0 `PixelBuffer` 上传为纹理；壳把 `_storage` 换成 `WebStorage` 的前缀包装
 - 截图：`neg screenshot --demo 15-assets` / `neg visual-diff --demo 15-assets --update`
 
-API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.json`）。
 
 <!-- neg:api:start -->
 ## API 覆盖（由 `neg coverage --write` 生成，勿手改）
 
-| 模块 | 导出（✓ = 本 demo 触及） |
+| 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
 | `assets` | 33/33：✓ AssetEntry、✓ AssetManifest、✓ Atlas、✓ AtlasItem、✓ AtlasRect、✓ AudioAnalysis、✓ ManifestIssue、✓ ManifestIssueKind、✓ MemoryStorage、✓ PixelBuffer、✓ PlaceholderKind、✓ PlaceholderSpec、✓ PrefixStorage、✓ StorageBridge、✓ SynthKind、✓ SynthOptions、✓ WavInfo、✓ analyzeAudio、✓ atlasOverlaps、✓ createPixels、✓ encodeWav、✓ fillPixels、✓ getAlpha、✓ getPixel、✓ hashPixels、✓ makePlaceholder、✓ packAtlas、✓ pixelsEqual、✓ setPixel、✓ sliceSheet、✓ synthAudio、✓ validateManifest、✓ wavInfo |
 | `@neg/render-pixi` | 2/10：· DEFAULT_TILE_PALETTE、· ParticleViews、· PixiRenderer、· PixiRendererOptions、· RenderStats、· TextureStore、· TileLayerViews、· TilePalette、✓ VisualRegistry、✓ VisualSpec |

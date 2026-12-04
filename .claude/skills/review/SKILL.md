@@ -14,7 +14,7 @@ corepack pnpm check              # typecheck + lint + build + 全部测试 + 分
 corepack pnpm neg probe --all    # 每个 demo 两次哈希一致
 corepack pnpm neg coverage       # 21 个模块 100% + 计划合同（docs/api.plan.json）无缺项 + 有 bots 的 demo 都有 constraints；api.json / README 表与之一致
 corepack pnpm neg screenshot --all  # 健康：0 JS 错误、非空白、预算不超
-corepack pnpm neg validate --demo <id>        # 每个有 bots 的 demo：pass 且 unfalsifiable 为空
+corepack pnpm neg validate --all               # 每个有 bots 的 demo：pass 且 unfalsifiable 为空（先 neg simulate --all）
 corepack pnpm neg visual-diff --demo <id>     # 每个 demo 0 像素
 ```
 

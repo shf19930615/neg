@@ -7,12 +7,12 @@
 - 引擎只检测、发事件；响应在 demo 的 `respond()` 里
 - 截图：`neg screenshot --demo 06-collision` / `neg visual-diff --demo 06-collision --update`
 
-API 覆盖表由 `neg coverage --write` 生成到 `api.json`。
+API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.json`）。
 
 <!-- neg:api:start -->
 ## API 覆盖（由 `neg coverage --write` 生成，勿手改）
 
-| 模块 | 导出（✓ = 本 demo 触及） |
+| 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
 | `collision` | 12/12：✓ COLLISION_EVENT、✓ CollisionPayload、✓ CollisionPhase、✓ Manifold、✓ PairMap、✓ PlacedShape、✓ Shape、✓ collisionPairs、✓ overlap、✓ pairKey、✓ shapeContainsPoint、✓ solveCollisions |
 | `spatial` | 2/2：✓ SpatialHash、✓ StaticGrid |

@@ -374,7 +374,7 @@ export const README_API_END = '<!-- neg:api:end -->'
 /** 单个 demo 的"API 覆盖"表（Markdown） */
 export function formatApiTable(d: DemoCoverage): string {
   if (d.modules.length === 0) return '_集成 demo：不认领模块覆盖（每个模块的 API 由各自的 NN- demo 负责）。_' + '\n'
-  const lines = ['| 模块 | 导出（✓ = 本 demo 触及） |', '|---|---|']
+  const lines = ['| 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |', '|---|---|']
   for (const m of d.modules) {
     const exps = d.exports.filter((e) => e.module === m)
     const marks = exps.map((e) => `${e.coveredIn.includes(d.id) ? '✓' : '·'} ${e.name}${e.ignored ? '（豁免）' : ''}`)
