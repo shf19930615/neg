@@ -1,9 +1,0 @@
-02-world：传感器范围画成光束，解释「没碰到就折返」
-
-- 用户看到探测器离墙还有一段距离就折回：这是传感器（querySolids 查前方 16 px）而不是碰撞，但范围看不见
-- 光束实体（UiRect 宽 = tuning sensor.range）画在探测器前方；光束末端碰到墙的瞬间变亮、探测器变白 30 tick 并折返；HUD 新增 sensor range
-- sensor.range 进 tuning（schema）；probe sensor_turns_around 断言：折返时方块右缘 284.7 还没到墙（300）、光束末端 300.7 已碰到墙、光束长度 = range
-- guide / README 同步；截图基线更新
-- 测试 201/201
-
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
