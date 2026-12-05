@@ -81,6 +81,28 @@ MCP：`neg_assets({ action: 'gen' | 'check', demo })` —— gen 直接返回联
 3. 门禁：新图集的前 n 帧与磁盘上的上一版逐像素相同（`sheetDiff`），否则拒绝并提示 `--force`
 4. 引擎侧 `AnimationClip` / 帧数同步改；`diff.changed` 里只该出现这个 key
 
+## 替换为人做资源（原型期生成 → 后期人工交付）
+
+游戏代码只认 key，不认像素：替换 = 换文件 + 更新清单，代码零改动。人做的资源走**同一条**探针 / 预算 / 清单 / 目检管线，另外必须声明 license。
+
+```bash
+# 1. 给人一份交付合同：尺寸 / 帧序 / 预算 / 来源 + 当前版本放大参考图（比例 / 锚点 / 帧序以它为准）
+corepack pnpm neg assets brief --demo <id>            # → reports/assets/<id>/brief/<key>.md + <key>.reference.png + README.md
+# 2. 交付物登记：复制到 raw/<key>.png、forge.yaml 条目改成 generator: file（替换同 key；旧 budget / keepFrames 保留；注释不丢）
+corepack pnpm neg assets import raw/hero.png --as hero --demo <id> --license <作者 / 来源 / 许可> [--frames 6 --labels idle,idle,walk,walk,walk,walk]
+#    可选加工：--w/--h（单帧尺寸）  --no-scale（源图必须已是规格尺寸）  --key 0xff00ff（抠底色）  --trim（裁留白）  --quantize 8（减色）
+#    音频：--seconds --loop（bgm 预算）  --trim-db -40  --normalize 0.85  --fade 0.01
+# 3. 落盘 + 验收：外部文件同样过探针 / 预算（不合格 → issues 说明哪条：空帧 / 色数超 / 循环有跳变…）；缺 license → 拒绝落盘
+corepack pnpm neg assets gen --demo <id> --pretty     # → assets/<key>.png 由 raw/ 加工而来；manifest 带 source / src / author / license
+corepack pnpm neg assets check --demo <id>            # 文件 ↔ 清单 ↔ raw 源；美术重新交付了 raw 没 gen → 点名
+# 4. 视觉回归：换了资源 visual-diff 必然飘红 —— 逐个 key 看过再更新基线（人的决策）
+corepack pnpm neg visual-diff --demo <id> --update
+```
+
+- `gen` 永不覆盖 `raw/`（人交付的东西），只读它；`assets/` 永远是"规格现在的输出"，和 `manifest.json` 一起提交
+- 无头场景（probe / simulate / 页面首帧）没有文件系统：file 资产进 `skipped`，demo 用占位符顶上，页面从 `assets/` fetch 真文件换入并对清单哈希（15-assets 的 bg 就是这样）
+- 来源追踪是发布门禁：每个 `generator: file` 的条目都要 `license`（`author` 建议写）；`check` 会把缺 license 的列出来
+
 ## 无缝循环 BGM（三层保险）
 
 1. **频率吸附**：`loop` 为 true 的资产由 `bgm` 配方 / `synthMelody({ loopSeconds })` 把每个音的频率吸附到 `1/loopSeconds` 的整数倍（信号严格周期化）
@@ -106,3 +128,6 @@ MCP：`neg_assets({ action: 'gen' | 'check', demo })` —— gen 直接返回联
 | 联系表超 1100px | 看不清 / 抛错 | gen 会自动降倍率；手写 `contactSheet` 时减 scale / 列数 |
 | 把 review 图提交进仓库 | 仓库膨胀 | `reports/` 是本地产物，只提交 `assets/` |
 | 在生成器里用 `Math.random` | 不确定性 | 只用 `ctx.rng`（每个资产一个独立流：`forgeRng(seed, key)`） |
+| 手改 `assets/` 里的文件 / 手改 `raw/` 后不 gen | `check` 红：文件被改过 / raw 源变了 | 人做资源只动 `raw/`（`neg assets import`），然后 `gen` |
+| 外部文件不写 license | gen 拒绝落盘 | `--license`（来源追踪是发布门禁） |
+| 交付的 PNG 是调色板型 / 16 位 / 隔行 | `decodePng` 抛错 | 导出 8 位 RGBA / RGB 非隔行（Aseprite / pngquant 默认可设） |

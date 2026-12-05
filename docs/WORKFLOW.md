@@ -53,6 +53,8 @@ corepack pnpm neg dev --demo 99-showcase           # 浏览器里看一眼最终
 
 像素图 / 精灵表 / 瓦片集 / 音效 / BGM 都走锻造（`/asset` 技能）：`data/forge.yaml` 写规格（生成器 + 参数 + seed + 预算）→ `neg assets gen --demo <id>` → `issues` 全 ✓ 才 Read `reports/assets/<id>/` 里的联系表 / 波形图（形态 / 帧序 / 脏边 / 爆音）→ ≤3 轮 → 浏览器 fetch 文件 `decodePng / decodeWav` 接入 → `assets/` 与规格一起提交。预算不过一个文件都不写；给旧角色追加帧由 `keepFrames` 门禁保证旧帧不变（`--force` 是人的决策）；合入前 `neg assets check` 绿。
 
+**后期换人做资源**：游戏代码只认 key。`neg assets brief --demo <id>` 给美术 / 音效师出交付合同（尺寸 / 帧序 / 预算 / 参考图）；交付物 `neg assets import raw/hero.png --as hero --license <许可>` 登记成 `generator: file`（抠底 / 裁 / 缩放 / 减色自动做）→ `neg assets gen`（过同一道探针 / 预算）→ `neg assets check` 绿；`neg visual-diff` 飘红的基线逐个更新（人的决策）。
+
 ## 3 · playtest：弱断言放过了不可见的岛
 
 每个 probe 必含三类断言：对手是谁（`collisionPairCount`）、事件对账（`eventCount` vs 计数键）、回放（`snapshot → N → restore → N → 同哈希`）。`runProbeTwice` 的 `deterministic: true` 是免费的。
@@ -91,5 +93,6 @@ corepack pnpm neg validate --demo <id>
 | 平衡（默认 demo.simulate 参数） | `corepack pnpm neg simulate --demo <id>` → `corepack pnpm neg validate --demo <id>`；全部 demo：`neg simulate --all` → `neg validate --all` |
 | 截图（含健康检查：JS 错误 / 空白 / 绘制预算） | `corepack pnpm neg screenshot --demo <id>` → `corepack pnpm neg visual-diff --demo <id> [--update]` |
 | 资产锻造 | `corepack pnpm neg assets gen --demo <id> --pretty`（探针 / 预算先于目检；目检图在 reports/assets/<id>/）→ `neg assets check --demo <id>` |
+| 换人做资源 | `corepack pnpm neg assets brief --demo <id>`（交付合同）→ `neg assets import raw/<key>.png --as <key> --license <许可>` → `neg assets gen` → `neg assets check` |
 | 文本化调试器 | MCP：`neg_session_open → input → step → snapshot → step → restore → inspect` |
 | API 文档 | MCP `neg_docs({ topic })` / `docs/ENGINE_API.md` |

@@ -1,11 +1,13 @@
 import {
   AUDIO_BUDGETS, AUDIO_GENERATORS, FORGE_GENERATORS, MemoryStorage, PrefixStorage, Rng, SilentAudio, Visual, analyzeAudio, atlasOverlaps, attachAudio, audioSinkOf, audioSystem, defineProbe,
-  checkAudioBudget, checkForgeManifest, checkImageBudget, composeAtlas, contactSheet, createPixels, crc32, decodePng, decodeWav, deflateZlib, diffManifests, encodePng, encodeWav, fillPixels,
-  filterLowpass, forgeRng, getAlpha, getPixel, hashBytes, hashPixels, inflateZlib, makePlaceholder, makeSheet, mergeAudioBudget, mixAudio, normalizeAudio, packAtlas, pixelsEqual, probeImage,
-  requestBgm, requestSfx, resampleAudio, runForge, setPixel, sheetDiff, sliceSheet, synthAudio, synthMelody, validateForgeSpec, validateManifest, waveformImage, wavInfo,
+  checkAudioBudget, checkForgeManifest, checkImageBudget, composeAtlas, contactSheet, createPixels, crc32, decodePng, decodeWav, deflateZlib, diffManifests, encodePng, encodeWav, fadeEdges, FileSourceUnavailable,
+  fillPixels, filterLowpass, forgeRng, getAlpha, getPixel, hashBytes, hashPixels, inflateZlib, keyColor, makePlaceholder, makeSheet, mergeAudioBudget, mixAudio, normalizeAudio, packAtlas, pixelsEqual, probeImage,
+  quantizePalette, requestBgm, requestSfx, resampleAudio, runForge, scalePixels, setPixel, sheetDiff, sliceSheet, synthAudio, synthMelody, trimSilence, trimPixels, validateForgeSpec, validateManifest,
+  waveformImage, wavInfo,
   type AssetEntry, type AssetManifest, type Atlas, type AtlasItem, type AtlasRect, type AudioAnalysis, type AudioAssetSpec, type AudioBudget, type AudioGen, type ButtonName, type DecodedWav, type ForgeManifest,
-  type AudioGenContext, type ForgeManifestEntry, type ForgeOptions, type ForgeResult, type ForgeSpec, type GeneratedAudio, type GeneratedImage, type ImageAssetSpec, type ImageBudget, type ImageGen,
-  type ImageGenContext, type ImageProbe, type ManifestDiff, type ManifestIssue, type ManifestIssueKind, type MelodyOptions,
+  type AudioGenContext, type FileAudioParams, type FileImageParams, type ForgeManifestEntry, type ForgeOptions, type ForgeResult, type ForgeSpec, type GeneratedAudio, type GeneratedImage, type ImageAssetSpec,
+  type ImageBudget, type ImageGen,
+  type ImageGenContext, type ImageProbe, type ManifestDiff, type ManifestIssue, type ManifestIssueKind, type MelodyOptions, type QuantizeResult, type TrimResult,
   type NoteSpec, type PixelBuffer, type PlaceholderKind, type PlaceholderSpec, type Probe, type ScriptedInput, type StorageBridge, type SynthKind, type SynthOptions, type WavInfo, type World,
 } from '@neg/engine'
 import { forgeOf, pixelsOf, readState, touchStorage, tuning, writeState } from './demo'
@@ -28,6 +30,27 @@ const throws = (fn: () => unknown): boolean => {
 }
 const bytes = (f: Float32Array): Uint8Array => new Uint8Array(f.buffer, f.byteOffset, f.byteLength)
 const key = (f: number, button: ButtonName, phase: 'down' | 'up'): ScriptedInput => ({ f, type: 'key', button, phase })
+
+/** 替身"美术稿"：64×64 的四块渐变（远超 16 色）+ 洋红边框 —— 探针里当 raw/bg.png 的文件内容 */
+function sourceImage(): PixelBuffer {
+  const buf = createPixels(64, 64)
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const edge = x < 2 || y < 2 || x >= 62 || y >= 62
+      setPixel(buf, x, y, edge ? 0xff00ff : (((x * 4) & 0xff) << 16 | ((y * 4) & 0xff) << 8 | (((x + y) * 2) & 0xff)) >>> 0)
+    }
+  }
+  return buf
+}
+/** 模拟 neg assets gen / check 的 loadFile：只认 raw/bg.png 与 raw/hit.wav（探针用） */
+function sourceLoader(extra: Record<string, Uint8Array> = {}): (src: string) => Uint8Array {
+  const files: Record<string, Uint8Array> = { 'raw/bg.png': encodePng(sourceImage()), ...extra }
+  return (src) => {
+    const b = files[src]
+    if (!b) throw new Error('源文件不存在：' + src)
+    return b
+  }
+}
 
 export const probes: Probe<S>[] = [
   defineProbe({
@@ -100,7 +123,8 @@ export const probes: Probe<S>[] = [
       const heroSpec = s.forge.spec.images.find((x) => x.key === 'hero') as ImageAssetSpec
       t.eq([hero.w, hero.h, hero.frames, hero.file, hero.generator, heroSpec.keepFrames], [96, 16, 6, 'hero.png', 'hero', 2], 'hero.png = 6 帧横排 96×16，前 2 帧锁定')
       t.eq(s.forge.issues, [], '7 个资产预算全过')
-      t.eq([t.world.blackboard.get('forgeIssues'), t.world.blackboard.get('forgeAssets')], [0, 7], 'HUD forgeIssues / forgeAssets')
+      t.eq(s.forge.skipped, ['bg'], '外部文件资产（bg）没有 loadFile → 跳过（不是问题）')
+      t.eq([t.world.blackboard.get('forgeIssues'), t.world.blackboard.get('forgeAssets'), t.world.blackboard.get('forgeFiles'), t.world.blackboard.get('forgeSkipped'), t.world.blackboard.get('bgHandmade')], [0, 7, 1, 1, false], 'HUD forgeIssues / forgeAssets / forgeFiles / forgeSkipped；无头时 bg 是占位符')
       const p: ImageProbe = hero.probe
       t.between(p.alphaRatio, 0.3, 0.8, 'alphaRatio ∈ (0.3, 0.8)：有留白也有内容')
       t.eq(p.paletteSize, 6, '5 色（斗篷 ×2 / 皮肤 / 眼睛 / 靴子）+ 透明')
@@ -159,31 +183,39 @@ export const probes: Probe<S>[] = [
     expect: (s, t) => {
       const tt = tuning(t.world)
       const tiles = s.forge.images.find((i) => i.key === 'tiles')!
-      const bg: GeneratedImage = s.forge.images.find((i) => i.key === 'bg')!
-      t.eq([tiles.w, tiles.h, tiles.probe.alphaRatio, bg.probe.alphaRatio], [96, 32, 0, 0], 'tiles.png 96×32、bg.png 32×32：铺满型')
+      // bg 是外部文件资产：无头跳过 → 页面用占位符（两色棋盘）；给了 loadFile（neg assets gen / check）才从 raw/bg.png 加工出来
+      const bgSpec = s.forge.spec.images.find((x) => x.key === 'bg') as ImageAssetSpec
+      const bgParams = bgSpec.params as unknown as FileImageParams
+      const headlessBg = pixelsOf(t.world, 'bg')!
+      t.eq([s.forge.images.some((i) => i.key === 'bg'), probeImage(headlessBg).paletteSize, bgSpec.generator, bgParams.src, bgSpec.license], [false, 2, 'file', 'raw/bg.png', 'CC0'], '无头：bg 是占位棋盘；规格说它是外部文件 raw/bg.png，license CC0')
+      const withFiles = runForge(s.forge.spec, { imageGens: generators, loadFile: sourceLoader() })
+      const bg: GeneratedImage = withFiles.images.find((i) => i.key === 'bg')!
+      t.eq([withFiles.skipped, bg.source, bg.src, bg.author, bg.license], [[], 'file', 'raw/bg.png', bgSpec.author, 'CC0'], '有 loadFile：bg 从源文件加工，清单带来源 / 作者 / license')
+      t.eq([tiles.w, tiles.h, tiles.probe.alphaRatio, bg.w, bg.h, bg.probe.alphaRatio], [96, 32, 0, 32, 32, 0], 'tiles.png 96×32、bg.png 32×32（源图 64×64 缩放）：铺满型')
       t.truthy(tiles.probe.paletteSize <= 32, `瓦片集 ${tiles.probe.paletteSize} 色 ≤ 32`)
-      t.eq([bg.probe.paletteSize, t.world.blackboard.get('tilesPalette')], [2, tiles.probe.paletteSize], 'bg 两色棋盘；HUD tilesPalette')
+      t.truthy(bg.probe.paletteSize <= 16 && bg.probe.paletteSize > 2, `美术稿减到 ${bg.probe.paletteSize} 色（预算 ≤ 16；占位符只有 2 色）`)
+      t.eq(t.world.blackboard.get('tilesPalette'), tiles.probe.paletteSize, 'HUD tilesPalette')
       t.eq(checkImageBudget(tiles.probe, { alphaMin: 0 }, tiles.png.length), [], '铺满型声明 alphaMin 0 → 通过')
       t.eq(checkImageBudget(tiles.probe, {}, tiles.png.length).map((x) => x.slice(0, 11)), ['alphaRatio '], '不声明 → 默认预算拒绝"几乎铺满"')
-      t.eq([tiles.issues, bg.issues, tiles.probe.frameDiffs], [[], [], []], '单图没有帧差、无预算问题')
+      t.eq([tiles.issues, bg.issues, tiles.probe.frameDiffs], [[], [], []], '单图没有帧差、无预算问题（外部文件也过同一道预算）')
+      t.eq(checkImageBudget(bg.probe, { alphaMin: 0, paletteMax: 8 }, bg.png.length), ['paletteSize ' + bg.probe.paletteSize + ' > 8'], '美术稿超预算 → 预算同样拒绝（check 会红）')
       // 内置生成器 + 每资产随机流 → 复现
       const tileSpec = s.forge.spec.images.find((x) => x.key === 'tiles') as ImageAssetSpec
-      const bgSpec = s.forge.spec.images.find((x) => x.key === 'bg') as ImageAssetSpec
       const tileGen: ImageGen = FORGE_GENERATORS['tileset']!
       const phGen: ImageGen = FORGE_GENERATORS['placeholder']!
       const tileCtx: ImageGenContext = { spec: tileSpec, rng: forgeRng(s.forge.spec.seed, 'tiles') }
       t.eq(hashPixels(tileGen(tileCtx)), tiles.hash, 'FORGE_GENERATORS.tileset + forgeRng(seed, key) 复现 tiles')
-      t.eq(hashPixels(phGen({ spec: bgSpec, rng: forgeRng(s.forge.spec.seed, 'bg') })), bg.hash, 'placeholder 生成器复现 bg')
-      t.truthy(forgeRng(7, 'tiles').next() !== forgeRng(7, 'bg').next(), '不同 key 派生不同随机流')
+      t.eq(hashPixels(phGen({ spec: { key: 'c', file: 'c.png', generator: 'placeholder', w: 32, h: 32, params: { kind: 'checker', colors: [0x1e293b, 0x334155], cell: 8 } }, rng: new Rng(1) })), hashPixels(headlessBg), '占位符 = placeholder 生成器（Rng 1）')
+      t.truthy(forgeRng(7, 'tiles').next() !== forgeRng(7, 'hero').next(), '不同 key 派生不同随机流')
       t.eq(forgeRng(7, 'tiles').next(), forgeRng(7, 'tiles').next(), '同 seed 同 key 同序列')
-      // 图集 = composeAtlas（货架打包结果）
+      // 图集 = composeAtlas（货架打包结果）；外部文件资产不进图集
       const atlas: Atlas = t.world.blackboard.get('_atlas') as Atlas
       const rects: AtlasRect[] = atlas.rects
       const atlasBuf = pixelsOf(t.world, 'atlas')!
       const items: AtlasItem[] = [...rects.map((r) => ({ key: r.key, w: r.w, h: r.h }))]
       t.eq(packAtlas(items, { maxW: tt.atlas.maxW, maxH: tt.atlas.maxH, padding: tt.atlas.padding }), atlas, '打包确定性')
       t.eq(atlasOverlaps(rects), [], '图集无重叠')
-      t.eq([rects.length, atlas.overflow, t.world.blackboard.get('atlasRects'), t.world.blackboard.get('atlasOverlaps')], [11, [], 11, 0], 'hero 6 + 占位符 3 + tiles + bg = 11 个矩形，无 overflow')
+      t.eq([rects.length, atlas.overflow, rects.some((r) => r.key === 'bg'), t.world.blackboard.get('atlasRects'), t.world.blackboard.get('atlasOverlaps')], [10, [], false, 10, 0], 'hero 6 + 占位符 3 + tiles = 10 个矩形（bg 是外部文件，不进图集），无 overflow')
       t.truthy(rects.every((r) => r.x >= 1 && r.y >= 1 && r.x + r.w <= atlas.w && r.y + r.h <= atlas.h), '矩形都在图集范围内')
       t.truthy(atlas.w <= tt.atlas.maxW && atlas.h <= tt.atlas.maxH, '图集不超上限 128×128')
       t.truthy(pixelsEqual(atlasBuf, composeAtlas(t.world.blackboard.get('_pixels') as Map<string, PixelBuffer>, atlas)), '图集像素 = composeAtlas(源像素, 打包结果)')
@@ -327,7 +359,7 @@ export const probes: Probe<S>[] = [
       t.eq(hashBytes(again.images[0]!.png), hashBytes(s.forge.images[0]!.png), 'PNG 字节级一致')
       t.eq(hashBytes(again.audio[0]!.wav), hashBytes(s.forge.audio[0]!.wav), 'WAV 字节级一致')
       t.eq([again.ok, s.forge.images[0]!.review, again.images[0]!.review !== null], [true, null, true], 'review 开关：页面关（不需要），gen 开')
-      t.eq(again.images.map((i) => [i.review!.w, i.review!.h]), [[777, 142], [292, 110], [260, 270]], '联系表尺寸：hero 6 格 8×、tiles 3×、bg 8×')
+      t.eq(again.images.map((i) => [i.review!.w, i.review!.h]), [[777, 142], [292, 110]], '联系表尺寸：hero 6 格 8×、tiles 3×（bg 是外部文件，无头跳过）')
       t.eq(again.audio.map((a) => [a.review!.w, a.review!.h]), [[1024, 640], [1024, 640], [1024, 640], [1024, 640]], '每个音效一张波形图')
       // 清单
       const manifest: ForgeManifest = s.forge.manifest
@@ -336,9 +368,14 @@ export const probes: Probe<S>[] = [
       t.eq(manifest.audio.map((e) => [e.key, e.file, e.seconds, e.loop]), [['jump', 'jump.wav', 0.15, false], ['pickup', 'pickup.wav', 0.2, false], ['explosion', 'explosion.wav', 0.4, false], ['theme', 'theme.wav', 4, true]], '音频条目（时长取毫秒）')
       t.truthy(manifest.images.every((e, i) => e.hash === s.forge.images[i]!.hash) && manifest.audio.every((e, i) => e.hash === s.forge.audio[i]!.hash), '清单哈希 = 生成结果哈希')
       const entry: ForgeManifestEntry = manifest.images[0]!
-      t.eq([entry.key, entry.generator, entry.frames, entry.w, entry.h], ['hero', 'hero', 6, 96, 16], '清单条目带生成器名 / 帧数 / 尺寸（check 据此重跑生成器）')
+      t.eq([entry.key, entry.generator, entry.frames, entry.w, entry.h, entry.source, entry.labels], ['hero', 'hero', 6, 96, 16, 'generated', ['idle', 'idle', 'walk', 'walk', 'walk', 'walk']], '清单条目带生成器名 / 帧数 / 尺寸 / 来源 / 帧序语义（check 据此重跑生成器；brief 据此写合同）')
+      // 外部文件资产：有 loadFile（gen / check）才产出；清单带 source / src / author / license
+      const withFiles = runForge(spec, { ...opts, loadFile: sourceLoader() })
+      const bgEntry: ForgeManifestEntry = withFiles.manifest.images.find((e) => e.key === 'bg')!
+      t.eq([withFiles.skipped, withFiles.manifest.images.length, bgEntry.source, bgEntry.src, bgEntry.author, bgEntry.license, bgEntry.generator], [[], 3, 'file', 'raw/bg.png', 'neg 示例（替身美术稿：一次性脚本画的渐变山景）', 'CC0', 'file'], '有 loadFile：bg 进清单，来源 / 作者 / license 齐全（发布门禁靠它）')
+      t.eq(withFiles.images.map((i) => [i.review!.w, i.review!.h]), [[777, 142], [292, 110], [260, 270]], 'gen 侧的联系表：bg 8×（给 AI 看美术稿有没有脏边）')
       const files = [...s.forge.images.map((i) => ({ key: i.key, hash: i.hash, bytes: i.png.length })), ...s.forge.audio.map((a) => ({ key: a.key, hash: a.hash, bytes: a.wav.length }))]
-      t.eq(checkForgeManifest(manifest, files), [], 'checkForgeManifest：7 个文件全一致')
+      t.eq(checkForgeManifest(manifest, files), [], 'checkForgeManifest：6 个文件全一致（无头清单没有 bg）')
       t.eq(checkForgeManifest(manifest, files.filter((f) => f.key !== 'theme')), ['theme: 文件缺失或未读取（theme.wav）'], '缺文件')
       t.eq(checkForgeManifest(manifest, files.map((f) => (f.key === 'hero' ? { ...f, hash: 'deadbeef' } : f))), [`hero: 文件哈希 deadbeef ≠ 清单 ${s.forge.images[0]!.hash}（文件被改过或没重新 gen）`], '哈希不符')
       t.eq(checkForgeManifest(manifest, files.map((f) => (f.key === 'hero' ? { ...f, bytes: 1 } : f))), [`hero: 文件 1 B ≠ 清单 ${s.forge.images[0]!.png.length} B`], '字节数不符')
@@ -346,8 +383,9 @@ export const probes: Probe<S>[] = [
       // 清单 diff：换 seed 只有吃 rng 的资产变
       const reseeded = runForge({ ...spec, seed: 8 }, { imageGens: generators, review: false })
       const diff: ManifestDiff = diffManifests(manifest, reseeded.manifest)
-      t.eq(diff, { added: [], changed: ['image:tiles', 'audio:explosion', 'audio:theme'], removed: [], unchanged: ['image:hero', 'image:bg', 'audio:jump', 'audio:pickup'] }, '换 seed：tiles 斑点 / explosion 噪声 / theme 鼓点变了，其余不变')
-      t.eq(diffManifests(null, manifest).added.length, 7, '首版：全部 added')
+      t.eq(diff, { added: [], changed: ['image:tiles', 'audio:explosion', 'audio:theme'], removed: [], unchanged: ['image:hero', 'audio:jump', 'audio:pickup'] }, '换 seed：tiles 斑点 / explosion 噪声 / theme 鼓点变了，其余不变（外部文件不受 seed 影响）')
+      t.eq(diffManifests(null, manifest).added.length, 6, '首版：全部 added')
+      t.eq(diffManifests(withFiles.manifest, runForge({ ...spec, seed: 8 }, { ...opts, loadFile: sourceLoader() }).manifest), { added: [], changed: ['image:tiles', 'audio:explosion', 'audio:theme'], removed: [], unchanged: ['image:hero', 'image:bg', 'audio:jump', 'audio:pickup'] }, '换 seed 不动外部文件（bg 的哈希只取决于 raw/bg.png）')
       const dropped = runForge({ ...spec, audio: spec.audio.slice(0, 1) }, { imageGens: generators, review: false })
       t.eq([diffManifests(manifest, dropped.manifest).removed, diffManifests(dropped.manifest, manifest).added], [['audio:pickup', 'audio:explosion', 'audio:theme'], ['audio:pickup', 'audio:explosion', 'audio:theme']], '删 / 加资产')
       // 坏规格 / 未知生成器 / 预算失败 → ok=false，问题带 key
@@ -362,8 +400,8 @@ export const probes: Probe<S>[] = [
       t.eq([tight.ok, tight.issues], [false, ['hero: paletteSize 6 > 3']], '预算不过 → ok=false（gen 据此一个文件都不写）')
       const wrongSize: ImageGen = () => createPixels(5, 4)
       t.eq(runForge({ ...spec, images: [{ key: 'a', file: 'a.png', generator: 'mine', w: 4, h: 4, frames: 2 }], audio: [] }, { imageGens: { mine: wrongSize }, review: false }).issues[0], 'a: 精灵表尺寸 5x4 ≠ 2 × 4x4', '生成器返回尺寸不对')
-      t.eq(Object.keys(FORGE_GENERATORS).sort(), ['frames', 'placeholder', 'tileset'], '内置图像生成器')
-      t.eq(Object.keys(AUDIO_GENERATORS).sort(), ['bgm', 'explosion', 'hurt', 'jump', 'pickup'], '内置音频配方')
+      t.eq(Object.keys(FORGE_GENERATORS).sort(), ['file', 'frames', 'placeholder', 'tileset'], '内置图像生成器（file = 外部源文件）')
+      t.eq(Object.keys(AUDIO_GENERATORS).sort(), ['bgm', 'explosion', 'file', 'hurt', 'jump', 'pickup'], '内置音频配方（file = 外部 WAV）')
       t.eq(Object.keys(generators), ['hero'], '项目自定义生成器在 forge.ts')
       t.truthy(throws(() => makeSheet([createPixels(2, 2), createPixels(3, 2)])) && throws(() => makeSheet([])), 'makeSheet：帧尺寸不一致 / 空帧抛错')
     },
@@ -396,6 +434,77 @@ export const probes: Probe<S>[] = [
       t.eq((audioSinkOf(t.world) as SilentAudio).plays('jump'), 0, '新 sink 没播过')
       t.eq(audioSystem().name, 'audio', 'audioSystem 在场景里（最后一个 sim 系统）')
       t.eq(t.world.data.get<SoundsData>('sounds') !== undefined, true, 'sounds.yaml 仍在')
+    },
+  }),
+  defineProbe({
+    id: 'file_import_pipeline',
+    ticks: 1,
+    setup,
+    expect: (s, t) => {
+      // 像素整理：缩放（区域平均 + alpha 加权）/ 减色 / 抠底色 / 裁留白
+      const quad = createPixels(4, 4)
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) setPixel(quad, x, y, x < 2 ? (y < 2 ? 0xff0000 : 0x0000ff) : y < 2 ? 0x00ff00 : 0xffffff)
+      const half = scalePixels(quad, 2, 2)
+      t.eq([getPixel(half, 0, 0), getPixel(half, 1, 0), getPixel(half, 0, 1), getPixel(half, 1, 1)], [0xff0000, 0x00ff00, 0x0000ff, 0xffffff], 'scalePixels 4×4 → 2×2：每块取平均')
+      t.eq(getPixel(scalePixels(quad, 1, 1), 0, 0), 0x808080, '四色平均')
+      const dirty = createPixels(2, 1)
+      setPixel(dirty, 0, 0, 0xff0000)
+      setPixel(dirty, 1, 0, 0x00ff00, 0)
+      t.eq([getPixel(scalePixels(dirty, 1, 1), 0, 0), getAlpha(scalePixels(dirty, 1, 1), 0, 0)], [0xff0000, 128], '透明像素的脏 RGB 不渗入（alpha 加权）')
+      t.eq([scalePixels(quad, 8, 8).w, getPixel(scalePixels(quad, 8, 8), 7, 7)], [8, 0xffffff], '整数放大 = 最近邻')
+      t.truthy(throws(() => scalePixels(quad, 0, 4)) && throws(() => scalePixels(quad, 1.5, 4)), '尺寸必须为正整数')
+      const art = sourceImage()
+      const q: QuantizeResult = quantizePalette(art, 16)
+      t.eq([q.palette.length, probeImage(q.buf).paletteSize <= 16], [16, true], '64×64 渐变稿中位切分到 16 色')
+      t.eq([probeImage(quantizePalette(art, 2).buf).paletteSize, quantizePalette(createPixels(3, 3), 4).palette], [2, []], '减到 2 色 / 全透明 → 空调色板')
+      t.truthy(throws(() => quantizePalette(art, 0)), 'colors 必须 ≥ 1')
+      const keyed = keyColor(art, 0xff00ff)
+      t.eq(probeImage(keyed).bbox, { x: 2, y: 2, w: 60, h: 60 }, '抠掉洋红边框')
+      t.eq(getAlpha(keyColor(art, 0xff00ff, 4), 1, 1), 0, '容差内也抠')
+      t.truthy(throws(() => keyColor(art, 0xff00ff, -1)), '容差必须 ≥ 0')
+      const trimmed: TrimResult = trimPixels(keyed)
+      t.eq([trimmed.x, trimmed.y, trimmed.w, trimmed.h, trimmed.buf.w, trimmed.buf.h], [2, 2, 60, 60, 60, 60], '裁到不透明包围盒')
+      t.truthy(throws(() => trimPixels(createPixels(2, 2))), '全透明没有可裁的')
+      // 音频整理：掐静音 / 淡入淡出
+      const loud = new Float32Array(2000)
+      for (let i = 600; i < 1400; i++) loud[i] = 0.5
+      const ts = trimSilence(loud, -40, 0.001, 1000)
+      t.eq([ts.length, ts[0], ts[1]], [800 + 2, 0, 0.5], '掐掉首尾静音，两端各留 1 ms')
+      t.eq(trimSilence(new Float32Array(100), -40, 0, 1000).length, 0, '全静音 → 空')
+      t.eq([...fadeEdges([1, 1, 1, 1], 0.002, 1000)].map((v) => +v.toFixed(3)), [0.333, 0.667, 0.667, 0.333], '首尾线性淡入淡出')
+      // file 生成器：图像（抠底色 → 裁 → 缩放 → 减色）与音频（重采样 → 掐静音 → 淡 → 归一）都从 loadFile 读源
+      const hitWav = encodeWav(loud, 11025)
+      const loadFile = sourceLoader({ 'raw/hit.wav': hitWav })
+      const spec: ForgeSpec = {
+        version: 1,
+        seed: 1,
+        images: [{ key: 'icon', file: 'icon.png', generator: 'file', params: { src: 'raw/bg.png', key: 0xff00ff, trim: true, scale: true, quantize: 4 }, w: 30, h: 30, budget: { alphaMin: 0, paletteMax: 4 }, author: '美术', license: 'CC0' }],
+        audio: [{ key: 'hit', file: 'hit.wav', generator: 'file', params: { src: 'raw/hit.wav', trimDb: -40, normalize: 0.5 }, seconds: 0.08, author: '音效师', license: 'CC-BY' }],
+      }
+      const ip = spec.images[0]!.params as unknown as FileImageParams
+      const ap = spec.audio[0]!.params as unknown as FileAudioParams
+      t.eq([ip.src, ip.key, ip.trim, ip.scale, ip.quantize, ap.src, ap.trimDb, ap.normalize], ['raw/bg.png', 0xff00ff, true, true, 4, 'raw/hit.wav', -40, 0.5], 'file 参数类型')
+      const r = runForge(spec, { loadFile })
+      t.eq([r.ok, r.issues, r.skipped], [true, [], []], '外部文件资产过同一道预算')
+      const icon = r.images[0]!
+      t.eq([icon.w, icon.h, icon.probe.alphaRatio, icon.probe.paletteSize, icon.source, icon.src, icon.author, icon.license], [30, 30, 0, 4, 'file', 'raw/bg.png', '美术', 'CC0'], 'icon：抠掉边框 → 裁 60×60 → 缩到 30×30 → 减到 4 色；来源信息进结果')
+      const hit = r.audio[0]!
+      t.eq([Math.abs(hit.samples.length - 2 * (800 + 44)) <= 2, hit.probe.peak, hit.source, hit.license], [true, 0.5, 'file', 'CC-BY'], 'hit：11025 → 22050 重采样、掐静音（≈ 2 × 844 样本）、归一到 0.5')
+      const headless = runForge(spec)
+      t.eq([headless.ok, headless.skipped, headless.manifest.images.length, headless.manifest.audio.length], [true, ['icon', 'hit'], 0, 0], '没有 loadFile：file 资产跳过（页面无头跑），不是问题')
+      const boom = runForge(spec, { loadFile: () => { throw new Error('源文件不存在') } })
+      t.eq([boom.ok, boom.issues], [false, ['icon: 生成器抛错（源文件不存在）', 'hit: 生成器抛错（源文件不存在）']], '缺源文件 → 带 key 的问题（gen 不落盘）')
+      const ctx: ImageGenContext = { spec: spec.images[0]!, rng: new Rng(1) }
+      let caught: unknown
+      try {
+        FORGE_GENERATORS['file']!(ctx)
+      } catch (err) {
+        caught = err
+      }
+      t.truthy(caught instanceof FileSourceUnavailable && (caught as FileSourceUnavailable).src === 'raw/bg.png', '内置 file 生成器没有 loadFile → FileSourceUnavailable（runForge 据此跳过）')
+      t.eq(validateForgeSpec({ ...spec, images: [{ key: 'a', file: 'a.png', generator: 'file', w: 4, h: 4 }], audio: [] }), ['a: file 生成器需要 params.src（源文件路径）'], 'file 生成器必须给 src')
+      t.eq(validateForgeSpec({ ...spec, images: [{ key: 'a', file: 'a.png', generator: 'frames', w: 4, h: 4, frames: 2, labels: ['idle'] }], audio: [] }), ['a: labels 有 1 项，但帧数是 2'], 'labels 数 = 帧数')
+      t.eq(s.forge.spec.images.find((x) => x.key === 'bg')!.license, 'CC0', 'forge.yaml 的 bg 声明了 license（gen / check 的发布门禁）')
     },
   }),
   defineProbe({

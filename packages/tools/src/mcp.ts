@@ -13,6 +13,7 @@ import {
 import { latestReport, readReport, writeSimulateReport, writeValidationReport } from './reports'
 import { baselinePath, diffPath, diffPng, shotName } from './visual-diff'
 import { takeScreenshot } from './screenshot'
+import { summarize } from './assets-command'
 
 /**
  * neg MCP server：让 Claude Code 原生驾驭引擎。CLI 与 MCP 共用 core-api，不分叉。
@@ -221,17 +222,7 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
       const p = await load({ demo, project })
       if (action === 'check') return text(checkAssets(p))
       const r = generateAssets(p, { reviewDir: resolve(rootDir, 'reports', 'assets', p.demo?.id ?? p.name), force })
-      const summary = {
-        ok: r.ok,
-        outDir: r.outDir,
-        written: r.written,
-        issues: r.issues,
-        diff: r.diff,
-        assets: [
-          ...r.result.images.map((i) => ({ key: i.key, file: i.file, w: i.w, h: i.h, frames: i.frames, hash: i.hash, bytes: i.png.length, alphaRatio: i.probe.alphaRatio, paletteSize: i.probe.paletteSize, issues: i.issues })),
-          ...r.result.audio.map((a) => ({ key: a.key, file: a.file, seconds: a.seconds, hash: a.hash, bytes: a.wav.length, peak: a.probe.peak, rmsDb: a.probe.rmsDb, silenceRatio: a.probe.silenceRatio, loopSeamJump: a.probe.loopSeamJump, issues: a.issues })),
-        ],
-      }
+      const summary = { ok: r.ok, outDir: r.outDir, written: r.written, issues: r.issues, diff: r.diff, assets: summarize(r) }
       return { content: [{ type: 'text' as const, text: JSON.stringify(summary) }, ...r.review.map((f) => ({ type: 'image' as const, data: readFileSync(f).toString('base64'), mimeType: 'image/png' }))] }
     },
   )

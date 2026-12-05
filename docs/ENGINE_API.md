@@ -305,6 +305,17 @@ type ImageGen = ({ spec, rng }) => PixelBuffer      type AudioGen = ({ spec, rng
 FORGE_GENERATORS { placeholder; frames; tileset }   AUDIO_GENERATORS { jump; pickup; explosion; hurt; bgm }   makeSheet(frames)   forgeRng(seed, key)
 validateForgeSpec(spec): string[]     runForge(spec, { imageGens?; audioGens?; review? }): ForgeResult   // 生成 → 探针 → 预算 → PNG / WAV 字节 → 哈希 → 清单 / 联系表 / 波形图
 //   ForgeResult { images: GeneratedImage[]; audio: GeneratedAudio[]; manifest: ForgeManifest; ok; issues }   任何问题都进 issues（不抛错）
+// ---- 外部文件资产（B10）：人 / 生图模型交付的源文件走同一条管线 ----
+ImageAssetSpec += labels?: string[]（帧序语义，长度 = frames）  author?  license?      AudioAssetSpec += author?  license?
+interface FileImageParams { src; scale?; quantize?; key?; tolerance?; trim? }   interface FileAudioParams { src; trimDb?; fade?; normalize? }
+// generator: file —— 图像 decodePng → keyColor → trimPixels → scalePixels → quantizePalette；音频 decodeWav → 重采样 → trimSilence → fadeEdges → normalizeAudio
+type ImageGenContext = { spec; rng; loadFile? }   type AudioGenContext = { spec; rng; sampleRate; loadFile? }   ForgeOptions.loadFile?: (src) => Uint8Array
+//   没有 loadFile（无头场景）→ FileSourceUnavailable → ForgeResult.skipped（不是问题）；有 loadFile 但源文件缺失 → issues（带 key）
+//   GeneratedImage / GeneratedAudio / ForgeManifestEntry 带 source: 'generated' | 'file'、src?、author?、license?、labels?
+scalePixels(src, w, h): PixelBuffer                 // 区域平均 + alpha 加权；整数放大 = 最近邻
+quantizePalette(src, colors): { buf; palette }      // 中位切分减色（透明保持；像素风不做抖动）
+keyColor(buf, color, tolerance = 0): PixelBuffer    // 抠底色       trimPixels(buf): { buf; x; y; w; h }   // 裁到不透明包围盒
+trimSilence(samples, thresholdDb = -40, pad = 0.002, sampleRate): Float32Array   fadeEdges(samples, seconds, sampleRate): Float32Array
 diffManifests(previous, next): { added; changed; removed; unchanged }     checkForgeManifest(manifest, files: { key; hash; bytes }[]): string[]
 ```
 
@@ -406,8 +417,11 @@ interface Project { dir; name; kind:'demo'|'game'; config; scenes; bots; content
 runHeadless({ scene, seed?, ticks, bot?, hashEvery?, record?, stopWhen?, eventTail?, data?, onWorld? }): RunResult
 replayRecord(scene, record, { stopAtDivergence?, data? }): ReplayResult
 interface Bot { name; skill?; selfTag?; decide(world, self, ctx): PartialInput; reset? }   // PartialInput 合并语义：省略的字段保持上一次；给了字段就一定应用（false / 0 是指令）—— isEmptyInput 只看有没有字段，isIdleInput 才看有没有按住
-generateAssets(project, { outDir?; reviewDir?; force? }): GenResult   // runForge → 延续门禁（keepFrames）→ 写 PNG / WAV / manifest.json / 联系表与波形图；有问题默认不写
-checkAssets(project, { outDir? }): CheckResult   // 读文件解码 → 对清单哈希 → 重跑生成器对文件 → 预算；多余文件也列出
+generateAssets(project, { outDir?; reviewDir?; force? }): GenResult   // runForge（loadFile 读 raw/）→ 来源政策（file 资产必须 license）→ 延续门禁（keepFrames）→ 写 PNG / WAV / manifest.json / 联系表与波形图；有问题默认不写
+checkAssets(project, { outDir? }): CheckResult   // 读文件解码 → 对清单哈希 → 重跑生成器对文件 → 预算；多余文件也列出；raw 源变了会点名
+importAsset(project, { src; key; w?; h?; frames?; labels?; scale?; quantize?; keyColor?; trim?; seconds?; loop?; trimDb?; normalize?; fade?; author?; license }): ImportResult
+//   源文件 → raw/<key>.<ext> + data/forge.yaml 条目（新增或替换同 key；保留注释 / 旧 budget / keepFrames）；不碰 assets/（之后 gen）
+writeAssetBrief(project, { outDir }): BriefResult   // 给美术 / 音效师的交付合同：<key>.md + <key>.reference.png + README.md 索引
 simulate({ scene, bots, botNames, runs?, ticks?, seedStart?, data? }): SimulateResult   summarize(runs)
 defineConstraints(name, c => ...)   validateConstraints(constraints, result): ValidationResult（含 unfalsifiable）
 // 规则带 bot = 只看该序列；不带 bot = 对该指标的每个 bot 序列都必须成立（场景级不变量）；没有该指标的序列不参与
@@ -436,7 +450,10 @@ neg coverage [--write]                                               退出码 1
 neg screenshot [--demo <id> | --all] [--tick] [--bot] [--seed] [--out]   健康：无 JS 错误、色数 ≥ 8 且墨水比 ≥ 0.5%、demo.screenshot.budget（Pixi batches / visible）；不健康退出码 1
 neg visual-diff --demo <id> [--update]                              先过健康检查再比对基线
 neg assets gen [--demo|--project] [--out dir] [--review-dir dir] [--no-review] [--force]   data/forge.yaml → assets/*.png|wav + manifest.json；目检图默认 reports/assets/<id>/；有问题退出码 1 且不写
-neg assets check [--demo|--project] [--out dir]                 文件 ↔ 清单 ↔ 生成器；exit 1 = 被改过 / 没重新 gen / 预算回归
+neg assets check [--demo|--project] [--out dir]                 文件 ↔ 清单 ↔ 生成器；exit 1 = 被改过 / 没重新 gen / 预算回归 / 缺 license
+neg assets import <src.png|wav> --as <key> [--demo|--project] [--w --h --frames --labels] [--no-scale] [--quantize n] [--key 0xRRGGBB] [--trim] [--seconds --loop --trim-db --normalize --fade] --author --license
+                                                            登记人 / 生图模型交付的源文件：复制到 raw/ + 改 forge.yaml（游戏代码只认 key）
+neg assets brief [--demo|--project] [--out dir]                交付合同（尺寸 / 帧序 / 预算 / 来源 / 参考图），默认 reports/assets/<id>/brief
 neg dev [--port]
 ```
 

@@ -6,10 +6,30 @@ import {
 } from '@neg/engine'
 import type { Project } from './project'
 
+/** 项目里的源文件读取（generator: file）：路径相对项目目录；不存在 → 抛错（runForge 会变成带 key 的问题） */
+export function fileLoaderOf(project: Project): (src: string) => Uint8Array {
+  return (src) => {
+    const file = resolve(project.dir, src)
+    if (!existsSync(file)) throw new Error(`源文件不存在：${src}`)
+    return new Uint8Array(readFileSync(file))
+  }
+}
+
+/** 来源政策：外部文件资产（人 / 生图模型交付）必须声明 license，否则 gen 不落盘、check 红 */
+export function provenanceIssues(spec: Parameters<typeof runForge>[0]): string[] {
+  const out: string[] = []
+  for (const s of [...spec.images, ...spec.audio]) {
+    if (s.generator === 'file' && !s.license?.trim()) out.push(`${s.key}: 外部文件资产必须声明 license（作者 / 来源 / 许可）—— gen 拒绝落盘`)
+  }
+  return out
+}
+
 /**
  * 资产锻造的落盘层（CLI 与 MCP 共用）：generateAssets = runForge → 延续门禁 → 写 PNG / WAV / manifest.json / 联系表与波形图；
  * checkAssets = 读文件解码 → 对清单哈希 → 重跑生成器对文件 → 预算。全部问题一次性列出，ok = 没有任何问题。
- * 纪律：有问题（规格 / 预算 / 延续）默认一个文件都不写；联系表 / 波形图照写（它们就是给 AI 看问题用的）。
+ * 纪律：有问题（规格 / 预算 / 延续 / 来源）默认一个文件都不写；联系表 / 波形图照写（它们就是给 AI 看问题用的）。
+ * 外部文件资产（generator: file：人 / 生图模型交付）与生成资产走同一条探针 / 预算 / 清单 / 目检管线，另外必须声明 license
+ * （importAsset / writeAssetBrief 在 assets-import.ts）。
  */
 
 export interface GenOptions {
@@ -28,7 +48,7 @@ export interface GenResult {
   written: string[]
   /** 联系表 / 波形图（绝对路径）—— Read 它们做目检 */
   review: string[]
-  /** 规格 / 预算 / 延续 问题 */
+  /** 规格 / 预算 / 延续 / 来源 问题 */
   issues: string[]
   /** 相对上一版清单：新增 / 变更 / 删除 */
   diff: ManifestDiff | null
@@ -78,8 +98,8 @@ export function generateAssets(project: Project, opts: GenOptions = {}): GenResu
   if (!spec) throw new Error(`no forge spec: add ${join(project.config.dataDir, 'forge.yaml')} (schema "forge" in content.ts)`)
   const outDir = assetsDirOf(project, opts)
   const previous = readManifest(outDir)
-  const result = runForge(spec, { imageGens: project.forge?.images, audioGens: project.forge?.audio })
-  const issues = [...result.issues, ...continuityIssues(spec, result, previous, outDir)]
+  const result = runForge(spec, { imageGens: project.forge?.images, audioGens: project.forge?.audio, loadFile: fileLoaderOf(project) })
+  const issues = [...provenanceIssues(spec), ...result.issues, ...continuityIssues(spec, result, previous, outDir)]
   const review: string[] = []
   if (opts.reviewDir !== null && opts.reviewDir !== undefined) {
     mkdirSync(opts.reviewDir, { recursive: true })
@@ -148,10 +168,14 @@ export function checkAssets(project: Project, opts: { outDir?: string } = {}): C
   const spec = forgeSpecOf(project)
   let diff: ManifestDiff | null = null
   if (spec) {
-    const result = runForge(spec, { imageGens: project.forge?.images, audioGens: project.forge?.audio, review: false })
-    for (const x of result.issues) issues.push(`${x}（重新 gen 前就会被拒绝）`)
+    const result = runForge(spec, { imageGens: project.forge?.images, audioGens: project.forge?.audio, review: false, loadFile: fileLoaderOf(project) })
+    for (const x of [...provenanceIssues(spec), ...result.issues]) issues.push(`${x}（重新 gen 前就会被拒绝）`)
     diff = diffManifests(manifest, result.manifest)
-    for (const k of diff.changed) issues.push(`${k.slice(k.indexOf(':') + 1)}: 生成器当前输出 ≠ 清单（改了生成器 / seed / 参数但没重新 gen）`)
+    const fileKeys = new Set([...result.manifest.images, ...result.manifest.audio].filter((e) => e.source === 'file').map((e) => e.key))
+    for (const k of diff.changed) {
+      const key = k.slice(k.indexOf(':') + 1)
+      issues.push(fileKeys.has(key) ? `${key}: raw 源文件变了但没重新 gen` : `${key}: 生成器当前输出 ≠ 清单（改了生成器 / seed / 参数但没重新 gen）`)
+    }
     for (const k of diff.added) issues.push(`${k.slice(k.indexOf(':') + 1)}: 规格里有但清单里没有（没重新 gen）`)
   } else issues.push('项目没有 forge 规格（data/forge.yaml）：只能核对文件 ↔ 清单，不能验证生成器')
   issues = [...issues, ...checkForgeManifest(manifest, files)]

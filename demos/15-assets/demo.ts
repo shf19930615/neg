@@ -13,11 +13,12 @@ import type { ManifestData, SoundsData, TuningData } from './content'
 
 /**
  * 15-assets —— 资产管线：
- * 锻造（B9）：data/forge.yaml → runForge（生成 → 探针 → 预算 → PNG / WAV 字节 → 哈希清单 → 联系表 / 波形图），与 `neg assets gen` 同一份代码；
- *   hero 由 forge.ts 的自定义生成器画（一个角色 = 一个生成器 = 一张图集），tiles / bg 用内置生成器，音效走 ege 配方。
+ * 锻造：data/forge.yaml → runForge（生成 → 探针 → 预算 → PNG / WAV 字节 → 哈希清单 → 联系表 / 波形图），与 `neg assets gen` 同一份代码；
+ *   hero 由 forge.ts 的自定义生成器画（一个角色 = 一个生成器 = 一张图集），tiles 用内置生成器，音效走 ege 配方；
+ *   bg 是外部文件资产（generator: file：人 / 生图模型交付 raw/bg.png）—— 无头跑时跳过并用占位符，页面从 assets/ 换入真文件（游戏代码只认 key）。
  * 清单校验（assets.json 故意带 3 个问题）→ 占位符（同 seed 同像素）→ 精灵表切片 → 货架打包 + 合成图集 → 合成音效 + 分析 + WAV → 带前缀的存档。
  * 像素 / 样本 / 图集 / 锻造结果放 blackboard 私有键（表现层读取上传纹理）；计数镜像到公开键（进哈希）。
- * 浏览器壳把 assets/ 里落盘的 PNG / WAV fetch 回来解码，对生成结果逐哈希核对（files N/N match），并用文件里的样本出声。
+ * 浏览器壳把 assets/ 里落盘的 PNG / WAV 与 manifest.json fetch 回来：文件 ↔ 清单、生成器 ↔ 清单 逐哈希核对（files N/N match），并用文件里的样本出声。
  */
 
 export function tuning(world: World): TuningData {
@@ -114,10 +115,14 @@ export const scene = defineScene({
     })
     world.blackboard.set('placeholderHashes', hashes)
     world.blackboard.set('placeholderCount', t.placeholders.length)
-    // 锻造：forge.yaml → 生成 → 探针 → 预算（neg assets gen 落盘的就是这份输出）
+    // 锻造：forge.yaml → 生成 → 探针 → 预算（neg assets gen 落盘的就是这份输出）。
+    // 无头场景没有文件系统：外部文件资产（generator: file）被跳过 → 用占位符顶上，浏览器壳再把 assets/ 里的真文件换进来
     const forge = runForge(world.data.get<ForgeSpec>('forge')!, { imageGens: generators, review: false })
     world.blackboard.set('_forge', forge)
-    world.blackboard.set('forgeAssets', forge.images.length + forge.audio.length)
+    const fileAssets = forge.spec.images.filter((x) => x.generator === 'file').length + forge.spec.audio.filter((x) => x.generator === 'file').length
+    world.blackboard.set('forgeAssets', forge.spec.images.length + forge.spec.audio.length)
+    world.blackboard.set('forgeFiles', fileAssets)
+    world.blackboard.set('forgeSkipped', forge.skipped.length)
     world.blackboard.set('forgeIssues', forge.issues.length)
     const heroSpec = forge.spec.images.find((s) => s.key === 'hero')!
     const hero = forge.images.find((i) => i.key === 'hero')!
@@ -133,20 +138,24 @@ export const scene = defineScene({
       return world.spawnFrom('sprite', { Position: { x: t.layout.hero.x + i * t.layout.hero.gap, y: t.layout.hero.y }, Visual: { key: `hero_${i}` } })
     })
     world.blackboard.set('_row', { frames: row, count: heroFrames.length })
+    // tiles（生成）/ bg（外部文件：无头时用棋盘占位，页面从 assets/bg.png 换入）
+    const bgSpec = forge.spec.images.find((x) => x.key === 'bg')!
+    const bgPixels = forge.images.find((i) => i.key === 'bg')?.buf ?? makePlaceholder({ w: bgSpec.w, h: bgSpec.h, kind: 'checker', colors: [0x1e293b, 0x334155], cell: 8 }, new Rng(1))
     for (const key of ['tiles', 'bg']) {
-      const img = forge.images.find((i) => i.key === key)!
-      pixels.set(key, img.buf)
+      const img = forge.images.find((i) => i.key === key)
+      const buf = img?.buf ?? bgPixels
+      pixels.set(key, buf)
       const w = key === 'tiles' ? 96 : 32
       world.spawnFrom('sprite', { Position: { x: t.layout.tiles.x + (key === 'tiles' ? w / 2 : 96 + 12 + w / 2), y: t.layout.tiles.y + w / 2 }, Visual: { key } })
     }
+    world.blackboard.set('bgHandmade', forge.images.some((i) => i.key === 'bg'))
     const tiles = forge.images.find((i) => i.key === 'tiles')!
     world.blackboard.set('tilesPalette', tiles.probe.paletteSize)
-    // 图集：hero 帧 + 占位符 + tiles + bg → 货架打包 → 合成整张图集像素（表现层一次上传，再切子纹理）
+    // 图集：hero 帧 + 占位符 + tiles → 货架打包 → 合成整张图集像素（表现层一次上传，再切子纹理）；外部文件资产不进图集（它单独显示）
     const items: AtlasItem[] = [
       ...heroFrames.map((_f, i) => ({ key: `hero_${i}`, w: heroSpec.w, h: heroSpec.h })),
       ...t.placeholders.map((p) => ({ key: p.key, w: p.w, h: p.h })),
       { key: 'tiles', w: tiles.w, h: tiles.h },
-      { key: 'bg', w: 32, h: 32 },
     ]
     const atlas = packAtlas(items, { maxW: t.atlas.maxW, maxH: t.atlas.maxH, padding: t.atlas.padding })
     world.blackboard.set('_atlas', atlas)
@@ -190,9 +199,9 @@ export const scene = defineScene({
     world.blackboard.set('wavSampleRate', forge.audio[0]!.sampleRate)
     // 标签
     label(world, `manifest: ${issues.length} issues (fixed: ${fixed.length})`, t.layout.placeholders.y - 24, 0xfbbf24)
-    label(world, `forge seed ${forge.spec.seed}: ${forge.images.length + forge.audio.length} assets · ${forge.issues.length} budget issues`, 160, 0xfbbf24)
+    label(world, `forge seed ${forge.spec.seed}: ${forge.spec.images.length + forge.spec.audio.length} assets (${fileAssets} 外部文件) · ${forge.issues.length} issues`, 160, 0xfbbf24)
     label(world, `hero ${hero.w}×${hero.h}×${hero.frames}: alpha ${world.blackboard.get('heroAlpha')} · palette ${hero.probe.paletteSize} · frame diffs ≥ ${world.blackboard.get('heroMinDiff')}`, 174, 0xcbd5e1)
-    label(world, `tiles palette ${tiles.probe.paletteSize} · bg palette ${forge.images.find((i) => i.key === 'bg')!.probe.paletteSize} · atlas ${atlas.w}×${atlas.h}: ${atlas.rects.length} rects, ${overlaps.length} overlaps`, 188, 0xcbd5e1)
+    label(world, `tiles palette ${tiles.probe.paletteSize} · bg: 外部文件 raw/${bgSpec.file}（页面从 assets/ 加载）· atlas ${atlas.w}×${atlas.h}: ${atlas.rects.length} rects, ${overlaps.length} overlaps`, 188, 0xcbd5e1)
     label(world, `forged audio rms: ${forge.audio.map((a) => `${a.key} ${db(audioDb[a.key]!)}`).join('  ')}`, 202, 0xcbd5e1)
     label(world, `theme seam ${audioSeam['theme']} · jump.wav ${wav.length} B @ ${forge.audio[0]!.sampleRate} Hz`, 216, 0xcbd5e1)
     label(world, `placeholders seed ${t.seed}: ${Object.values(hashes).map((h) => h.slice(0, 4)).join(' ')}`, 230, 0xcbd5e1)
@@ -229,8 +238,8 @@ export const demo: DemoDef = {
     shouldSee: [
       '第一行：三个占位符（棋盘 / 噪点 / 圆形精灵）',
       '第二行：紫斗篷角色 6 帧（idle 2 + walk 4）轮播，当前帧放大 —— 这是 forge.ts 的字符画经 forge.yaml 生成的 hero.png',
-      '第三行：6×2 瓦片集 tiles.png（第二行内凹变体）+ 32×32 棋盘背景 bg.png',
-      '右侧：合成图集（hero 帧 + 占位符 + tiles + bg 货架打包，带外框）',
+      '第三行：6×2 瓦片集 tiles.png（第二行内凹变体）+ 32×32 背景 bg.png —— 外部文件资产：页面从 assets/ 换入美术稿（raw/bg.png 缩放 + 减 16 色），截图 / 无头时是棋盘占位',
+      '右侧：合成图集（hero 帧 + 占位符 + tiles 货架打包，带外框；外部文件 bg 不进图集）',
       'HUD：forge 7 assets · 0 issues · files 7/7 match（浏览器把 assets/ 里的文件解码后对哈希）· 各音效 rms dB · theme 无缝',
     ],
     try: [
@@ -238,7 +247,8 @@ export const demo: DemoDef = {
       { do: '按 V(y) 再按一次', expect: 'chiptune BGM theme 开始 / 停止（4 秒无缝循环，频率吸附）' },
       { do: '按空格后刷新页面', expect: 'HUD visits +1、clicks 保留（localStorage 前缀存储）' },
       { do: '点「运行 probe」', expect: 'PNG 往返 / 图像探针与预算 / 音频预算 / 清单延续 / 清单的 3 个预置问题 / 存储往返 全 ✓' },
-      { do: '终端：neg assets gen --demo 15-assets --pretty', expect: '7 个资产全 ✓ 并写出 assets/；改 forge.yaml 把 hero 的 paletteMax 改成 3 再跑 → 预算拒绝、一个文件都不写' },
+      { do: '终端：neg assets gen --demo 15-assets --pretty', expect: '7 个资产全 ✓ 并写出 assets/（bg 从 raw/bg.png 加工）；改 forge.yaml 把 hero 的 paletteMax 改成 3 再跑 → 预算拒绝、一个文件都不写' },
+      { do: '终端：neg assets brief --demo 15-assets', expect: 'reports/assets/15-assets/brief/ 得到每个 key 的交付合同 + 参考图；外部文件缺 license 会被 check 点名' },
     ],
   },
   simulate: { ticks: 600, runs: 5 },

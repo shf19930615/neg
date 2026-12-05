@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { Rng } from '../src/core/rng'
 import {
   AUDIO_BUDGETS, AUDIO_GENERATORS, FORGE_GENERATORS, analyzeAudio, atlasOverlaps, checkAudioBudget, checkForgeManifest, checkImageBudget, composeAtlas, contactSheet, crc32, decodePng, decodeWav,
-  deflateZlib, diffManifests, encodePng, encodeWav, fillPixels, filterLowpass, hashBytes, hashPixels, inflateZlib, makeSheet, mixAudio, normalizeAudio, packAtlas, pixelsEqual, probeImage, runForge,
-  setPixel, sheetDiff, synthAudio, synthMelody, validateForgeSpec, waveformImage, wavInfo,
+  deflateZlib, diffManifests, encodePng, encodeWav, fadeEdges, FileSourceUnavailable, fillPixels, filterLowpass, hashBytes, hashPixels, inflateZlib, keyColor, makeSheet, mixAudio, normalizeAudio,
+  packAtlas, pixelsEqual, probeImage, quantizePalette, runForge, scalePixels, setPixel, sheetDiff, synthAudio, synthMelody, trimSilence, trimPixels, validateForgeSpec, waveformImage, wavInfo,
   type AudioAssetSpec, type ForgeSpec, type ImageAssetSpec, type PixelBuffer,
 } from '../src/assets'
 
@@ -347,8 +347,8 @@ describe('runForge', () => {
       version: 1,
       seed: 7,
       sampleRate: 22050,
-      images: a.images.map((i) => ({ key: i.key, file: i.file, generator: i.generator, hash: i.hash, bytes: i.png.length, w: i.w, h: i.h, frames: i.frames })),
-      audio: a.audio.map((x) => ({ key: x.key, file: x.file, generator: x.generator, hash: x.hash, bytes: x.wav.length, seconds: Math.round(x.seconds * 1000) / 1000, loop: x.loop })), // 清单里的时长取毫秒
+      images: a.images.map((i) => ({ key: i.key, file: i.file, generator: i.generator, source: 'generated', hash: i.hash, bytes: i.png.length, w: i.w, h: i.h, frames: i.frames })),
+      audio: a.audio.map((x) => ({ key: x.key, file: x.file, generator: x.generator, source: 'generated', hash: x.hash, bytes: x.wav.length, seconds: Math.round(x.seconds * 1000) / 1000, loop: x.loop })), // 清单里的时长取毫秒
     })
     const files = [...a.images.map((i) => ({ key: i.key, hash: i.hash, bytes: i.png.length })), ...a.audio.map((x) => ({ key: x.key, hash: x.hash, bytes: x.wav.length }))]
     expect(checkForgeManifest(a.manifest, files)).toEqual([])
@@ -358,7 +358,7 @@ describe('runForge', () => {
     const changed = runForge({ ...spec, seed: 8 })
     expect(diffManifests(a.manifest, changed.manifest)).toEqual({ added: [], changed: ['image:tiles', 'audio:theme'], removed: [], unchanged: ['image:hero', 'image:bg', 'audio:jump'] })
     expect(diffManifests(null, a.manifest)).toMatchObject({ added: expect.arrayContaining(['image:hero', 'audio:theme']), unchanged: [] })
-    const removed = { ...a.manifest, audio: a.manifest.audio.slice(0, 1), images: [...a.manifest.images, { key: 'extra', file: 'extra.png', generator: 'frames', hash: 'x', bytes: 1 }] }
+    const removed = { ...a.manifest, audio: a.manifest.audio.slice(0, 1), images: [...a.manifest.images, { key: 'extra', file: 'extra.png', generator: 'frames', source: 'generated' as const, hash: 'x', bytes: 1 }] }
     expect(diffManifests(removed, a.manifest)).toMatchObject({ added: ['audio:theme'], removed: ['image:extra'], unchanged: expect.arrayContaining(['image:hero']) })
   })
 
@@ -395,5 +395,138 @@ describe('runForge', () => {
     expect(hashPixels(FORGE_GENERATORS['placeholder']!({ spec: { key: 'a', file: 'a.png', generator: 'placeholder', w: 8, h: 8, params: { kind: 'noise' } }, rng: new Rng(1) }))).toBe(hashPixels(FORGE_GENERATORS['placeholder']!({ spec: { key: 'a', file: 'a.png', generator: 'placeholder', w: 8, h: 8, params: { kind: 'noise' } } as ImageAssetSpec, rng: new Rng(1) })))
     const tileset = FORGE_GENERATORS['tileset']!({ spec: { key: 't', file: 't.png', generator: 'tileset', w: 4, h: 4, params: { cols: 6, rows: 2 } }, rng: new Rng(2) })
     expect([tileset.w, tileset.h, probeImage(tileset).paletteSize <= 24]).toEqual([24, 8, true]) // 12 格共享 6 色 × 4 色阶
+  })
+})
+
+describe('外部源文件：像素整理 + generator: file', () => {
+  const solid = (w: number, h: number, color: number): PixelBuffer => opaque(w, h, color)
+  const px = (buf: PixelBuffer, x: number, y: number): [number, number] => [(((buf.data[(y * buf.w + x) * 4]! << 16) | (buf.data[(y * buf.w + x) * 4 + 1]! << 8) | buf.data[(y * buf.w + x) * 4 + 2]!) >>> 0), buf.data[(y * buf.w + x) * 4 + 3]!]
+
+  it('scalePixels：区域平均、alpha 加权（透明黑不渗入）、整数放大 = 最近邻、同尺寸复制', () => {
+    const quad = { w: 4, h: 4, data: new Uint8ClampedArray(64) } // 左上红 / 右上绿 / 左下蓝 / 右下白
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) setPixel(quad, x, y, x < 2 ? (y < 2 ? 0xff0000 : 0x0000ff) : y < 2 ? 0x00ff00 : 0xffffff)
+    const half = scalePixels(quad, 2, 2)
+    expect([half.w, half.h]).toEqual([2, 2])
+    expect([px(half, 0, 0)[0], px(half, 1, 0)[0], px(half, 0, 1)[0], px(half, 1, 1)[0]]).toEqual([0xff0000, 0x00ff00, 0x0000ff, 0xffffff])
+    const one = scalePixels(quad, 1, 1)
+    expect(px(one, 0, 0)).toEqual([0x808080, 255]) // 四色平均
+    // 透明像素的 RGB 不参与：左边纯红不透明、右边透明（rgb 是脏的绿）
+    const dirty = { w: 2, h: 1, data: new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 0]) }
+    expect(px(scalePixels(dirty, 1, 1), 0, 0)).toEqual([0xff0000, 128]) // 颜色 = 红（不是脏绿的混合），alpha = 平均 128
+    const up = scalePixels(solid(1, 1, 0x123456), 3, 2)
+    expect([up.w, up.h, px(up, 2, 1)[0]]).toEqual([3, 2, 0x123456])
+    const same = scalePixels(quad, 4, 4)
+    expect([pixelsEqual(same, quad), same.data === quad.data]).toEqual([true, false])
+    expect(() => scalePixels(quad, 0, 1)).toThrow(/bad size/)
+    expect(() => scalePixels(quad, 1.5, 1)).toThrow(/bad size/)
+  })
+
+  it('quantizePalette：中位切分到 n 色；透明保持；全透明 → 空调色板；参数错误抛错', () => {
+    const grad = { w: 16, h: 16, data: new Uint8ClampedArray(1024) }
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) setPixel(grad, x, y, ((x * 16) << 16) | ((y * 16) << 8) | ((x + y) * 8))
+    const q = quantizePalette(grad, 4)
+    expect(q.palette.length).toBeLessThanOrEqual(4)
+    expect(probeImage(q.buf).paletteSize).toBe(q.palette.length)
+    const set = new Set(q.palette)
+    let all = true
+    for (let i = 0; i < 256; i++) if (!set.has((((q.buf.data[i * 4]! << 16) | (q.buf.data[i * 4 + 1]! << 8) | q.buf.data[i * 4 + 2]!) >>> 0))) all = false
+    expect(all).toBe(true)
+    expect(quantizePalette(solid(4, 4, 0x123456), 8).palette).toEqual([0x123456]) // 只有 1 色：不会凭空变多
+    expect(quantizePalette(solid(4, 4, 0x112233), 1).palette).toEqual([0x112233])
+    const two = quantizePalette({ w: 2, h: 1, data: new Uint8ClampedArray([0, 0, 0, 255, 255, 255, 255, 255]) }, 1)
+    expect(two.palette).toEqual([0x808080]) // 1 色 = 加权平均
+    expect(quantizePalette({ w: 2, h: 2, data: new Uint8ClampedArray(16) }, 4).palette).toEqual([])
+    const mixed = { w: 2, h: 1, data: new Uint8ClampedArray([200, 10, 10, 255, 90, 200, 90, 10]) }
+    const mq = quantizePalette(mixed, 2)
+    expect([px(mq.buf, 0, 0), px(mq.buf, 1, 0)]).toEqual([[0xc80a0a, 255], [0, 0]]) // 半透明的算透明、rgb 清零
+    expect(() => quantizePalette(mixed, 0)).toThrow(/integer/)
+    expect(() => quantizePalette(mixed, 2.5)).toThrow(/integer/)
+  })
+
+  it('keyColor / trimPixels：抠纯色底（含容差）、裁到不透明包围盒', () => {
+    const sprite = { w: 6, h: 5, data: new Uint8ClampedArray(120) }
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) setPixel(sprite, x, y, x >= 2 && x <= 3 && y >= 1 && y <= 3 ? 0xffffff : 0xff00ff)
+    const keyed = keyColor(sprite, 0xff00ff)
+    expect(probeImage(keyed).bbox).toEqual({ x: 2, y: 1, w: 2, h: 3 })
+    expect(px(keyed, 0, 0)).toEqual([0, 0])
+    const near = { w: 2, h: 1, data: new Uint8ClampedArray([250, 4, 250, 255, 0, 0, 255, 255]) }
+    expect([px(keyColor(near, 0xff00ff), 0, 0)[1], px(keyColor(near, 0xff00ff), 1, 0)[1]]).toEqual([255, 255]) // 不给容差：近似色和蓝色都留着
+    expect([px(keyColor(near, 0xff00ff, 6), 0, 0)[1], px(keyColor(near, 0xff00ff, 6), 1, 0)[1]]).toEqual([0, 255])
+    expect(() => keyColor(near, 0xff00ff, -1)).toThrow(/tolerance/)
+    const t = trimPixels(keyed)
+    expect([t.x, t.y, t.w, t.h]).toEqual([2, 1, 2, 3])
+    expect(px(t.buf, 1, 2)).toEqual([0xffffff, 255])
+    expect(() => trimPixels({ w: 2, h: 2, data: new Uint8ClampedArray(16) })).toThrow(/全透明/)
+  })
+
+  it('trimSilence / fadeEdges', () => {
+    const sr = 1000
+    const s = new Float32Array(1000)
+    for (let i = 300; i < 600; i++) s[i] = 0.5
+    const t = trimSilence(s, -40, 0.002, sr)
+    expect(t.length).toBe(300 + 4) // 两端各留 2 ms
+    expect([t[0], t[2], t[t.length - 1]]).toEqual([0, 0.5, 0])
+    expect(trimSilence(new Float32Array(50).fill(0.001), -40, 0, sr).length).toBe(0) // 全静音
+    expect(trimSilence(new Float32Array(50).fill(0.001), -80, 0, sr).length).toBe(50) // 阈值更低就全保留
+    const f = fadeEdges([1, 1, 1, 1], 0.002, sr)
+    expect([...f].map((v) => +v.toFixed(3))).toEqual([0.333, 0.667, 0.667, 0.333]) // 2 个样本的淡入 / 淡出
+    expect([...fadeEdges([0.5, 0.5], 1, sr)]).toEqual([0.25, 0.25]) // 淡入长度不超过一半
+    expect([...fadeEdges([], 0.1, sr)]).toEqual([])
+  })
+
+  it('generator: file —— 图像 / 音频从 loadFile 读源加工；没有 loadFile 进 skipped；缺源文件 / 坏文件变成问题；来源信息进清单', () => {
+    const source = { w: 8, h: 8, data: new Uint8ClampedArray(256) } // "原图"：背景洋红、中间白块
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) setPixel(source, x, y, x >= 2 && x <= 5 && y >= 2 && y <= 5 ? 0xf8fafc : 0xff00ff)
+    const sourcePng = encodePng(source)
+    const loud = new Float32Array(2205)
+    for (let i = 500; i < 1500; i++) loud[i] = 0.25 * Math.sin((2 * Math.PI * 440 * i) / 22050)
+    const files: Record<string, Uint8Array> = { 'raw/icon.png': sourcePng, 'raw/hit.wav': encodeWav(loud, 22050) }
+    const loadFile = (src: string): Uint8Array => {
+      const b = files[src]
+      if (!b) throw new Error('源文件不存在：' + src)
+      return b
+    }
+    const spec: ForgeSpec = {
+      version: 1,
+      seed: 1,
+      images: [{ key: 'icon', file: 'icon.png', generator: 'file', params: { src: 'raw/icon.png', key: 0xff00ff, trim: true, scale: true, quantize: 2 }, w: 4, h: 4, budget: { alphaMin: 0, paletteMax: 2 }, author: '某美术', license: 'CC0' }],
+      audio: [{ key: 'hit', file: 'hit.wav', generator: 'file', params: { src: 'raw/hit.wav', trimDb: -40, normalize: 0.5 }, seconds: 0.05, author: '某音效师', license: 'CC-BY' }],
+    }
+    const r = runForge(spec, { loadFile })
+    expect(r.issues).toEqual([])
+    expect(r.skipped).toEqual([])
+    const icon = r.images[0]!
+    expect([icon.source, icon.src, icon.author, icon.license]).toEqual(['file', 'raw/icon.png', '某美术', 'CC0'])
+    expect([icon.w, icon.h, icon.probe.alphaRatio, icon.probe.paletteSize]).toEqual([4, 4, 0, 1]) // 裁到白块 4×4 → 缩放（同尺寸）→ 洋红底被抠、留白裁掉
+    expect(r.manifest.images[0]).toMatchObject({ source: 'file', src: 'raw/icon.png', author: '某美术', license: 'CC0' })
+    const hit = r.audio[0]!
+    expect([hit.source, hit.samples.length, hit.probe.peak]).toEqual(['file', 1000 + 88, 0.5]) // 掐掉静音（两端各 44 个样本的 pad）再归一
+    expect(r.manifest.audio[0]).toMatchObject({ source: 'file', license: 'CC-BY' })
+    // 没有 loadFile → 跳过（不是问题），清单里没有它们
+    const headless = runForge(spec)
+    expect([headless.ok, headless.skipped, headless.images, headless.audio]).toEqual([true, ['icon', 'hit'], [], []])
+    // 缺源文件 → 带 key 的问题；坏文件同样
+    const missing = runForge(spec, { loadFile: () => { throw new Error('源文件不存在：raw/icon.png') } })
+    expect([missing.ok, missing.issues[0]]).toEqual([false, 'icon: 生成器抛错（源文件不存在：raw/icon.png）'])
+    expect(runForge(spec, { loadFile: () => new Uint8Array([1, 2, 3]) }).issues.every((x) => x.includes('生成器抛错'))).toBe(true)
+    // 直接调用内置 file 生成器：没有 loadFile 抛 FileSourceUnavailable
+    const call = (fn: () => unknown): unknown => { try { fn(); return null } catch (err) { return err } }
+    const caught = call(() => FORGE_GENERATORS['file']!({ spec: spec.images[0]!, rng: new Rng(1) }))
+    expect([caught instanceof FileSourceUnavailable, (caught as FileSourceUnavailable).src]).toEqual([true, 'raw/icon.png'])
+    const acaught = call(() => AUDIO_GENERATORS['file']!({ spec: spec.audio[0]!, rng: new Rng(1), sampleRate: 22050 }))
+    expect(acaught instanceof FileSourceUnavailable).toBe(true)
+    // 自定义生成器抛错 → 问题而不是崩溃
+    const boom = runForge({ ...spec, images: [{ key: 'x', file: 'x.png', generator: 'boom', w: 4, h: 4 }], audio: [] }, { imageGens: { boom: () => { throw new Error('bang') } } })
+    expect([boom.ok, boom.issues]).toEqual([false, ['x: 生成器抛错（bang）']])
+    // 规格校验：file 必须 src；labels 数 = 帧数
+    expect(validateForgeSpec({ ...spec, images: [{ key: 'a', file: 'a.png', generator: 'file', w: 4, h: 4 }], audio: [{ key: 'b', file: 'b.wav', generator: 'file', seconds: 0.1 }] })).toEqual(['a: file 生成器需要 params.src（源文件路径）', 'b: file 生成器需要 params.src（源文件路径）'])
+    expect(validateForgeSpec({ ...spec, images: [{ key: 'a', file: 'a.png', generator: 'frames', w: 4, h: 4, frames: 3, labels: ['idle', 'walk'] }], audio: [] })).toEqual(['a: labels 有 2 项，但帧数是 3'])
+    const labeled = runForge({ ...spec, images: [{ key: 'a', file: 'a.png', generator: 'frames', w: 4, h: 4, frames: 2, labels: ['idle', 'walk'] }], audio: [] })
+    expect(labeled.manifest.images[0]).toMatchObject({ source: 'generated', labels: ['idle', 'walk'] })
+    // 外部音频重采样：源 11025 Hz → 规格 22050 Hz
+    files['raw/hit.wav'] = encodeWav(loud, 11025)
+    const resampled = runForge({ ...spec, audio: [{ key: 'hit', file: 'hit.wav', generator: 'file', params: { src: 'raw/hit.wav', trimDb: -40 }, seconds: 0.05 }] }, { loadFile })
+    expect(Math.abs(resampled.audio[0]!.samples.length - 2 * (1000 + 44))).toBeLessThanOrEqual(2) // 先重采样再掐静音：≈ 2 × (1000 + 44)
+    expect(resampled.audio[0]!.issues).toEqual([expect.stringContaining('duration')])
   })
 })

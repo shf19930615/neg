@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, join as pjoin } from 'node:path'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
-import { checkAssets, generateAssets, loadProject, type Project } from '@neg/core-api'
-import { decodePng, encodePng, hashPixels, pixelsEqual, type PixelBuffer } from '@neg/engine'
+import { checkAssets, generateAssets, importAsset, loadProject, writeAssetBrief, type Project } from '@neg/core-api'
+import { createPixels, decodePng, encodePng, encodeWav, hashPixels, pixelsEqual, setPixel, type PixelBuffer } from '@neg/engine'
 
 /**
  * 资产锻造的落盘层 + CLI：gen 写 PNG / WAV / manifest / 联系表；check 读回文件核对；延续门禁；有问题一个文件都不写。
@@ -20,10 +21,37 @@ const DEMO = join(ROOT, 'demos', '15-assets')
 const FIXTURE = join(HERE, 'fixtures', 'forge-fixture')
 const hasDist = existsSync(CLI)
 
-const cli = (args: string[]): { code: number; json: unknown } => {
+const cli = (args: string[]): { code: number; json: unknown; stderr: string } => {
   const r = spawnSync(process.execPath, [CLI, '--root', ROOT, ...args], { encoding: 'utf8', cwd: ROOT })
+  if (process.env['NEG_CLI_DEBUG']) console.error(r.stderr)
   const line = (r.stdout ?? '').split('\n').find((l) => l.trim().startsWith('{'))
-  return { code: r.status ?? -1, json: line ? JSON.parse(line) : null }
+  return { code: r.status ?? -1, json: line ? JSON.parse(line) : null, stderr: r.stderr ?? '' }
+}
+
+const FIXTURES = join(HERE, 'fixtures')
+const IMPORT_DEMO = `import { defineScene, runForge, type ForgeSpec } from '@neg/engine'
+import type { SchemaMap } from '@neg/content'
+import type { DemoDef } from '@neg/core-api'
+export const schemas = { forge: { safeParse: (v: unknown) => ({ success: true, data: v }) } } as unknown as SchemaMap
+export const scene = defineScene({ name: 'import-fixture', systems: [], setup(world) { world.blackboard.set('forgeOk', runForge(world.data.get<ForgeSpec>('forge')!).ok) } })
+export const demo: DemoDef = { id: 'import-fixture', title: 'Import fixture', modules: ['assets'], scene }
+`
+
+/** 临时项目放在 fixtures/ 下（仓库内 → tsx 能解析 @neg/*）；用完删掉 */
+function tempProject(): string {
+  const dir = mkdtempSync(pjoin(FIXTURES, '.tmp-import-'))
+  mkdirSync(pjoin(dir, 'data'))
+  writeFileSync(pjoin(dir, 'package.json'), JSON.stringify({ name: 'import-fixture', type: 'module' }) + '\n')
+  writeFileSync(pjoin(dir, 'demo.ts'), IMPORT_DEMO)
+  writeFileSync(pjoin(dir, 'data', 'forge.yaml'), 'version: 1\nseed: 3\n# 注释要保留\nimages:\n  # 旧条目：生成器占位，导入后应被替换且 budget 保留\n  - { key: logo, file: logo.png, generator: frames, w: 4, h: 4, budget: { alphaMin: 0 } }\naudio: []\n')
+  return dir
+}
+
+/** 8×8 源图：洋红底 + 中间 4×4 绿块 */
+function logoSource(): PixelBuffer {
+  const buf = createPixels(8, 8)
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) setPixel(buf, x, y, x >= 2 && x <= 5 && y >= 2 && y <= 5 ? 0x22c55e : 0xff00ff)
+  return buf
 }
 
 describe.skipIf(!hasDist)('neg assets', () => {
@@ -98,6 +126,87 @@ describe.skipIf(!hasDist)('neg assets', () => {
     const noSpec: Project = { ...p, content: { ...p.content, forge: undefined } }
     expect(() => generateAssets(noSpec, { outDir: join(out, 'n'), reviewDir: null })).toThrow(/no forge spec/)
     expect(checkAssets(noSpec, { outDir }).issues.at(-1)).toContain('没有 forge 规格')
+  })
+
+  it('import：源文件 → raw/ + forge.yaml 条目（保留注释与旧 budget）；缺 license 拒绝；gen 从 raw 加工；改 raw → check 红；brief 写出合同', async () => {
+    const dir = tempProject()
+    try {
+      const src = pjoin(dir, ' delivered-logo.png')
+      writeFileSync(src, encodePng(logoSource()))
+      const p = await loadProject(dir)
+      expect(() => importAsset(p, { src, key: 'logo', w: 4, h: 4 })).toThrow(/license/)
+      expect(() => importAsset(p, { src, key: 'Bad Key', w: 4, h: 4, license: 'CC0' })).toThrow(/key 非法/)
+      const r = importAsset(p, { src, key: 'logo', w: 4, h: 4, keyColor: 0xff00ff, trim: true, quantize: 2, scale: true, author: '某美术', license: 'CC0' })
+      expect([r.kind, r.replaced, existsSync(pjoin(dir, 'raw', 'logo.png')), existsSync(pjoin(dir, 'assets'))]).toEqual(['image', true, true, false]) // import 不碰 assets/
+      const yaml = readFileSync(pjoin(dir, 'data', 'forge.yaml'), 'utf8')
+      expect([yaml.includes('# 注释要保留'), yaml.includes('# 旧条目：生成器占位'), yaml.includes('外部文件'), yaml.includes('license: CC0'), yaml.includes('budget:'), yaml.includes('alphaMin: 0'), yaml.includes('key: 16711935'), yaml.includes('src: raw/logo.png')]).toEqual([true, true, true, true, true, true, true, true])
+      const p2 = await loadProject(dir)
+      const spec = p2.content['forge'] as { images: Array<Record<string, unknown>> }
+      expect(spec.images).toHaveLength(1)
+      expect(spec.images[0]).toMatchObject({ key: 'logo', generator: 'file', w: 4, h: 4, license: 'CC0', author: '某美术', budget: { alphaMin: 0 }, params: { src: 'raw/logo.png', key: 0xff00ff, trim: true, quantize: 2, scale: true } })
+      // gen：从 raw 加工（抠底 → 裁 4×4 → 缩放同尺寸 → 减色）→ 落盘；check 绿
+      const outDir = pjoin(dir, 'assets')
+      const g = generateAssets(p2, { outDir, reviewDir: null })
+      expect([g.ok, g.issues, g.written, g.result.images[0]!.probe.alphaRatio, g.result.images[0]!.probe.paletteSize]).toEqual([true, [], ['logo.png', 'manifest.json'], 0, 1])
+      expect(g.result.manifest.images[0]).toMatchObject({ source: 'file', src: 'raw/logo.png', author: '某美术', license: 'CC0' })
+      expect(checkAssets(p2, { outDir }).issues).toEqual([])
+      // 美术重新交付（改 raw）但没 gen → check 红并说明
+      const edited = logoSource()
+      setPixel(edited, 3, 3, 0xffffff)
+      writeFileSync(pjoin(dir, 'raw', 'logo.png'), encodePng(edited))
+      expect(checkAssets(p2, { outDir }).issues).toContain('logo: raw 源文件变了但没重新 gen')
+      // 缺 license：gen 拒绝且不写；check 也红（发布门禁）
+      const noLicense: Project = { ...p2, content: { ...p2.content, forge: { ...(p2.content['forge'] as object), images: spec.images.map((x) => ({ ...x, license: undefined })) } } }
+      const refused = generateAssets(noLicense, { outDir: pjoin(dir, 'never'), reviewDir: null })
+      expect([refused.ok, refused.written, refused.issues[0]]).toEqual([false, [], 'logo: 外部文件资产必须声明 license（作者 / 来源 / 许可）—— gen 拒绝落盘'])
+      expect(checkAssets(noLicense, { outDir }).issues.some((x) => x.startsWith('logo: 外部文件资产必须声明 license'))).toBe(true)
+      // 缺源文件 → 带 key 的问题
+      rmSync(pjoin(dir, 'raw', 'logo.png'))
+      expect(generateAssets(p2, { outDir: pjoin(dir, 'never2'), reviewDir: null }).issues[0]).toBe('logo: 生成器抛错（源文件不存在：raw/logo.png）')
+      // brief：合同 + 参考图 + 索引（照样写出，问题单列）
+      const b = writeAssetBrief(p2, { outDir: pjoin(dir, 'brief') })
+      expect(b.files.map((f) => basename(f)).sort()).toEqual(['README.md', 'logo.md']) // 源文件已删：没有参考图
+      expect(b.issues[0]).toContain('源文件不存在')
+      const md = readFileSync(pjoin(dir, 'brief', 'logo.md'), 'utf8')
+      expect([md.includes('交付到：`raw/logo.png`'), md.includes('外部文件 `raw/logo.png`（某美术 · CC0）'), md.includes('颜色数 ≤ 32（导入时会自动减到 2 色）'), md.includes('铺满型'), md.includes('⚠ 当前版本的问题')]).toEqual([true, true, true, true, true])
+      expect(readFileSync(pjoin(dir, 'brief', 'README.md'), 'utf8')).toContain('| logo | 图像 | 4×4 | 外部文件 | CC0 | logo.md |')
+      // 音频导入：WAV → raw/ + 条目（时长取源文件、loop → bgm 预算）
+      const wav = pjoin(dir, 'delivered-theme.wav')
+      const samples = new Float32Array(4410)
+      for (let i = 0; i < 4410; i++) samples[i] = 0.3 * Math.sin((2 * Math.PI * 220 * i) / 22050)
+      writeFileSync(wav, encodeWav(samples, 22050))
+      const a = importAsset(p2, { src: wav, key: 'theme', loop: true, fade: 0.01, license: 'CC-BY', author: '音效师' })
+      expect([a.kind, a.replaced, a.entry]).toMatchObject([ 'audio', false, { key: 'theme', generator: 'file', seconds: 0.2, loop: true, role: 'bgm', license: 'CC-BY', params: { src: 'raw/theme.wav', fade: 0.01 } } ])
+      // 不支持的类型
+      writeFileSync(pjoin(dir, 'x.mp3'), 'nope')
+      expect(() => importAsset(p2, { src: pjoin(dir, 'x.mp3'), key: 'x', license: 'CC0' })).toThrow(/不支持的源文件类型/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('CLI import / brief：登记外部文件（复制到 raw/、改 forge.yaml）、写合同；缺 license / 缺 --as 报错', async () => {
+    const dir = tempProject()
+    try {
+      const src = pjoin(dir, 'art.png')
+      writeFileSync(src, encodePng(logoSource()))
+      const bad = cli(['assets', 'import', src, '--project', dir])
+      expect([bad.code, bad.json]).toEqual([1, null])
+      const noLicense = cli(['assets', 'import', src, '--project', dir, '--as', 'art'])
+      expect(noLicense.code).toBe(1)
+      const ok = cli(['assets', 'import', src, '--project', dir, '--as', 'art', '--w', '4', '--h', '4', '--quantize', '4', '--key', '0xff00ff', '--trim', '--license', 'CC0', '--author', '某人'])
+      expect([ok.code, (ok.json as { replaced: boolean; kind: string }).replaced, (ok.json as { kind: string }).kind]).toEqual([0, false, 'image'])
+      expect(existsSync(pjoin(dir, 'raw', 'art.png'))).toBe(true)
+      expect(readFileSync(pjoin(dir, 'data', 'forge.yaml'), 'utf8')).toContain('外部文件')
+      // art 没声明 budget：抠完底色后 alphaRatio 0 < 默认 0.1 → 合同照样写出但退出码 1（问题要在 gen 前解决）
+      const brief = cli(['assets', 'brief', '--project', dir, '--out', pjoin(dir, 'brief')])
+      expect([brief.code, (brief.json as { issues: string[] }).issues]).toEqual([1, ['art: alphaRatio 0.000 < 0.1（几乎铺满：瓦片 / 背景请声明 budget.alphaMin: 0）']])
+      expect(readdirSync(pjoin(dir, 'brief')).sort()).toEqual(['README.md', 'art.md', 'art.reference.png', 'logo.md', 'logo.reference.png'])
+      const pretty = spawnSync(process.execPath, [CLI, '--root', ROOT, 'assets', 'brief', '--project', dir, '--out', pjoin(dir, 'brief2'), '--pretty'], { encoding: 'utf8', cwd: ROOT })
+      expect(pretty.stdout).toContain('→ ')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('PNG 互操作：pngjs 写的 PNG 引擎能读（dynamic / fixed 块都行）；引擎写的 pngjs 能读', () => {

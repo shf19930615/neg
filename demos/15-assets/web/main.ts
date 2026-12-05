@@ -1,4 +1,4 @@
-import { PrefixStorage, decodePng, decodeWav, hashBytes, hashPixels, setAudioBridge, type Atlas, type PixelBuffer } from '@neg/engine'
+import { PrefixStorage, decodePng, decodeWav, hashBytes, hashPixels, setAudioBridge, type Atlas, type ForgeManifest, type PixelBuffer } from '@neg/engine'
 import { mountDemo, type HudRow, type Shell } from '../../_shared/web/shell'
 import api from '../api.json'
 import { demo, forgeOf, touchStorage } from '../demo'
@@ -13,14 +13,14 @@ import soundsJson from '../data/sounds.yaml'
 import tuningJson from '../data/tuning.yaml'
 
 const save = (world: Shell['game']['world']): { visits: number; clicks: number } => world.blackboard.get('_save') as { visits: number; clicks: number }
-/** 落盘文件 ↔ 生成结果的核对（ready 后异步填充；HUD 读它） */
+/** 落盘文件 ↔ 清单 ↔ 生成器 的核对（ready 后异步填充；HUD 读它）—— 与 neg assets check 同一套规则 */
 let files: { match: number; total: number; bad: string[] } | null = null
 
 const shell: Shell = mountDemo(demo, view, {
   data: { tuning: tuningJson, sounds: soundsJson, entities: entitiesJson, files: filesJson, assets: assetsJson, 'assets.fixed': assetsFixedJson, forge: forgeJson },
   api,
   hud: (world): HudRow[] => [
-    ['forge', `${String(world.blackboard.get('forgeAssets'))} assets · ${String(world.blackboard.get('forgeIssues'))} budget issues`],
+    ['forge', `${String(world.blackboard.get('forgeAssets'))} assets（${String(world.blackboard.get('forgeFiles'))} 个外部文件）· ${String(world.blackboard.get('forgeIssues'))} issues`],
     ['files', files ? `${files.match}/${files.total} match${files.bad.length ? ` (${files.bad.join(', ')})` : ''}` : 'loading assets/…'],
     ['hero', `palette ${String(world.blackboard.get('heroPalette'))} · alpha ${String(world.blackboard.get('heroAlpha'))} · frame diffs ≥ ${String(world.blackboard.get('heroMinDiff'))}`],
     ['forged audio dB', Object.entries(world.blackboard.get('audioDb') as Record<string, number>).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' ')],
@@ -29,7 +29,7 @@ const shell: Shell = mountDemo(demo, view, {
     ['atlas', `${String(world.blackboard.get('atlasW'))}×${String(world.blackboard.get('atlasH'))} · ${String(world.blackboard.get('atlasRects'))} rects · overlaps ${String(world.blackboard.get('atlasOverlaps'))}`],
     ['visits / clicks', `${save(world).visits} / ${save(world).clicks}`],
     ['keys', '空格 a = jump（+记一次点击）· X b = pickup · C x = explosion · V y = BGM 开 / 关'],
-    ['note', '壳 fetch assets/*.png|wav → decodePng / decodeWav → 对 forge 的哈希；WAV 样本按真实采样率进 WebAudio；刷新页面 visits +1'],
+    ['note', '壳 fetch assets/ 里的文件 + manifest.json：文件哈希 ↔ 清单、生成器 ↔ 清单（外部文件 bg 只对清单）；WAV 样本按真实采样率进 WebAudio；刷新页面 visits +1'],
   ],
 })
 
@@ -42,18 +42,33 @@ void shell.game.ready.then(async () => {
   touchStorage(world)
   const forge = forgeOf(world)
   const pixels = world.blackboard.get('_pixels') as Map<string, PixelBuffer>
-  // 图集一次上传，子纹理按矩形切出（key = hero_i / 占位符 / tiles / bg）；不再逐个上传
+  // 图集一次上传，子纹理按矩形切出（key = hero_i / 占位符 / tiles）；不再逐个上传
   shell.textures.fromAtlas('sheet', pixels.get('atlas')!, (world.blackboard.get('_atlas') as Atlas).rects)
   shell.renderer.refresh() // 首帧已经用品红占位画过一次：纹理就位后立刻重建视图（别等文件 fetch —— 确定性截图只渲染一帧）
-  // 文件 ↔ 生成器：同一个哈希 = 落盘的就是规格现在的输出
+  // 文件 ↔ 清单 ↔ 生成器：同一个哈希 = 落盘的就是规格现在的输出（外部文件资产没有页面侧生成结果，只对清单）
   let match = 0
   const bad: string[] = []
+  const total = forge.spec.images.length + forge.spec.audio.length
+  let manifest: ForgeManifest | null = null
+  try {
+    manifest = JSON.parse(new TextDecoder().decode(await fetchBytes('../assets/manifest.json'))) as ForgeManifest
+  } catch {
+    bad.push('manifest.json')
+  }
+  const needsRefresh: string[] = []
   for (const s of forge.spec.images) {
     try {
       const px = decodePng(await fetchBytes(`../assets/${s.file}`))
-      if (hashPixels(px) === forge.images.find((i) => i.key === s.key)!.hash) match++
+      const hash = hashPixels(px)
+      const entry = manifest?.images.find((e) => e.key === s.key)
+      const generated = forge.images.find((i) => i.key === s.key)
+      // 外部文件（人交付的）：只对清单；生成资产：文件 = 清单 = 页面里的生成结果
+      if (entry?.hash === hash && (!generated || generated.hash === hash)) match++
       else bad.push(s.key)
-      if (s.key === 'tiles' || s.key === 'bg') shell.textures.fromPixels(s.key, px) // 用文件解码出的像素替换生成像素：证明文件本身可用
+      if (s.key === 'tiles' || s.key === 'bg') {
+        shell.textures.fromPixels(s.key, px) // 用文件解码出的像素替换：bg 无头时只是占位符，这里换成美术稿
+        needsRefresh.push(s.key)
+      }
     } catch {
       bad.push(s.key)
     }
@@ -61,13 +76,17 @@ void shell.game.ready.then(async () => {
   for (const s of forge.spec.audio) {
     try {
       const dec = decodeWav(await fetchBytes(`../assets/${s.file}`))
-      if (hashBytes(dec.data) === forge.audio.find((a) => a.key === s.key)!.hash) match++
+      const hash = hashBytes(dec.data)
+      const entry = manifest?.audio.find((e) => e.key === s.key)
+      const generated = forge.audio.find((a) => a.key === s.key)
+      if (entry?.hash === hash && (!generated || generated.hash === hash)) match++
       else bad.push(s.key)
       shell.platform.audio.load(s.key, dec.samples, dec.info.sampleRate)
     } catch {
       bad.push(s.key)
     }
   }
-  files = { match, total: forge.spec.images.length + forge.spec.audio.length, bad }
+  files = { match, total, bad }
   setAudioBridge(world, shell.platform.audio)
+  if (needsRefresh.length) shell.renderer.refresh() // 换入文件像素后重建视图（直播页面；确定性截图不走到这里）
 })

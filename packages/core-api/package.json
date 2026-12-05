@@ -24,7 +24,8 @@
     "@neg/content": "workspace:*",
     "@neg/engine": "workspace:*",
     "tsx": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

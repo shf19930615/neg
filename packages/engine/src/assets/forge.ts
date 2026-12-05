@@ -1,6 +1,9 @@
 import { hashString, Rng } from '../core/rng'
 import { analyzeAudio, createPixels, encodeWav, hashBytes, hashPixels, makePlaceholder, setPixel, sliceSheet, type AudioAnalysis, type PixelBuffer, type PlaceholderKind } from './assets'
 import { encodePng } from './png'
+import { decodePng } from './png'
+import { keyColor, quantizePalette, scalePixels, trimPixels } from './pixels'
+import { decodeWav, fadeEdges, resampleAudio, trimSilence } from './synth'
 import { checkImageBudget, contactSheet, probeImage, type ImageBudget, type ImageProbe } from './imageprobe'
 import { AUDIO_BUDGETS, checkAudioBudget, mergeAudioBudget, type AudioBudget } from './budget'
 import { filterLowpass, mixAudio, normalizeAudio, synthMelody, type NoteSpec } from './synth'
@@ -30,6 +33,27 @@ export interface ImageAssetSpec {
   budget?: ImageBudget
   /** 延续：前 n 帧必须与上一版逐像素相同（gen 时的硬门禁） */
   keepFrames?: number
+  /** 每帧的语义（idle / walk…）：给美术的交付合同与联系表说明用；长度 = frames */
+  labels?: string[]
+  /** 外部文件资产的来源信息（作者 / 许可）：gen 与 check 对 generator: file 的资产强制要求 license */
+  author?: string
+  license?: string
+}
+
+/** generator: file 的图像参数：外部原图 → 抠底色 → 裁留白 → 缩放到规格尺寸 → 减色 */
+export interface FileImageParams {
+  /** 源文件（相对项目目录；人 / 生图模型交付的原图，通常是 raw/<key>.png） */
+  src: string
+  /** 缩放到规格尺寸（w × frames, h）；不给则源图必须已是规格尺寸 */
+  scale?: boolean
+  /** 中位切分减到 n 色 */
+  quantize?: number
+  /** 抠掉这个底色（0xRRGGBB） */
+  key?: number
+  /** 抠底色的通道容差（默认 0 = 只抠纯色） */
+  tolerance?: number
+  /** 裁到不透明包围盒（缩放前） */
+  trim?: boolean
 }
 
 export interface AudioAssetSpec {
@@ -44,6 +68,20 @@ export interface AudioAssetSpec {
   role?: 'sfx' | 'bgm'
   params?: Record<string, unknown>
   budget?: AudioBudget
+  author?: string
+  license?: string
+}
+
+/** generator: file 的音频参数：外部 WAV → 重采样 → 掐静音 → 淡入淡出 → 归一 */
+export interface FileAudioParams {
+  /** 源文件（相对项目目录；16 位 PCM WAV） */
+  src: string
+  /** 掐掉首尾低于此分贝的静音（默认不掐） */
+  trimDb?: number
+  /** 首尾线性淡入 / 淡出秒数 */
+  fade?: number
+  /** 归一到这个峰值 */
+  normalize?: number
 }
 
 export interface ForgeSpec {
@@ -58,6 +96,8 @@ export interface ForgeSpec {
 export interface ImageGenContext {
   spec: ImageAssetSpec
   rng: Rng
+  /** 读项目里的源文件（generator: file 用）；无头场景没有文件系统 → 不提供，file 资产被跳过 */
+  loadFile?: (src: string) => Uint8Array
 }
 
 /** 图像生成器：返回整张图（frames > 1 = 横排精灵表）。只能经 rng 取随机 → 同 seed 同像素 */
@@ -67,12 +107,29 @@ export interface AudioGenContext {
   spec: AudioAssetSpec
   rng: Rng
   sampleRate: number
+  loadFile?: (src: string) => Uint8Array
+}
+
+/** 没有 loadFile 时 file 生成器抛这个：runForge 据此把资产放进 skipped（页面无头跑），而不是当成错误 */
+export class FileSourceUnavailable extends Error {
+  constructor(
+    readonly src: string,
+    message = `file 源不可用：${src}（需要 loadFile —— neg assets gen / check 提供文件读取；无头场景跳过）`,
+  ) {
+    super(message)
+    this.name = 'FileSourceUnavailable'
+  }
 }
 
 /** 音频生成器：返回单声道浮点样本（长度 = spec.seconds × sampleRate） */
 export type AudioGen = (ctx: AudioGenContext) => Float32Array
 
 const KEY_RE = /^[a-z0-9][a-z0-9_-]*$/
+
+/** generator: file 的参数（已由 validateForgeSpec 保证 src 存在） */
+function fileParams<T extends { src: string }>(spec: ImageAssetSpec | AudioAssetSpec): T {
+  return spec.params as unknown as T
+}
 
 function param<T>(spec: ImageAssetSpec | AudioAssetSpec, key: string, fallback: T): T {
   const v = spec.params?.[key]
@@ -106,10 +163,13 @@ export function validateForgeSpec(spec: ForgeSpec): string[] {
     }
     const b = s.budget
     if (b?.alphaMin !== undefined && b.alphaMax !== undefined && b.alphaMin > b.alphaMax) issues.push(`${s.key}: budget.alphaMin > alphaMax`)
+    if (s.generator === 'file' && !(typeof s.params?.src === 'string' && (s.params.src as string).length > 0)) issues.push(`${s.key}: file 生成器需要 params.src（源文件路径）`)
+    if (s.labels && s.labels.length !== (s.frames ?? 1)) issues.push(`${s.key}: labels 有 ${s.labels.length} 项，但帧数是 ${s.frames ?? 1}`)
   })
   spec.audio.forEach((s) => {
     key(s, 'audio', '.wav')
     if (!(s.seconds > 0)) issues.push(`${s.key}: seconds 必须为正`)
+    if (s.generator === 'file' && !(typeof s.params?.src === 'string' && (s.params.src as string).length > 0)) issues.push(`${s.key}: file 生成器需要 params.src（源文件路径）`)
   })
   return issues
 }
@@ -186,6 +246,20 @@ export const FORGE_GENERATORS: Record<string, ImageGen> = {
     }
     return out
   },
+  /**
+   * 外部源图（人画的 / 生图模型出的）：decodePng → 抠底色 → 裁留白 → 缩放到规格尺寸 → 减色。
+   * 没有 loadFile（无头场景）抛 FileSourceUnavailable → runForge 放进 skipped。
+   */
+  file: ({ spec, loadFile }) => {
+    const p = fileParams<FileImageParams>(spec)
+    if (!loadFile) throw new FileSourceUnavailable(p.src)
+    let buf = decodePng(loadFile(p.src))
+    if (p.key !== undefined) buf = keyColor(buf, p.key, p.tolerance ?? 0)
+    if (p.trim) buf = trimPixels(buf).buf
+    if (p.scale) buf = scalePixels(buf, spec.w * (spec.frames ?? 1), spec.h)
+    if (p.quantize !== undefined) buf = quantizePalette(buf, p.quantize).buf
+    return buf
+  },
 }
 
 // ---------- 内置音频生成器（ege 配方） ----------
@@ -251,6 +325,17 @@ export const AUDIO_GENERATORS: Record<string, AudioGen> = {
   hurt: ({ spec, sampleRate }) => synthMelody([{ freq: 200, slideTo: 80, seconds: spec.seconds, kind: 'saw', volume: 0.5, decay: 5 }], { sampleRate }),
   /** chiptune BGM：I-V-vi-IV 方波琶音 + 三角波贝斯 + 噪声鼓点；频率吸附 → 无缝循环 */
   bgm: ({ spec, sampleRate, rng }) => chiptune(spec, sampleRate, rng),
+  /** 外部音频（人录的 / 外部工具合成的 16 位 PCM WAV）：重采样 → 掐静音 → 淡入淡出 → 归一 */
+  file: ({ spec, sampleRate, loadFile }) => {
+    const p = fileParams<FileAudioParams>(spec)
+    if (!loadFile) throw new FileSourceUnavailable(p.src)
+    const dec = decodeWav(loadFile(p.src))
+    let samples = dec.info.sampleRate === sampleRate ? dec.samples : resampleAudio(dec.samples, dec.info.sampleRate, sampleRate)
+    if (p.trimDb !== undefined) samples = trimSilence(samples, p.trimDb, 0.002, sampleRate)
+    if (p.fade) samples = fadeEdges(samples, p.fade, sampleRate)
+    if (p.normalize !== undefined) samples = normalizeAudio(samples, p.normalize)
+    return samples
+  },
 }
 
 // ---------- 运行 ----------
@@ -264,6 +349,11 @@ export interface GeneratedImage {
   key: string
   file: string
   generator: string
+  /** generated = 生成器产出；file = 外部源文件加工（人 / 生图模型交付） */
+  source: 'generated' | 'file'
+  src?: string
+  author?: string
+  license?: string
   /** 整图尺寸（精灵表 = frames × w） */
   w: number
   h: number
@@ -282,6 +372,10 @@ export interface GeneratedAudio {
   key: string
   file: string
   generator: string
+  source: 'generated' | 'file'
+  src?: string
+  author?: string
+  license?: string
   /** 实际时长（样本数 / 采样率） */
   seconds: number
   loop: boolean
@@ -299,6 +393,11 @@ export interface ForgeManifestEntry {
   key: string
   file: string
   generator: string
+  source: 'generated' | 'file'
+  src?: string
+  author?: string
+  license?: string
+  labels?: string[]
   hash: string
   bytes: number
   w?: number
@@ -324,12 +423,16 @@ export interface ForgeResult {
   ok: boolean
   /** 规格问题 + 每个资产的预算问题（已带 key 前缀） */
   issues: string[]
+  /** 没有 loadFile 而被跳过的 file 资产（无头场景）；gen / check 不会跳过 —— 缺源文件是问题 */
+  skipped: string[]
 }
 
 export interface ForgeOptions {
   /** 项目自定义生成器（覆盖同名内置） */
   imageGens?: Record<string, ImageGen>
   audioGens?: Record<string, AudioGen>
+  /** 读项目源文件（相对项目目录的路径 → 字节）：generator: file 用。不提供 → file 资产进 skipped */
+  loadFile?: (src: string) => Uint8Array
   /** 生成联系表 / 波形图（默认 true） */
   review?: boolean
 }
@@ -350,13 +453,26 @@ export function runForge(spec: ForgeSpec, opts: ForgeOptions = {}): ForgeResult 
   const review = opts.review !== false
   const images: GeneratedImage[] = []
   const audio: GeneratedAudio[] = []
+  const skipped: string[] = []
+  /** 生成器抛错 → 变成带 key 的问题（缺源文件、坏文件、自定义生成器的 bug），不让整次 gen 崩掉；FileSourceUnavailable = 跳过 */
+  const run = <T>(s: { key: string }, fn: () => T): T | null => {
+    try {
+      return fn()
+    } catch (err) {
+      if (err instanceof FileSourceUnavailable) skipped.push(s.key)
+      else issues.push(`${s.key}: 生成器抛错（${err instanceof Error ? err.message : String(err)}）`)
+      return null
+    }
+  }
+  const provenance = (s: ImageAssetSpec | AudioAssetSpec) => ({ source: (s.generator === 'file' ? 'file' : 'generated') as 'generated' | 'file', src: s.generator === 'file' ? fileParams<{ src: string }>(s).src : undefined, author: s.author, license: s.license })
   for (const s of Array.isArray(spec.images) ? spec.images : []) {
     const gen = imageGens[s.generator]
     if (!gen) {
       issues.push(`${s.key}: unknown image generator "${s.generator}"`)
       continue
     }
-    const buf = gen({ spec: s, rng: forgeRng(spec.seed, s.key) })
+    const buf = run(s, () => gen({ spec: s, rng: forgeRng(spec.seed, s.key), loadFile: opts.loadFile }))
+    if (!buf) continue
     const frames = s.frames ?? 1
     if (frames > 1 && (buf.w !== s.w * frames || buf.h !== s.h)) issues.push(`${s.key}: 精灵表尺寸 ${buf.w}x${buf.h} ≠ ${frames} × ${s.w}x${s.h}`)
     const probe = probeImage(buf, { frameW: frames > 1 ? s.w : undefined })
@@ -366,6 +482,7 @@ export function runForge(spec: ForgeSpec, opts: ForgeOptions = {}): ForgeResult 
       key: s.key,
       file: s.file,
       generator: s.generator,
+      ...provenance(s),
       w: buf.w,
       h: buf.h,
       frames,
@@ -385,7 +502,8 @@ export function runForge(spec: ForgeSpec, opts: ForgeOptions = {}): ForgeResult 
       issues.push(`${s.key}: unknown audio generator "${s.generator}"`)
       continue
     }
-    const samples = gen({ spec: s, rng: forgeRng(spec.seed, s.key), sampleRate })
+    const samples = run(s, () => gen({ spec: s, rng: forgeRng(spec.seed, s.key), sampleRate, loadFile: opts.loadFile }))
+    if (!samples) continue
     const wav = encodeWav(samples, sampleRate)
     const probe = analyzeAudio(samples, sampleRate)
     const budget = mergeAudioBudget(AUDIO_BUDGETS[s.role ?? (s.loop ? 'bgm' : 'sfx')], { ...s.budget, seconds: s.budget?.seconds ?? s.seconds })
@@ -393,6 +511,7 @@ export function runForge(spec: ForgeSpec, opts: ForgeOptions = {}): ForgeResult 
       key: s.key,
       file: s.file,
       generator: s.generator,
+      ...provenance(s),
       seconds: samples.length / sampleRate,
       loop: s.loop === true,
       sampleRate,
@@ -415,11 +534,12 @@ export function runForge(spec: ForgeSpec, opts: ForgeOptions = {}): ForgeResult 
       version: 1,
       seed: spec.seed,
       sampleRate,
-      images: images.map((i) => ({ key: i.key, file: i.file, generator: i.generator, hash: i.hash, bytes: i.png.length, w: i.w, h: i.h, frames: i.frames })),
-      audio: audio.map((a) => ({ key: a.key, file: a.file, generator: a.generator, hash: a.hash, bytes: a.wav.length, seconds: Math.round(a.seconds * 1000) / 1000, loop: a.loop })),
+      images: images.map((i) => ({ key: i.key, file: i.file, generator: i.generator, source: i.source, src: i.src, author: i.author, license: i.license, hash: i.hash, bytes: i.png.length, w: i.w, h: i.h, frames: i.frames, ...(spec.images.find((x) => x.key === i.key)?.labels ? { labels: spec.images.find((x) => x.key === i.key)!.labels } : {}) })),
+      audio: audio.map((a) => ({ key: a.key, file: a.file, generator: a.generator, source: a.source, src: a.src, author: a.author, license: a.license, hash: a.hash, bytes: a.wav.length, seconds: Math.round(a.seconds * 1000) / 1000, loop: a.loop })),
     },
     ok: all.length === 0,
     issues: all,
+    skipped,
   }
 }
 

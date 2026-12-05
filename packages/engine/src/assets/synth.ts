@@ -148,6 +148,38 @@ export function filterLowpass(samples: ArrayLike<number>, coefficient: number): 
   return out
 }
 
+/** 掐掉首尾静音（|s| < 10^(dB/20)）；两端各留 pad 秒，避免起音被削。全是静音 → 返回空 */
+export function trimSilence(samples: ArrayLike<number>, thresholdDb = -40, pad = 0.002, sampleRate = 22050): Float32Array {
+  const threshold = Math.pow(10, thresholdDb / 20)
+  let first = -1
+  let last = -1
+  for (let i = 0; i < samples.length; i++) {
+    if (Math.abs(samples[i]!) >= threshold) {
+      if (first < 0) first = i
+      last = i
+    }
+  }
+  if (first < 0) return new Float32Array(0)
+  const padN = Math.round(pad * sampleRate)
+  const a = Math.max(0, first - padN)
+  const b = Math.min(samples.length, last + 1 + padN)
+  const out = new Float32Array(b - a)
+  for (let i = 0; i < out.length; i++) out[i] = samples[a + i] ?? 0
+  return out
+}
+
+/** 首尾线性淡入 / 淡出（秒）：外部音频的开头 / 结尾常有直流突跳或截断 */
+export function fadeEdges(samples: ArrayLike<number>, seconds: number, sampleRate = 22050): Float32Array {
+  const out = Float32Array.from(samples)
+  const n = Math.min(Math.floor(out.length / 2), Math.round(seconds * sampleRate))
+  for (let i = 0; i < n; i++) {
+    const k = (i + 1) / (n + 1)
+    out[i] = (out[i] ?? 0) * k
+    out[out.length - 1 - i] = (out[out.length - 1 - i] ?? 0) * k
+  }
+  return out
+}
+
 /** WAV 解码结果：info 头信息、samples 单声道浮点（多声道取首声道）、data = 文件里的 PCM 字节视图（哈希用） */
 export interface DecodedWav {
   info: WavInfo

@@ -185,7 +185,7 @@
         "MemoryStorage",
         "PrefixStorage"
       ],
-      "notes": "B9 资产锻造在计划之外新增（全部由 15-assets 覆盖）：PNG 编解码（encodePng / decodePng / deflateZlib / inflateZlib / crc32）、图像探针与预算（probeImage / checkImageBudget / contactSheet / sheetDiff）、波形图（waveformImage）、音序合成（synthMelody / mixAudio / normalizeAudio / filterLowpass / resampleAudio / decodeWav）、音频预算（AUDIO_BUDGETS / checkAudioBudget / mergeAudioBudget）、锻造（ForgeSpec / runForge / validateForgeSpec / diffManifests / checkForgeManifest / forgeRng / makeSheet / FORGE_GENERATORS / AUDIO_GENERATORS）、composeAtlas / hashBytes；SynthKind 增加 triangle，analyzeAudio 增加 rmsDb / silenceRatio / loopSeamJump。"
+      "notes": "B9 资产锻造在计划之外新增（全部由 15-assets 覆盖）：PNG 编解码（encodePng / decodePng / deflateZlib / inflateZlib / crc32）、图像探针与预算（probeImage / checkImageBudget / contactSheet / sheetDiff）、波形图（waveformImage）、音序合成（synthMelody / mixAudio / normalizeAudio / filterLowpass / resampleAudio / decodeWav）、音频预算（AUDIO_BUDGETS / checkAudioBudget / mergeAudioBudget）、锻造（ForgeSpec / runForge / validateForgeSpec / diffManifests / checkForgeManifest / forgeRng / makeSheet / FORGE_GENERATORS / AUDIO_GENERATORS）、composeAtlas / hashBytes；B10 外部文件入口：generator file（FileImageParams / FileAudioParams、FileSourceUnavailable、ForgeOptions.loadFile、ForgeResult.skipped、labels / author / license、清单 source）、像素整理 scalePixels / quantizePalette / keyColor / trimPixels、音频整理 trimSilence / fadeEdges；SynthKind 增加 triangle，analyzeAudio 增加 rmsDb / silenceRatio / loopSeamJump。"
     },
     "@neg/platform": {
       "exports": [

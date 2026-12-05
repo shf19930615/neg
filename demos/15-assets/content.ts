@@ -65,6 +65,11 @@ export const Forge = z.object({
       params: z.record(z.unknown()).optional(),
       budget: ImageBudget.optional(),
       keepFrames: PosInt.optional(),
+      /** 帧序语义（交付合同用）：长度必须 = frames（validateForgeSpec 检查） */
+      labels: z.array(z.string()).optional(),
+      /** 外部文件资产的来源（generator: file 时 gen / check 强制要求 license） */
+      author: z.string().optional(),
+      license: z.string().optional(),
     }),
   ),
   audio: z.array(
@@ -77,6 +82,8 @@ export const Forge = z.object({
       role: z.enum(['sfx', 'bgm']).optional(),
       params: z.record(z.unknown()).optional(),
       budget: AudioBudget.optional(),
+      author: z.string().optional(),
+      license: z.string().optional(),
     }),
   ),
 })

@@ -10,6 +10,7 @@ images:
     w: 16
     h: 16
     frames: 6              # idle 2 帧 + walk 4 帧，横排
+    labels: [idle, idle, walk, walk, walk, walk]   # 帧序语义：给美术的交付合同（neg assets brief）用
     keepFrames: 2          # 延续门禁：前 2 帧（idle）不许被改动
     params: { cloak: 0x7c3aed, cloakDark: 0x5b21b6, skin: 0xfcd9a8, eye: 0x1f2937, boots: 0x374151 }
     budget: { paletteMax: 8 }                    # 默认 alphaRatio ∈ [0.1, 0.9]、帧帧有别
@@ -20,13 +21,16 @@ images:
     h: 16
     params: { cols: 6, rows: 2 }
     budget: { alphaMin: 0 }                       # 铺满型必须显式声明，否则默认预算会拒绝"几乎不透明"
-  - key: bg                 # 内置 placeholder：棋盘背景
+  # 外部文件（人 / 生图模型交付）：源文件在 raw/，gen 只读它；改了 raw 要重新 gen
+  - key: bg                 # 美术交付的背景：raw/bg.png 是 64×64 多色稿 → 缩到 32×32、减到 16 色
     file: bg.png
-    generator: placeholder
+    generator: file
     w: 32
     h: 32
-    params: { kind: checker, colors: [0x1e293b, 0x334155], cell: 8 }
-    budget: { alphaMin: 0, paletteMax: 2 }
+    params: { src: raw/bg.png, scale: true, quantize: 16 }
+    budget: { alphaMin: 0, paletteMax: 16 }
+    author: 'neg 示例（替身美术稿：一次性脚本画的渐变山景）'
+    license: CC0
 audio:
   - { key: jump, file: jump.wav, generator: jump, seconds: 0.15 }        # 方波 300→900 Hz
   - { key: pickup, file: pickup.wav, generator: pickup, seconds: 0.2 }   # 正弦 880→1320 双音

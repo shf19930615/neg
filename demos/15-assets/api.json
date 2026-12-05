@@ -4,8 +4,8 @@
     "assets",
     "@neg/render-pixi"
   ],
-  "total": 92,
-  "covered": 92,
+  "total": 103,
+  "covered": 103,
   "exports": [
     {
       "module": "assets",
@@ -127,6 +127,33 @@
     {
       "module": "assets",
       "name": "FORGE_GENERATORS",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "FileAudioParams",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "FileImageParams",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "FileSourceUnavailable",
       "kind": "value",
       "coveredIn": [
         "15-assets"
@@ -333,6 +360,15 @@
     },
     {
       "module": "assets",
+      "name": "QuantizeResult",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "StorageBridge",
       "kind": "type",
       "coveredIn": [
@@ -352,6 +388,15 @@
     {
       "module": "assets",
       "name": "SynthOptions",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "TrimResult",
       "kind": "type",
       "coveredIn": [
         "15-assets"
@@ -504,6 +549,15 @@
     },
     {
       "module": "assets",
+      "name": "fadeEdges",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "fillPixels",
       "kind": "value",
       "coveredIn": [
@@ -568,6 +622,15 @@
     {
       "module": "assets",
       "name": "inflateZlib",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "keyColor",
       "kind": "value",
       "coveredIn": [
         "15-assets"
@@ -648,6 +711,15 @@
     },
     {
       "module": "assets",
+      "name": "quantizePalette",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "resampleAudio",
       "kind": "value",
       "coveredIn": [
@@ -658,6 +730,15 @@
     {
       "module": "assets",
       "name": "runForge",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "scalePixels",
       "kind": "value",
       "coveredIn": [
         "15-assets"
@@ -703,6 +784,24 @@
     {
       "module": "assets",
       "name": "synthMelody",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "trimPixels",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "trimSilence",
       "kind": "value",
       "coveredIn": [
         "15-assets"
