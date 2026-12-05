@@ -6,7 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { Rng, isEmptyInput, clonePartial, type PartialInput, type World, type WorldSnapshot } from '@neg/engine'
 import {
-  botSeed, computeCoverage, createProjectWorld, defaultSceneKey, findSelf, formatCoverage, formatValidationMarkdown,
+  botSeed, checkAssets, computeCoverage, createProjectWorld, defaultSceneKey, findSelf, formatCoverage, formatValidationMarkdown, generateAssets,
   getScene, inspectRun, listDemos, listProject, loadProject, replayRecord, runDemoProbes, runHeadless, simulate, validateConstraints, writeApiJson,
   type Bot, type InputRecord, type Project,
 } from '@neg/core-api'
@@ -207,6 +207,32 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
       const sc = p.demo?.screenshot
       const shot = await takeScreenshot({ root: rootDir, demo, tick: tick ?? sc?.tick ?? 300, bot: bot ?? sc?.bot ?? null, seed: seed ?? sc?.seed ?? 0, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h })
       return image(readFileSync(shot.path).toString('base64'), shot)
+    },
+  )
+
+  server.registerTool(
+    'neg_assets',
+    {
+      title: 'Asset forge',
+      description: 'gen: data/forge.yaml → assets/*.png|wav + manifest.json; contact sheets / waveforms (reports/assets/<id>) are returned as images for visual review — read issues FIRST, only look at images when ok. check: files ↔ manifest ↔ generator. Any issue → ok=false.',
+      inputSchema: { action: z.enum(['gen', 'check']), demo: target.demo, project: target.project, force: z.boolean().optional().describe('gen: write even if the keepFrames continuity gate fails') },
+    },
+    async ({ action, demo, project, force }) => {
+      const p = await load({ demo, project })
+      if (action === 'check') return text(checkAssets(p))
+      const r = generateAssets(p, { reviewDir: resolve(rootDir, 'reports', 'assets', p.demo?.id ?? p.name), force })
+      const summary = {
+        ok: r.ok,
+        outDir: r.outDir,
+        written: r.written,
+        issues: r.issues,
+        diff: r.diff,
+        assets: [
+          ...r.result.images.map((i) => ({ key: i.key, file: i.file, w: i.w, h: i.h, frames: i.frames, hash: i.hash, bytes: i.png.length, alphaRatio: i.probe.alphaRatio, paletteSize: i.probe.paletteSize, issues: i.issues })),
+          ...r.result.audio.map((a) => ({ key: a.key, file: a.file, seconds: a.seconds, hash: a.hash, bytes: a.wav.length, peak: a.probe.peak, rmsDb: a.probe.rmsDb, silenceRatio: a.probe.silenceRatio, loopSeamJump: a.probe.loopSeamJump, issues: a.issues })),
+        ],
+      }
+      return { content: [{ type: 'text' as const, text: JSON.stringify(summary) }, ...r.review.map((f) => ({ type: 'image' as const, data: readFileSync(f).toString('base64'), mimeType: 'image/png' }))] }
     },
   )
 

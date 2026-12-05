@@ -19,8 +19,9 @@ neg 是一个 **AI-first 的 2D 游戏引擎**（无头、确定性、数据驱�
 10. **每个模块一个 demo，覆盖全部 API**：新模块必须同时有认领它的 `demos/<NN-name>`（`modules: [...]`），`neg coverage` 100% 才允许合入；同时它必须履行 `docs/api.plan.json`（计划书合同）里对该模块承诺的导出 —— 缺项直接红，刻意改名写 `renamed`、取舍写 `notes`，不允许沉默偏差。临时豁免写 `demos/coverage.ignore.json`（必须带 `reason` 与 `until`）。
 11. **闭环可验证**：系统合入前须有单元测试或 probe；涉及表现的有截图基线（`neg visual-diff`），且截图必须过健康检查；**多帧才暴露的问题（累积 / 泄漏 / 真人输入）必须有真实浏览器的直播回归测试** —— 确定性截图只渲染一帧（`neg screenshot`：无 JS 错误、非空白、绘制预算）。
 12. **约束不可证伪**：每个有 bots 的 demo 都有 `design/constraints.ts`（`neg coverage` 强制）；区间必须来自真实 `neg simulate` 报告，标准参数写在 `demo.simulate{ticks,runs,bots}`（note 写依据）；阈值超出 `maxTicks` 的规则会被 `neg validate` 标记为不可证伪；AI 不得为了让 validate 通过而放宽约束 —— 调数值（yaml）是平衡工作，改区间是人的决策。demo.ts 不要 import 约束文件（它依赖 core-api，不能进浏览器包；`loadProject` 按约定路径读取）。
-13. **bot 必须确定性**：随机只用 `ctx.rng`；有记忆的 bot 实现 `reset()`。
+13. **bot 必须确定性**：随机只用 `ctx.rng`；有记忆的 bot 实现 `reset()`。PartialInput 是合并语义：省略 = 保持，**给了 false / 0 就是指令**（松开 / 归零一定要显式给；跑 bot 的循环对任何提供了字段的输入都会 setInput）。
 14. **报告不污染**：测试写临时目录，不要往 `reports/` 写 fixture 产物（否则 `neg validate` 会读到错误的"最新报告"）。
+15. **资产是规格不是手工文件**：像素 / 音频资产由 `data/forge.yaml`（生成器 + 参数 + seed + 预算）经 `neg assets gen` 产出，`assets/` 里的 PNG / WAV 与 `manifest.json` 一起提交；预算 / 延续门禁不过一个文件都不写（`--force` 是人的决策）；改了生成器 / seed 必须 `gen` 并让 `neg assets check` 绿；探针 FAIL 不看图，全 ✓ 才 Read 联系表 / 波形图（`/asset`）。
 
 ## 仓库地图
 
@@ -30,17 +31,18 @@ docs/ENGINE_API.md     引擎与工具 API 参考（MCP neg_docs 的数据源；
 docs/api.plan.json     计划书合同：逐模块承诺的导出 + 刻意改名 / 取舍（neg coverage 对缺项直接红）
 docs/WORKFLOW.md       操作手册：design → build → playtest → balance → review → ship，每段对应的技能与命令
 CLAUDE.md              本文件
-packages/engine        L0 @neg/engine：src/<module>/（core input world probe …）零依赖
+packages/engine        L0 @neg/engine：src/<module>/（core input world probe … assets 含 PNG 编解码与锻造）零依赖
 packages/render-pixi   L1 Renderer 接口的 PixiJS v7 实现
 packages/platform      L3 Platform 接口、WebPlatform、FixedStepLoop、startGame
 packages/content       L2 YAML → zod → 数据表；negContent vite 插件（热重载）
-packages/core-api      L4 操作层：loadProject(tsx) / runHeadless / replay / bots / probes / simulate / constraints / coverage
+packages/core-api      L4 操作层：loadProject(tsx) / runHeadless / replay / bots / probes / simulate / constraints / coverage / assets（generateAssets / checkAssets）
 packages/tools         L4 neg CLI、MCP server（neg_* 工具）、截图(Playwright)、visual-diff(pixelmatch)、dev server
 demos/                 @neg/demos：vite 多页；每个模块一个 demo；_shared/ 壳与工具
 tools/verify-layering.mjs   分层反证（内存虚拟探针 + ESLint lintText）
 tools/gen-demo.mjs          新建 demo 脚手架
+demos/15-assets/assets/      锻造落盘的 PNG / WAV + manifest.json（neg assets gen 产出，提交）
 .mcp.json              注册 neg MCP server（改了 packages 必须 build，否则 MCP 跑旧代码）
-.claude/skills/        design / build / playtest / balance / review / ship（build 里有 neg API 的 12 条语义红线）
+.claude/skills/        design / build / playtest / balance / review / ship / asset（build 里有 neg API 的 14 条语义红线）
 reports/               reports/baseline/ 提交；shots/ diff/ *.simulate.* 本地产物
 ```
 
@@ -61,12 +63,14 @@ corepack pnpm neg run --demo 00-smoke --bot spinner --ticks 120 --seed 1
 corepack pnpm neg inspect --demo 00-smoke --tick 60 --query "Position & Tag"
 corepack pnpm neg screenshot --all  # 确定性截图（Playwright Chromium）
 corepack pnpm neg visual-diff --demo 00-smoke [--update]
+corepack pnpm neg assets gen --demo 15-assets --pretty   # forge.yaml → assets/*.png|wav + manifest（有问题不写）；目检图在 reports/assets/<id>/
+corepack pnpm neg assets check --demo 15-assets         # 文件 ↔ 清单 ↔ 生成器
 corepack pnpm neg dev               # vite dev server（data/*.yaml 热重载）
 corepack pnpm verify:layering       # 分层反证
 corepack pnpm mcp                   # 启动 MCP server（通常由 .mcp.json 自动拉起）
 ```
 
-MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / neg_simulate / neg_validate / neg_coverage / neg_screenshot / neg_visual_diff / neg_session_open|step|input|snapshot|restore|close`。会话 = 文本化调试器：open → input → step → inspect → snapshot → step → restore。
+MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / neg_simulate / neg_validate / neg_coverage / neg_screenshot / neg_visual_diff / neg_assets / neg_session_open|step|input|snapshot|restore|close`。会话 = 文本化调试器：open → input → step → inspect → snapshot → step → restore。
 
 ## 新增东西的约定
 
@@ -75,6 +79,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **加系统**：`defineSystem(stage, 'Name', (world, dt) => ...)` 放进场景 `systems`（同 stage 内顺序即执行顺序）。
 - **加 demo**：`node tools/gen-demo.mjs NN-name "标题" <m>`（脚手架含 constraints 占位 / simulate / guide）；**demo.ts 必须导出 `components = [...]`**（工具层创建 World 时显式注册）；**`guide` 必写**（页面上的「应看到 / 试一试」—— 看页面的人据此判断显示与功能是否正常；功能验收用面板上的「运行 N 个 probe」一键跑）；在 `_shared/demos.ts` 与 `_shared/schemas.ts` 各登记一行（gen-demo 已做）。
 - **加 / 改数值**：只改 `data/*.yaml`；改完跑 `neg probe` + `neg simulate` + `neg validate`。
+- **加资产**：`data/forge.yaml` 加一条（内置生成器或 `forge.ts` 里写一个）→ `neg assets gen` → issues 全 ✓ → Read 联系表 / 波形图 → 浏览器 fetch + `decodePng / decodeWav` 接入（WAV 样本用 `WebAudio.load(key, samples, sampleRate)`）→ `assets/` 一起提交 → `neg assets check`。
 - **改引擎**：必须有对应单元测试；任何会让既有哈希失效的改动要同步更新 demo 测试期望并说明原因。
 - **CLI 与 MCP 共用 core-api**，不要让两边行为分叉；MCP 的 stdout 是传输通道，日志只能写 stderr。
 
@@ -89,6 +94,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 
 ## 当前状态
 
+- **B9 ✓ 资产锻造**：L0 PNG 编解码 / 探针 / 预算 / 联系表 / 延续比对 / 波形图 / 音序合成 / WAV 解码 / ForgeSpec → runForge；CLI `neg assets gen|check`、MCP `neg_assets`、`/asset` 技能；15-assets 重做为"规格 → 文件 → 页面核对"；顺手修掉 isEmptyInput 吞松开（约束按修复后报告重导）与 WebAudio 不重采样
 - **B8 ✓ 99-showcase + WORKFLOW.md + 6 个 skill**：太空射击集成全部模块；probes 含 snapshot→600→restore→600 同哈希；constraints 区间来自 20 局 simulate 报告（random 中位 59 s、dodge 154 s）；validate 全绿、无不可证伪阈值
 - **B7 ✓ 14-audio / 15-assets**：audio 2/2、assets 5/5、platform WebAudio 3/3；L0 只"请求"声音，audioSystem 决定交付；WebAudio 桥在 platform；`loadProject` 用 content.ts 的 schema 校验数据（与 vite 插件同一份）
 - **B6 ✓ 11-animation / 12-particles / 13-render**：animation 3/3、particles 3/3、render 2/2；render-pixi 用 buildFrame 剔除、PIXI.Text、ParticleViews；加色粒子用 BLEND_MODES.ADD（不是 2）
@@ -101,4 +107,4 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **V6 ✓ 真人试玩修复**：直播页面采样人类输入、默认不跑 bot、快速点击不丢、ParticleViews 登记修复（粒子曾永不消失）、ParticleSim 稳态修复、金币可拾取、09 小地图 / 画中画、指南改物理键、页面验收指南面板；回归测试 `human-input.test.ts`（真实 Chromium）
 - **V5 ✓ 收尾对齐**：`ParticleSim.maxParticles`、`TextureStore.fromAtlas`（15-assets 走完整图集管线）、gen-demo 脚手架跟上门禁、运行时 barrel 校验、`neg simulate/validate --all`、random bot 合并语义回归修复
 - **V1–V4 ✓ 计划符合性对齐**：`docs/api.plan.json` 合同门禁（21 模块计划项全部存在）；截图健康检查（抓到 2 个真实 bug）；probe `visibleAtLeast/visibleBelow`；README API 覆盖表；分层对齐（VisualSpec / AudioBridge / StorageBridge / 内置组件）；`CameraSet` + 多相机 RenderTexture 合成；17 个 demo 全部有 constraints（`demo.simulate` 标准参数）
-- 路线图 B0–B8 全部完成。后续方向见 `docs/ARCHITECTURE.md §11`（微信适配、资产管线端到端、tween 数据化、`neg new` 模板）；与计划书的偏差表见 §10。工作流见 `docs/WORKFLOW.md`。
+- 路线图 B0–B9 全部完成（资产管线端到端 ✓）。后续方向见 `docs/ARCHITECTURE.md §11`（微信适配、tween 数据化、`neg new` 模板、图片 / 音频真实文件加载器）；与计划书的偏差表见 §10。工作流见 `docs/WORKFLOW.md`。

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Command, InvalidArgumentError } from 'commander'
 import {
-  computeCoverage, defaultSceneKey, formatCoverage, formatDemoProbeReport, getScene, inspectRun, listDemos, listProject, loadProject,
+  checkAssets, computeCoverage, defaultSceneKey, formatCoverage, formatDemoProbeReport, generateAssets, getScene, inspectRun, listDemos, listProject, loadProject,
   replayRecord, runDemoProbes, runHeadless, simulate, validateConstraints, writeApiJson, writeReadmeTables,
   type ListKind, type ValidationResultLike,
 } from '@neg/core-api'
@@ -41,6 +41,10 @@ const opts = (): GlobalOpts => program.opts<GlobalOpts>()
 function emit(value: unknown): void {
   const o = opts()
   console.log(JSON.stringify(value, null, o.pretty ? 2 : 0))
+}
+
+function round3(v: number): number {
+  return Math.round(v * 1000) / 1000
 }
 
 function intArg(v: string): number {
@@ -316,6 +320,48 @@ async function main(): Promise<void> {
       const diff = diffPng(baseline, shot.path, diffPath(o.root, name))
       emit({ ...diff, hash: shot.hash, ratio: diff.ratio, image: shot.image, stats: shot.stats })
       if (!diff.ok) process.exitCode = 1
+    })
+
+  // ── assets ───────────────────────────────────────────────────────────────
+  program
+    .command('assets')
+    .description('Asset forge. gen: data/forge.yaml → assets/*.png|wav + manifest.json (+ contact sheets / waveforms under reports/assets/<id>); check: files ↔ manifest ↔ generator. Exit 1 on any issue')
+    .argument('<action>', 'gen | check', (v) => {
+      if (v !== 'gen' && v !== 'check') throw new InvalidArgumentError('action must be gen | check')
+      return v
+    })
+    .option('--out <dir>', 'output directory (default <project>/assets)')
+    .option('--review-dir <dir>', 'contact sheets / waveforms directory (default reports/assets/<id>)')
+    .option('--no-review', 'do not write review images')
+    .option('--force', 'gen: write even when the continuity gate (keepFrames) fails — a human decision')
+    .action(async (action: 'gen' | 'check', local: { out?: string; reviewDir?: string; review: boolean; force?: boolean }) => {
+      const o = opts()
+      const p = await loadProject(projectDir(o))
+      const outDir = local.out ? resolve(local.out) : undefined
+      if (action === 'check') {
+        const c = checkAssets(p, { outDir })
+        if (o.pretty) {
+          for (const x of c.issues) console.log(`✗ ${x}`)
+          console.log(`${c.ok ? '✓' : '✗'} ${c.files.length} 个文件 ↔ 清单${c.ok ? ' 一致' : ''}`)
+        }
+        emit({ ok: c.ok, outDir: c.outDir, files: c.files, issues: c.issues, diff: c.diff })
+        if (!c.ok) process.exitCode = 1
+        return
+      }
+      const name = p.demo?.id ?? p.name
+      const r = generateAssets(p, { outDir, reviewDir: local.review ? (local.reviewDir ? resolve(local.reviewDir) : resolve(o.root, 'reports', 'assets', name)) : null, force: local.force })
+      const assets = [
+        ...r.result.images.map((i) => ({ key: i.key, file: i.file, w: i.w, h: i.h, frames: i.frames, hash: i.hash, bytes: i.png.length, alphaRatio: round3(i.probe.alphaRatio), paletteSize: i.probe.paletteSize, frameDiffs: i.probe.frameDiffs.map(round3), issues: i.issues })),
+        ...r.result.audio.map((a) => ({ key: a.key, file: a.file, seconds: Math.round(a.seconds * 1000) / 1000, loop: a.loop, hash: a.hash, bytes: a.wav.length, peak: round3(a.probe.peak), rmsDb: Math.round(a.probe.rmsDb * 10) / 10, silenceRatio: round3(a.probe.silenceRatio), loopSeamJump: round3(a.probe.loopSeamJump), issues: a.issues })),
+      ]
+      if (o.pretty) {
+        for (const x of r.issues) console.log(`✗ ${x}`)
+        for (const a of assets) console.log(`${a.issues.length ? '✗' : '✓'} ${a.key} ${a.file} ${a.bytes} B${a.issues.length ? '  ' + a.issues.join('；') : ''}`)
+        if (r.written.length) console.log(`→ 写出 ${r.written.length} 个文件到 ${r.outDir}`)
+        if (r.review.length) console.log(`→ 目检（Read）：${r.review.join(' ')}`)
+      }
+      emit({ ok: r.ok, outDir: r.outDir, written: r.written, review: r.review, issues: r.issues, diff: r.diff, assets })
+      if (!r.ok) process.exitCode = 1
     })
 
   // ── dev ──────────────────────────────────────────────────────────────────

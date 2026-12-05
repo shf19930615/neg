@@ -28,5 +28,5 @@ const shell: Shell = mountDemo(demo, view, {
 // 浏览器：换 sink + 用 L0 合成的样本填充 WebAudio（同样的参数无头侧可分析 / 编码）
 void shell.game.ready.then(() => {
   setAudioBridge(shell.game.world, shell.platform.audio)
-  for (const [key, spec] of Object.entries(sounds)) shell.platform.audio.load(key, synthAudio(spec))
+  for (const [key, spec] of Object.entries(sounds)) shell.platform.audio.load(key, synthAudio(spec), 22050) // synthAudio 默认 22050 Hz：显式告诉桥，否则按 AudioContext 采样率播会快 2.18 倍
 })

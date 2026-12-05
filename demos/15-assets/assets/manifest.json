@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "seed": 7,
+  "sampleRate": 22050,
+  "images": [
+    {
+      "key": "hero",
+      "file": "hero.png",
+      "generator": "hero",
+      "hash": "84225365",
+      "bytes": 481,
+      "w": 96,
+      "h": 16,
+      "frames": 6
+    },
+    {
+      "key": "tiles",
+      "file": "tiles.png",
+      "generator": "tileset",
+      "hash": "7c6c14a1",
+      "bytes": 1734,
+      "w": 96,
+      "h": 32,
+      "frames": 1
+    },
+    {
+      "key": "bg",
+      "file": "bg.png",
+      "generator": "placeholder",
+      "hash": "370cd1c5",
+      "bytes": 141,
+      "w": 32,
+      "h": 32,
+      "frames": 1
+    }
+  ],
+  "audio": [
+    {
+      "key": "jump",
+      "file": "jump.wav",
+      "generator": "jump",
+      "hash": "4f1d0645",
+      "bytes": 6660,
+      "seconds": 0.15,
+      "loop": false
+    },
+    {
+      "key": "pickup",
+      "file": "pickup.wav",
+      "generator": "pickup",
+      "hash": "39eef3d1",
+      "bytes": 8864,
+      "seconds": 0.2,
+      "loop": false
+    },
+    {
+      "key": "explosion",
+      "file": "explosion.wav",
+      "generator": "explosion",
+      "hash": "14721253",
+      "bytes": 17684,
+      "seconds": 0.4,
+      "loop": false
+    },
+    {
+      "key": "theme",
+      "file": "theme.wav",
+      "generator": "bgm",
+      "hash": "329f08e8",
+      "bytes": 176444,
+      "seconds": 4,
+      "loop": true
+    }
+  ]
+}

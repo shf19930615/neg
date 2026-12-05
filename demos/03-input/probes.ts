@@ -1,5 +1,5 @@
 import {
-  BUTTONS, GESTURE_EVENT, DEFAULT_GESTURE_CONFIG, Position, clonePartial, defineProbe, emptyGestureState, gestureSystem, gestureTrackOf, isEmptyInput, pointersIn,
+  BUTTONS, GESTURE_EVENT, DEFAULT_GESTURE_CONFIG, Position, clonePartial, defineProbe, emptyGestureState, gestureSystem, gestureTrackOf, isEmptyInput, isIdleInput, pointersIn,
   recognizeGestures, zeroInput, InputManager,
   type Axes, type ButtonName, type Gesture, type GestureConfig, type GestureState, type GestureTrack, type GestureType, type InputSnapshot, type InputState, type PartialInput,
   type PointerInput, type PointerState, type Probe, type ScriptedInput, type World,
@@ -97,6 +97,7 @@ export const probes: Probe<S>[] = [
       const axes: Axes = partial.axes as Axes
       const bn: ButtonName = 'b'
       t.eq([axes.x, partial.buttons?.[bn], clonePartial(partial).pointers?.[0]?.x, isEmptyInput({}), isEmptyInput(partial)], [1, true, 1, true, false], 'PartialInput / clonePartial / isEmptyInput / Axes / ButtonName')
+      t.eq([isEmptyInput({ buttons: { a: false } }), isEmptyInput({ axes: { x: 0, y: 0 } }), isIdleInput({ buttons: { a: false } }), isIdleInput({ axes: { x: 0, y: 0 } }), isIdleInput({ axes: { x: 0.5 } })], [false, false, true, true, false], 'isEmptyInput = 没提供字段；isIdleInput = 没有按住（bot 的松开 / 归零是指令，必须应用）')
       t.eq(BUTTONS.length, 9, 'BUTTONS')
     },
   }),

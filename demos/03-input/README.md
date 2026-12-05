@@ -14,5 +14,5 @@ API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.j
 
 | 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
-| `input` | 24/24：✓ Axes、✓ BUTTONS、✓ ButtonName、✓ DEFAULT_GESTURE_CONFIG、✓ GESTURE_EVENT、✓ Gesture、✓ GestureConfig、✓ GestureState、✓ GestureTrack、✓ GestureType、✓ InputManager、✓ InputSnapshot、✓ InputState、✓ PartialInput、✓ PointerInput、✓ PointerState、✓ clonePartial、✓ emptyGestureState、✓ gestureSystem、✓ gestureTrackOf、✓ isEmptyInput、✓ pointersIn、✓ recognizeGestures、✓ zeroInput |
+| `input` | 25/25：✓ Axes、✓ BUTTONS、✓ ButtonName、✓ DEFAULT_GESTURE_CONFIG、✓ GESTURE_EVENT、✓ Gesture、✓ GestureConfig、✓ GestureState、✓ GestureTrack、✓ GestureType、✓ InputManager、✓ InputSnapshot、✓ InputState、✓ PartialInput、✓ PointerInput、✓ PointerState、✓ clonePartial、✓ emptyGestureState、✓ gestureSystem、✓ gestureTrackOf、✓ isEmptyInput、✓ isIdleInput、✓ pointersIn、✓ recognizeGestures、✓ zeroInput |
 <!-- neg:api:end -->

@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { tsImport } from 'tsx/esm/api'
 import { loadDataDir, type SchemaMap } from '@neg/content'
-import type { ComponentDefBase } from '@neg/engine'
+import type { AudioGen, ComponentDefBase, ImageGen } from '@neg/engine'
 import type { Constraints } from './constraints'
 import type { Bot } from './bots'
 import type { DemoDef } from './demos'
@@ -12,6 +12,7 @@ import type { DemoDef } from './demos'
  * 项目 = 任何目录。配置来源（优先）：package.json#neg → neg.json → 约定默认路径。
  * 源码经 tsx 在运行时加载（tsImport），改完代码不用重新编译项目；reload 用 ?t= 击穿缓存。
  * demo 目录：demo.ts 导出 demo: DemoDef（可同时导出 bots / schemas / constraints）。
+ * forge.ts（可选）导出 generators（图像）/ audioGenerators（音频）：neg assets 的项目自定义生成器；规格在 data/forge.yaml。
  */
 
 export interface ProjectConfig {
@@ -21,7 +22,14 @@ export interface ProjectConfig {
   components?: string
   content?: string
   constraints?: string
+  forge?: string
   dataDir?: string
+}
+
+/** 项目自定义资产生成器（forge.ts）：按 generator 名覆盖内置 */
+export interface ForgeGenerators {
+  images: Record<string, ImageGen>
+  audio: Record<string, AudioGen>
 }
 
 export interface Project {
@@ -34,6 +42,7 @@ export interface Project {
   content: Record<string, unknown>
   schemas: SchemaMap
   constraints: Constraints | null
+  forge: ForgeGenerators | null
   demo: DemoDef | null
   /** 项目定义的组件（demo.ts / src/components.ts 导出），创建 World 时显式注册 */
   components: ComponentDefBase[]
@@ -47,6 +56,7 @@ const DEFAULTS: Required<ProjectConfig> = {
   components: 'src/components.ts',
   content: 'src/content.ts',
   constraints: 'design/constraints.ts',
+  forge: 'forge.ts',
   dataDir: 'data',
 }
 
@@ -102,6 +112,7 @@ export async function loadProject(dir: string): Promise<Project> {
     content: {},
     schemas: {},
     constraints: null,
+    forge: null,
     demo: null,
     components: [],
     version: 0,
@@ -151,6 +162,15 @@ async function loadProjectInto(project: Project, bust?: number): Promise<void> {
     project.constraints = pickSingle<Constraints>(await loadModule(resolve(dir, cfg.constraints), bust), 'constraints')
     const compMod = await loadModule(resolve(dir, cfg.components), bust)
     project.components = Array.isArray(compMod?.['components']) ? (compMod!['components'] as ComponentDefBase[]) : []
+  }
+  // 资产生成器按约定在 forge.ts（规格 data/forge.yaml 经 content.ts 的 schema 校验）
+  const forgeMod = await loadModule(resolve(dir, cfg.forge), bust)
+  if (forgeMod) {
+    const record = (key: string): Record<string, unknown> => {
+      const v = forgeMod[key] ?? (forgeMod.default !== undefined && typeof forgeMod.default === 'object' ? (forgeMod.default as ModuleLike)[key] : undefined)
+      return v && typeof v === 'object' ? (v as Record<string, unknown>) : {}
+    }
+    project.forge = { images: record('generators') as Record<string, ImageGen>, audio: record('audioGenerators') as Record<string, AudioGen> }
   }
   project.version++
 }

@@ -4,9 +4,27 @@
     "assets",
     "@neg/render-pixi"
   ],
-  "total": 43,
-  "covered": 43,
+  "total": 92,
+  "covered": 92,
   "exports": [
+    {
+      "module": "assets",
+      "name": "AUDIO_BUDGETS",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "AUDIO_GENERATORS",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
     {
       "module": "assets",
       "name": "AssetEntry",
@@ -63,6 +81,177 @@
     },
     {
       "module": "assets",
+      "name": "AudioAssetSpec",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "AudioBudget",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "AudioGen",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "AudioGenContext",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "DecodedWav",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "FORGE_GENERATORS",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ForgeManifest",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ForgeManifestEntry",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ForgeOptions",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ForgeResult",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ForgeSpec",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "GeneratedAudio",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "GeneratedImage",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ImageAssetSpec",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ImageBudget",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ImageGen",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ImageGenContext",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ImageProbe",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "ManifestDiff",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "ManifestIssue",
       "kind": "type",
       "coveredIn": [
@@ -81,8 +270,26 @@
     },
     {
       "module": "assets",
+      "name": "MelodyOptions",
+      "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "MemoryStorage",
       "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "NoteSpec",
+      "kind": "type",
       "coveredIn": [
         "15-assets"
       ],
@@ -180,7 +387,106 @@
     },
     {
       "module": "assets",
+      "name": "checkAudioBudget",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "checkForgeManifest",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "checkImageBudget",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "composeAtlas",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "contactSheet",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "crc32",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "createPixels",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "decodePng",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "decodeWav",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "deflateZlib",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "diffManifests",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "encodePng",
       "kind": "value",
       "coveredIn": [
         "15-assets"
@@ -207,6 +513,24 @@
     },
     {
       "module": "assets",
+      "name": "filterLowpass",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "forgeRng",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "getAlpha",
       "kind": "value",
       "coveredIn": [
@@ -225,6 +549,15 @@
     },
     {
       "module": "assets",
+      "name": "hashBytes",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "hashPixels",
       "kind": "value",
       "coveredIn": [
@@ -234,7 +567,52 @@
     },
     {
       "module": "assets",
+      "name": "inflateZlib",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "makePlaceholder",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "makeSheet",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "mergeAudioBudget",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "mixAudio",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "normalizeAudio",
       "kind": "value",
       "coveredIn": [
         "15-assets"
@@ -261,7 +639,43 @@
     },
     {
       "module": "assets",
+      "name": "probeImage",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "resampleAudio",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "runForge",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "setPixel",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "sheetDiff",
       "kind": "value",
       "coveredIn": [
         "15-assets"
@@ -288,6 +702,24 @@
     },
     {
       "module": "assets",
+      "name": "synthMelody",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "validateForgeSpec",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "validateManifest",
       "kind": "value",
       "coveredIn": [
@@ -298,6 +730,15 @@
     {
       "module": "assets",
       "name": "wavInfo",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "waveformImage",
       "kind": "value",
       "coveredIn": [
         "15-assets"

@@ -59,11 +59,20 @@ export function zeroInput(): InputState {
   return { axes: { x: 0, y: 0 }, buttons: zeroButtons(), pressed: zeroButtons(), released: zeroButtons(), pointers: [] }
 }
 
+/**
+ * 没有提供任何字段（bot 这一步什么都不想说）。跑 bot 的循环据此跳过 setInput ——
+ * 曾把"没有按住"（按钮 false / 轴为 0）也当成空：bot 的松开指令被吞掉，按钮一直按住、只有一次 pressed（15-assets 的 clicker 600 tick 只响 1 次）。
+ * 提供了字段就必须应用：false / 0 是明确的状态，"省略"才是"保持上一 tick"。
+ */
 export function isEmptyInput(p: PartialInput): boolean {
+  return p.axes === undefined && p.buttons === undefined && p.pointers === undefined
+}
+
+/** 没有任何"按住 / 活跃"的输入：轴全 0、没有按下的按钮、没有指针（WebInput.idle 之类状态判断用） */
+export function isIdleInput(p: PartialInput): boolean {
   if (p.axes && (p.axes.x !== 0 || p.axes.y !== 0)) return false
   if (p.buttons) for (const b of BUTTONS) if (p.buttons[b]) return false
-  if (p.pointers && p.pointers.length > 0) return false
-  return true
+  return !(p.pointers && p.pointers.length > 0)
 }
 
 export function clonePartial(p: PartialInput): PartialInput {

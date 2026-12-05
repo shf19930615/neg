@@ -48,7 +48,7 @@ void shell.game.ready.then(() => {
   for (const [key, buf] of makeSprites(t.sprites.seed, t.sprites.size)) shell.textures.fromPixels(key, buf)
   shell.renderer.refresh()
   setAudioBridge(world, shell.platform.audio)
-  for (const [key, spec] of Object.entries(sounds)) shell.platform.audio.load(key, synthAudio(spec, new Rng(1))) // noise 需要 rng（与 15-assets 同 seed）
+  for (const [key, spec] of Object.entries(sounds)) shell.platform.audio.load(key, synthAudio(spec, new Rng(1)), (spec as { sampleRate?: number }).sampleRate ?? 22050) // noise 需要 rng；22050 Hz 样本要按真实采样率注册
 
   // 震屏：L0 只记 shakeSeq（进哈希）；表现层用 TweenManager 把幅度按 quadOut 衰减（不进哈希、不影响逻辑）
   const tween = new TweenManager()

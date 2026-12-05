@@ -1,4 +1,4 @@
-import { isEmptyInput, type Axes, type ButtonName, type PartialInput, type PointerInput } from '@neg/engine'
+import { isIdleInput, type Axes, type ButtonName, type PartialInput, type PointerInput } from '@neg/engine'
 import { WebAudio } from './audio'
 import type { AudioBridge } from '@neg/engine'
 import type { AnalyticsBridge, InputBridge, LifecycleBridge, Platform, PlatformEnv, StorageBridge } from './types'
@@ -182,7 +182,7 @@ export class WebInput implements InputBridge {
 
   /** 测试 / 调试：是否没有任何按住 */
   get idle(): boolean {
-    return isEmptyInput(this.sample())
+    return isIdleInput(this.sample())
   }
 }
 

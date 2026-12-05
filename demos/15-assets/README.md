@@ -1,11 +1,11 @@
-# 15-assets — Assets：清单校验 / 占位符 / 图集 / 合成音效 / 存储
+# 15-assets — Assets：资产锻造（forge.yaml → PNG / WAV）/ 清单 / 图集 / 预算 / 存储
 
 覆盖模块：`assets`、`@neg/render-pixi`。
 
-- 浏览器：`neg dev --demo 15-assets` → 三个占位符（checker / noise / sprite，同 seed 同像素）、4×4 精灵表切出的 16 帧（逐帧放大轮播）、货架打包的图集（底框 = 实际占用尺寸）、每帧合成音效的峰值、WAV 头信息；按空格（按钮 a）记一次点击写进 `localStorage`（带前缀），刷新页面 visits +1 仍在
-- 无头：`neg probe --demo 15-assets` → `manifest_three_issues`（assets.json 预置 bad-key / duplicate-key / missing-file；修好的清单 0 问题；空对象 / 非对象 / bytes / 扩展名）/ `placeholder_determinism`（同 seed 同哈希、逐像素相等、不同 seed 不同、checker / sprite 像素与透明、像素工具）/ `sheet_and_atlas`（16 帧哈希互异、重切一致、图集无重叠且在范围内、打包确定性、overflow、帧轮播）/ `synth_wav`（每个音效 peak ≤ 音量上限、0 削波、时长；WAV 44 字节头 + 16 位；wavInfo）/ `storage_roundtrip`（MemoryStorage / PrefixStorage 往返、损坏 JSON 回默认、前缀隔离、按键写回）
-- 表现层：`TextureStore.fromAtlas` 把合成的图集 `PixelBuffer` 一次上传并切出子纹理（打包 → 上传 → 子矩形的终点）；壳把 `_storage` 换成 `WebStorage` 的前缀包装
-- 截图：`neg screenshot --demo 15-assets` / `neg visual-diff --demo 15-assets --update`
+- 锻造：`data/forge.yaml` 声明 7 个资产（hero 精灵表 / tiles 瓦片集 / bg 背景 / jump·pickup·explosion 音效 / theme BGM）的 生成器 + 参数 + seed + 预算；`neg assets gen --demo 15-assets` 落盘到 `assets/`（PNG / WAV + 带哈希的 `manifest.json`，提交进仓库），联系表 / 波形图写到 `reports/assets/15-assets/` 供 AI Read 目检；`neg assets check` 读回文件对清单、重跑生成器对文件。有问题（规格 / 预算 / 延续门禁 keepFrames）一个文件都不写
+- 浏览器：`neg dev --demo 15-assets` → 三个占位符、`forge.ts` 字符画生成的紫斗篷角色 6 帧轮播（当前帧放大）、瓦片集 + 背景、右侧合成图集；HUD `files 7/7 match` = 壳把 `assets/` 里的文件 fetch 回来解码后与生成结果逐哈希核对；空格 a / X b / C x 播放锻造出的音效，V y 开关 BGM；按空格同时记一次点击写进 `localStorage`（带前缀），刷新页面 visits +1 仍在
+- 无头：`neg probe --demo 15-assets` → `manifest_three_issues` / `placeholder_determinism` / `forge_hero_png`（探针 alphaRatio·paletteSize·frameDiffs·bbox、预算、PNG 往返与 CRC、zlib round-trip、sheetDiff 延续、联系表）/ `tiles_atlas_compose`（内置生成器 + forgeRng 复现、composeAtlas）/ `audio_forge_budgets`（ege 阈值表 peak·rmsDb·silenceRatio·loopSeamJump、配方复现、频率吸附、混音 / 归一 / 低通 / 重采样、WAV 解码、波形图）/ `forge_manifest_continuity`（runForge 确定性、清单 diff、checkForgeManifest、坏规格 / 未知生成器 / 预算失败）/ `sfx_playthrough` / `storage_roundtrip`
+- 表现层：`TextureStore.fromAtlas` 把合成的图集一次上传并切出子纹理；WAV 样本按真实采样率（22050）经 `WebAudio.load(key, samples, sampleRate)` 重采样进 AudioContext
 
 API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.json`）。
 
@@ -14,6 +14,6 @@ API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.j
 
 | 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
-| `assets` | 33/33：✓ AssetEntry、✓ AssetManifest、✓ Atlas、✓ AtlasItem、✓ AtlasRect、✓ AudioAnalysis、✓ ManifestIssue、✓ ManifestIssueKind、✓ MemoryStorage、✓ PixelBuffer、✓ PlaceholderKind、✓ PlaceholderSpec、✓ PrefixStorage、✓ StorageBridge、✓ SynthKind、✓ SynthOptions、✓ WavInfo、✓ analyzeAudio、✓ atlasOverlaps、✓ createPixels、✓ encodeWav、✓ fillPixels、✓ getAlpha、✓ getPixel、✓ hashPixels、✓ makePlaceholder、✓ packAtlas、✓ pixelsEqual、✓ setPixel、✓ sliceSheet、✓ synthAudio、✓ validateManifest、✓ wavInfo |
+| `assets` | 82/82：✓ AUDIO_BUDGETS、✓ AUDIO_GENERATORS、✓ AssetEntry、✓ AssetManifest、✓ Atlas、✓ AtlasItem、✓ AtlasRect、✓ AudioAnalysis、✓ AudioAssetSpec、✓ AudioBudget、✓ AudioGen、✓ AudioGenContext、✓ DecodedWav、✓ FORGE_GENERATORS、✓ ForgeManifest、✓ ForgeManifestEntry、✓ ForgeOptions、✓ ForgeResult、✓ ForgeSpec、✓ GeneratedAudio、✓ GeneratedImage、✓ ImageAssetSpec、✓ ImageBudget、✓ ImageGen、✓ ImageGenContext、✓ ImageProbe、✓ ManifestDiff、✓ ManifestIssue、✓ ManifestIssueKind、✓ MelodyOptions、✓ MemoryStorage、✓ NoteSpec、✓ PixelBuffer、✓ PlaceholderKind、✓ PlaceholderSpec、✓ PrefixStorage、✓ StorageBridge、✓ SynthKind、✓ SynthOptions、✓ WavInfo、✓ analyzeAudio、✓ atlasOverlaps、✓ checkAudioBudget、✓ checkForgeManifest、✓ checkImageBudget、✓ composeAtlas、✓ contactSheet、✓ crc32、✓ createPixels、✓ decodePng、✓ decodeWav、✓ deflateZlib、✓ diffManifests、✓ encodePng、✓ encodeWav、✓ fillPixels、✓ filterLowpass、✓ forgeRng、✓ getAlpha、✓ getPixel、✓ hashBytes、✓ hashPixels、✓ inflateZlib、✓ makePlaceholder、✓ makeSheet、✓ mergeAudioBudget、✓ mixAudio、✓ normalizeAudio、✓ packAtlas、✓ pixelsEqual、✓ probeImage、✓ resampleAudio、✓ runForge、✓ setPixel、✓ sheetDiff、✓ sliceSheet、✓ synthAudio、✓ synthMelody、✓ validateForgeSpec、✓ validateManifest、✓ wavInfo、✓ waveformImage |
 | `@neg/render-pixi` | 2/10：· DEFAULT_TILE_PALETTE、· ParticleViews、· PixiRenderer、· PixiRendererOptions、· RenderStats、· TextureStore、· TileLayerViews、· TilePalette、✓ VisualRegistry、✓ VisualSpec |
 <!-- neg:api:end -->

@@ -62,6 +62,21 @@ class FakeGain implements GainLike {
 }
 
 describe('WebAudio 桥', () => {
+  it('load 带采样率：与 AudioContext 不同就重采样（22050 → 48000 不再快 2.18 倍）；不带则当作 ctx 采样率', async () => {
+    const ctx = new FakeContext()
+    ctx.sampleRate = 48000
+    const audio = new WebAudio({ context: () => ctx })
+    audio.load('a', synthAudio({ seconds: 0.1, kind: 'sine', freq: 440, sampleRate: 22050 }), 22050) // unlock 前暂存
+    await audio.unlock()
+    const a = ctx.buffers.find((b) => Math.abs(b.duration - 0.1) < 1e-6)
+    expect(a).toBeDefined()
+    expect(a!.getChannelData(0).length).toBe(Math.round((0.1 * 22050 * 48000) / 22050))
+    audio.load('b', synthAudio({ seconds: 0.1, kind: 'sine', freq: 440, sampleRate: 48000 }))
+    expect(ctx.buffers.at(-1)!.getChannelData(0).length).toBe(4800)
+    audio.load('c', new Float32Array([1, 0.5, 0]), 48000)
+    expect(ctx.buffers.at(-1)!.getChannelData(0).length).toBe(3)
+  })
+
   it('unlock 建图（master → destination，sfx / music → master）；unlock 前 load 暂存、play 不发声', async () => {
     const ctx = new FakeContext()
     const audio = new WebAudio({ context: () => ctx, volume: { sfx: 0.25 }, muted: { music: true } })

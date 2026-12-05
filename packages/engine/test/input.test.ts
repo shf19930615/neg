@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUTTONS, InputManager, clonePartial, isEmptyInput, zeroInput, type PartialInput } from '../src/input/input'
+import { BUTTONS, InputManager, clonePartial, isEmptyInput, isIdleInput, zeroInput, type PartialInput } from '../src/input/input'
 
 describe('InputManager', () => {
   it('按钮：按住态持续，pressed / released 只在边沿那一 tick', () => {
@@ -82,9 +82,12 @@ describe('InputManager', () => {
     const z = zeroInput()
     expect(Object.keys(z.buttons)).toEqual([...BUTTONS])
     expect(isEmptyInput({})).toBe(true)
-    expect(isEmptyInput({ axes: { x: 0, y: 0 } })).toBe(true)
+    expect(isEmptyInput({ axes: { x: 0, y: 0 } })).toBe(false) // 提供了字段就要应用（0 是明确的"停"）
+    expect(isEmptyInput({ buttons: { a: false } })).toBe(false) // 松开是指令，不是空
     expect(isEmptyInput({ buttons: { a: true } })).toBe(false)
     expect(isEmptyInput({ pointers: [{ id: 1, x: 0, y: 0, down: true }] })).toBe(false)
+    expect(isEmptyInput({ pointers: [] })).toBe(false) // 清空指针也是动作
+    expect([isIdleInput({}), isIdleInput({ axes: { x: 0, y: 0 } }), isIdleInput({ buttons: { a: false } }), isIdleInput({ buttons: { a: true } }), isIdleInput({ axes: { x: 0.1 } }), isIdleInput({ pointers: [{ id: 1, x: 0, y: 0, down: false }] })]).toEqual([true, true, true, false, false, false])
     const p: PartialInput = { axes: { x: 1, y: 0 }, buttons: { a: true }, pointers: [{ id: 1, x: 1, y: 2, down: true }] }
     const c = clonePartial(p)
     expect(c).toEqual(p)

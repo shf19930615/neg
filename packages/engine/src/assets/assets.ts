@@ -116,9 +116,14 @@ export function getAlpha(buf: PixelBuffer, x: number, y: number): number {
 
 /** FNV-1a 32 位 → 8 位十六进制（同像素同哈希，与平台无关） */
 export function hashPixels(buf: PixelBuffer): string {
+  return hashBytes(buf.data)
+}
+
+/** FNV-1a 32 位 → 8 位十六进制（任意字节：文件清单的哈希用） */
+export function hashBytes(bytes: ArrayLike<number>): string {
   let h = 0x811c9dc5
-  for (let i = 0; i < buf.data.length; i++) {
-    h ^= buf.data[i]!
+  for (let i = 0; i < bytes.length; i++) {
+    h ^= bytes[i]!
     h = Math.imul(h, 0x01000193) >>> 0
   }
   return h.toString(16).padStart(8, '0')
@@ -278,9 +283,20 @@ export function atlasOverlaps(rects: ReadonlyArray<AtlasRect>): Array<[string, s
   return out
 }
 
+/** 按打包结果把源像素合成整张图集（表现层一次上传，再切子纹理；生成器落盘 atlas.png 也走这里） */
+export function composeAtlas(sources: ReadonlyMap<string, PixelBuffer>, atlas: Atlas): PixelBuffer {
+  const out = createPixels(atlas.w, atlas.h)
+  for (const r of atlas.rects) {
+    const src = sources.get(r.key)
+    if (!src) throw new Error(`composeAtlas: missing source ${r.key}`)
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) out.data.set(src.data.subarray((y * r.w + x) * 4, (y * r.w + x) * 4 + 4), ((r.y + y) * atlas.w + r.x + x) * 4)
+  }
+  return out
+}
+
 // ---------- 音频 ----------
 
-export type SynthKind = 'sine' | 'square' | 'saw' | 'noise'
+export type SynthKind = 'sine' | 'square' | 'saw' | 'triangle' | 'noise'
 
 export interface SynthOptions {
   seconds: number
@@ -318,6 +334,9 @@ export function synthAudio(opts: SynthOptions, rng?: Rng): Float32Array {
         // 相位偏移半周期：从 0 开始上升，避免开头的 DC 突跳（爆音）
         wave = 2 * ((opts.freq * t + 0.5) % 1) - 1
         break
+      case 'triangle':
+        wave = 4 * Math.abs(((opts.freq * t + 0.75) % 1) - 0.5) - 1
+        break
       default:
         wave = rng!.range(-1, 1)
     }
@@ -333,20 +352,38 @@ export interface AudioAnalysis {
   rms: number
   /** |s| ≥ 1 的样本数（> 0 = 削波） */
   clipped: number
+  /** rms 的分贝值（全静音 = -Infinity） */
+  rmsDb: number
+  /** |s| < 0.001 的样本占比（纯静音充时长会被预算拒绝） */
+  silenceRatio: number
+  /** 循环回绕跳变 |末样本 − 首样本| / peak（bgm 必须 < 0.1） */
+  loopSeamJump: number
 }
 
 export function analyzeAudio(samples: ArrayLike<number>, sampleRate: number): AudioAnalysis {
   let peak = 0
   let sum = 0
   let clipped = 0
+  let silent = 0
   for (let i = 0; i < samples.length; i++) {
     const s = Math.abs(samples[i]!)
     if (s > peak) peak = s
     if (s >= 1) clipped++
+    if (s < 0.001) silent++
     sum += s * s
   }
   const n = samples.length
-  return { samples: n, seconds: n / sampleRate, peak, rms: n ? Math.sqrt(sum / n) : 0, clipped }
+  const rms = n ? Math.sqrt(sum / n) : 0
+  return {
+    samples: n,
+    seconds: n / sampleRate,
+    peak,
+    rms,
+    clipped,
+    rmsDb: rms > 0 ? 20 * Math.log10(rms) : -Infinity,
+    silenceRatio: silent / n,
+    loopSeamJump: n > 1 && peak > 0 ? Math.abs(samples[n - 1]! - samples[0]!) / peak : 0,
+  }
 }
 
 /** WAV（PCM 16 位单声道）：44 字节头 + 采样 */

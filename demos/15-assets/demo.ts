@@ -1,23 +1,31 @@
 import {
-  MemoryStorage, PrefixStorage, Rng, Visual, analyzeAudio, atlasOverlaps, createPixels, defineScene, defineSystem, encodeWav, hashPixels, makePlaceholder,
-  packAtlas, setPixel, sliceSheet, synthAudio, validateManifest, wavInfo, type AtlasItem, type PixelBuffer, type StorageBridge, type SynthOptions, type World,
+  MemoryStorage, PrefixStorage, Rng, SilentAudio, Visual, analyzeAudio, atlasOverlaps, attachAudio, audioSystem, composeAtlas, defineScene, defineSystem, hashPixels, makePlaceholder, packAtlas,
+  requestBgm, requestSfx, runForge, sliceSheet, synthAudio, validateManifest,
+  type AtlasItem, type ForgeResult, type ForgeSpec, type PixelBuffer, type StorageBridge, type SynthOptions, type World,
 } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
 import type { ComponentDefBase } from '@neg/engine'
 import { bots } from './bots'
+import { generators } from './forge'
 import { probes } from './probes'
 import { view } from './view'
 import type { ManifestData, SoundsData, TuningData } from './content'
 
 /**
- * 15-assets —— 资产管线（无头可测的那一半）：
- * 清单校验（assets.json 故意带 3 个问题）→ 占位符（同 seed 同像素）→ 精灵表切片 → 货架打包图集 → 合成音效 + 分析 + WAV → 带前缀的存档。
- * 像素 / 样本 / 图集放 blackboard 私有键（表现层读取上传纹理）；计数与哈希镜像到公开键（进哈希）。
- * 浏览器壳把 `_storage` 换成 localStorage 包装 → 刷新后 visits / clicks 仍在。
+ * 15-assets —— 资产管线：
+ * 锻造（B9）：data/forge.yaml → runForge（生成 → 探针 → 预算 → PNG / WAV 字节 → 哈希清单 → 联系表 / 波形图），与 `neg assets gen` 同一份代码；
+ *   hero 由 forge.ts 的自定义生成器画（一个角色 = 一个生成器 = 一张图集），tiles / bg 用内置生成器，音效走 ege 配方。
+ * 清单校验（assets.json 故意带 3 个问题）→ 占位符（同 seed 同像素）→ 精灵表切片 → 货架打包 + 合成图集 → 合成音效 + 分析 + WAV → 带前缀的存档。
+ * 像素 / 样本 / 图集 / 锻造结果放 blackboard 私有键（表现层读取上传纹理）；计数镜像到公开键（进哈希）。
+ * 浏览器壳把 assets/ 里落盘的 PNG / WAV fetch 回来解码，对生成结果逐哈希核对（files N/N match），并用文件里的样本出声。
  */
 
 export function tuning(world: World): TuningData {
   return world.data.get<TuningData>('tuning')
+}
+
+export function forgeOf(world: World): ForgeResult {
+  return world.blackboard.get('_forge') as ForgeResult
 }
 
 interface SaveState {
@@ -52,32 +60,14 @@ export function touchStorage(world: World): void {
   world.blackboard.set('_save', s)
 }
 
-/** 帧调色板：每帧一个可区分的底色，中心一个白点 */
-function frameColor(i: number): number {
-  return (((0x30 + i * 12) & 0xff) << 16) | (((0x80 + i * 5) & 0xff) << 8) | ((0xc0 + i * 7) & 0xff)
-}
-
-function buildSheet(t: TuningData): PixelBuffer {
-  const { cols, rows, frame, margin, spacing } = t.sheet
-  const sheet = createPixels(margin * 2 + cols * frame + (cols - 1) * spacing, margin * 2 + rows * frame + (rows - 1) * spacing, 0x000000)
-  let i = 0
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++, i++) {
-      const x0 = margin + c * (frame + spacing)
-      const y0 = margin + r * (frame + spacing)
-      for (let y = 0; y < frame; y++) for (let x = 0; x < frame; x++) setPixel(sheet, x0 + x, y0 + y, frameColor(i))
-      setPixel(sheet, x0 + (frame >> 1), y0 + (frame >> 1), 0xffffff)
-    }
-  }
-  return sheet
-}
+const db = (v: number): string => `${v >= 0 ? '' : ''}${v.toFixed(1)} dB`
 
 export const scene = defineScene({
   name: '15-assets',
   systems: [
     defineSystem('sim', 'assetsView', (world) => {
       const st = world.blackboard.get('_row') as { frames: number[]; count: number }
-      const cur = Math.floor(world.tick / 10) % st.count
+      const cur = Math.floor(world.tick / 8) % st.count
       st.frames.forEach((id, i) => {
         const v = world.get(id, Visual)
         if (v) v.scale = i === cur ? 1.4 : 1
@@ -90,12 +80,23 @@ export const scene = defineScene({
       }
       world.blackboard.set('storageKeys', storageOf(world).keys?.().length ?? 0)
     }),
+    // 锻造出来的音效接入引擎：L0 只"请求"，audioSystem 决定交付（无头 = SilentAudio 日志，浏览器 = WebAudio）
+    defineSystem('sim', 'sfx', (world) => {
+      const inp = world.input
+      if (inp.pressed.a) requestSfx(world, 'jump')
+      if (inp.pressed.b) requestSfx(world, 'pickup')
+      if (inp.pressed.x) requestSfx(world, 'explosion')
+      if (inp.pressed.y) requestBgm(world, world.blackboard.get('bgm') === 'theme' ? null : 'theme')
+    }),
+    audioSystem(),
   ],
   setup(world) {
     const t = tuning(world)
     // 存档：内存存储 + 前缀（浏览器壳换成 localStorage 包装）
     world.blackboard.set('_storage', new PrefixStorage(new MemoryStorage(), t.storage.prefix))
     touchStorage(world)
+    attachAudio(world, new SilentAudio())
+    const pixels = new Map<string, PixelBuffer>()
     // 清单校验：assets.json 带 3 个预置问题；assets.fixed.json 是修好的版本
     const manifest = world.data.get<ManifestData>('assets')
     const files = world.data.get<string[]>('files')
@@ -104,7 +105,6 @@ export const scene = defineScene({
     world.blackboard.set('manifestIssues', issues.map((i) => `${i.kind}:${i.key}`))
     world.blackboard.set('fixedIssues', fixed.length)
     // 占位符
-    const pixels = new Map<string, PixelBuffer>()
     const hashes: Record<string, string> = {}
     t.placeholders.forEach((spec, i) => {
       const buf = makePlaceholder(spec, new Rng(t.seed + i))
@@ -114,29 +114,44 @@ export const scene = defineScene({
     })
     world.blackboard.set('placeholderHashes', hashes)
     world.blackboard.set('placeholderCount', t.placeholders.length)
-    // 精灵表 → 帧
-    const sheet = buildSheet(t)
-    pixels.set('sheet', sheet)
-    const frames = sliceSheet(sheet, t.sheet.frame, t.sheet.frame, { margin: t.sheet.margin, spacing: t.sheet.spacing })
-    world.blackboard.set('_frames', frames)
-    world.blackboard.set('frameHashes', frames.map(hashPixels))
-    world.blackboard.set('frameCount', frames.length)
-    const row = frames.map((f, i) => {
-      pixels.set(`frame_${i}`, f)
-      return world.spawnFrom('sprite', { Position: { x: t.layout.frames.x + i * t.layout.frames.gap, y: t.layout.frames.y }, Visual: { key: `frame_${i}` } })
+    // 锻造：forge.yaml → 生成 → 探针 → 预算（neg assets gen 落盘的就是这份输出）
+    const forge = runForge(world.data.get<ForgeSpec>('forge')!, { imageGens: generators, review: false })
+    world.blackboard.set('_forge', forge)
+    world.blackboard.set('forgeAssets', forge.images.length + forge.audio.length)
+    world.blackboard.set('forgeIssues', forge.issues.length)
+    const heroSpec = forge.spec.images.find((s) => s.key === 'hero')!
+    const hero = forge.images.find((i) => i.key === 'hero')!
+    const heroFrames = sliceSheet(hero.buf, heroSpec.w, heroSpec.h)
+    world.blackboard.set('_heroFrames', heroFrames)
+    world.blackboard.set('heroHash', hero.hash)
+    world.blackboard.set('heroPalette', hero.probe.paletteSize)
+    world.blackboard.set('heroAlpha', Math.round(hero.probe.alphaRatio * 100) / 100)
+    world.blackboard.set('heroMinDiff', Math.min(...hero.probe.frameDiffs))
+    world.blackboard.set('frameCount', heroFrames.length)
+    const row = heroFrames.map((f, i) => {
+      pixels.set(`hero_${i}`, f)
+      return world.spawnFrom('sprite', { Position: { x: t.layout.hero.x + i * t.layout.hero.gap, y: t.layout.hero.y }, Visual: { key: `hero_${i}` } })
     })
-    world.blackboard.set('_row', { frames: row, count: frames.length })
-    world.blackboard.set('_pixels', pixels)
-    // 图集：帧 + 占位符 → 货架打包 → 合成整张图集像素（表现层一次上传，再切子纹理）
-    const items: AtlasItem[] = [...frames.map((_f, i) => ({ key: `frame_${i}`, w: t.sheet.frame, h: t.sheet.frame })), ...t.placeholders.map((p) => ({ key: p.key, w: p.w, h: p.h }))]
+    world.blackboard.set('_row', { frames: row, count: heroFrames.length })
+    for (const key of ['tiles', 'bg']) {
+      const img = forge.images.find((i) => i.key === key)!
+      pixels.set(key, img.buf)
+      const w = key === 'tiles' ? 96 : 32
+      world.spawnFrom('sprite', { Position: { x: t.layout.tiles.x + (key === 'tiles' ? w / 2 : 96 + 12 + w / 2), y: t.layout.tiles.y + w / 2 }, Visual: { key } })
+    }
+    const tiles = forge.images.find((i) => i.key === 'tiles')!
+    world.blackboard.set('tilesPalette', tiles.probe.paletteSize)
+    // 图集：hero 帧 + 占位符 + tiles + bg → 货架打包 → 合成整张图集像素（表现层一次上传，再切子纹理）
+    const items: AtlasItem[] = [
+      ...heroFrames.map((_f, i) => ({ key: `hero_${i}`, w: heroSpec.w, h: heroSpec.h })),
+      ...t.placeholders.map((p) => ({ key: p.key, w: p.w, h: p.h })),
+      { key: 'tiles', w: tiles.w, h: tiles.h },
+      { key: 'bg', w: 32, h: 32 },
+    ]
     const atlas = packAtlas(items, { maxW: t.atlas.maxW, maxH: t.atlas.maxH, padding: t.atlas.padding })
     world.blackboard.set('_atlas', atlas)
     const overlaps = atlasOverlaps(atlas.rects)
-    const atlasBuf = createPixels(atlas.w, atlas.h)
-    for (const r of atlas.rects) {
-      const src = pixels.get(r.key)!
-      for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) atlasBuf.data.set(src.data.subarray((y * r.w + x) * 4, (y * r.w + x) * 4 + 4), ((r.y + y) * atlas.w + r.x + x) * 4)
-    }
+    const atlasBuf = composeAtlas(pixels, atlas)
     pixels.set('atlas', atlasBuf)
     world.blackboard.set('atlasBytes', atlasBuf.data.length)
     world.blackboard.set('atlasW', atlas.w)
@@ -148,7 +163,17 @@ export const scene = defineScene({
     const ay = t.layout.atlas.y
     world.spawnFrom('box', { Position: { x: ax + atlas.w / 2, y: ay + atlas.h / 2 }, Visual: { key: 'atlasBg' }, UiRect: { interactive: false, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: atlas.w, h: atlas.h, disabled: false } })
     for (const r of atlas.rects) world.spawnFrom('sprite', { Position: { x: ax + r.x + r.w / 2, y: ay + r.y + r.h / 2 }, Visual: { key: r.key, z: 2 } })
-    // 合成音效：分析 + WAV
+    world.blackboard.set('_pixels', pixels)
+    // 音频指标镜像（HUD / 约束）
+    const audioDb: Record<string, number> = {}
+    const audioSeam: Record<string, number> = {}
+    for (const a of forge.audio) {
+      audioDb[a.key] = Math.round(a.probe.rmsDb * 10) / 10
+      audioSeam[a.key] = Math.round(a.probe.loopSeamJump * 1000) / 1000
+    }
+    world.blackboard.set('audioDb', audioDb)
+    world.blackboard.set('audioSeam', audioSeam)
+    // 运行时合成音效（sounds.yaml）：分析 + WAV
     const sounds = world.data.get<SoundsData>('sounds')
     const stats: Record<string, { peak: number; clipped: number; seconds: number }> = {}
     const samples = new Map<string, Float32Array>()
@@ -160,19 +185,19 @@ export const scene = defineScene({
     }
     world.blackboard.set('_samples', samples)
     world.blackboard.set('audioStats', stats)
-    const wav = encodeWav(synthAudio({ kind: 'sine', freq: 440, seconds: 0.25, sampleRate: t.wav.sampleRate }), t.wav.sampleRate)
-    const info = wavInfo(wav)
-    world.blackboard.set('_wav', wav)
+    const wav = forge.audio[0]!.wav
     world.blackboard.set('wavBytes', wav.length)
-    world.blackboard.set('wavSampleRate', info.sampleRate)
-    world.blackboard.set('wavBits', info.bits)
+    world.blackboard.set('wavSampleRate', forge.audio[0]!.sampleRate)
     // 标签
     label(world, `manifest: ${issues.length} issues (fixed: ${fixed.length})`, t.layout.placeholders.y - 24, 0xfbbf24)
-    label(world, `placeholders seed ${t.seed}: ${Object.values(hashes).map((h) => h.slice(0, 4)).join(' ')}`, t.layout.placeholders.y + 28, 0xcbd5e1)
-    label(world, `sheet ${t.sheet.cols}×${t.sheet.rows} → ${frames.length} frames`, t.layout.frames.y - 22, 0xcbd5e1)
-    label(world, `atlas ${atlas.w}×${atlas.h}: ${atlas.rects.length} rects, ${overlaps.length} overlaps, overflow ${atlas.overflow.length}`, ay - 16, 0xcbd5e1)
-    label(world, `synth peaks: ${Object.entries(stats).map(([k, v]) => `${k} ${v.peak.toFixed(2)}`).join('  ')}`, 230, 0xcbd5e1)
-    label(world, `wav ${wav.length} B · ${info.sampleRate} Hz · ${info.bits} bit`, 276, 0xcbd5e1)
+    label(world, `forge seed ${forge.spec.seed}: ${forge.images.length + forge.audio.length} assets · ${forge.issues.length} budget issues`, 160, 0xfbbf24)
+    label(world, `hero ${hero.w}×${hero.h}×${hero.frames}: alpha ${world.blackboard.get('heroAlpha')} · palette ${hero.probe.paletteSize} · frame diffs ≥ ${world.blackboard.get('heroMinDiff')}`, 174, 0xcbd5e1)
+    label(world, `tiles palette ${tiles.probe.paletteSize} · bg palette ${forge.images.find((i) => i.key === 'bg')!.probe.paletteSize} · atlas ${atlas.w}×${atlas.h}: ${atlas.rects.length} rects, ${overlaps.length} overlaps`, 188, 0xcbd5e1)
+    label(world, `forged audio rms: ${forge.audio.map((a) => `${a.key} ${db(audioDb[a.key]!)}`).join('  ')}`, 202, 0xcbd5e1)
+    label(world, `theme seam ${audioSeam['theme']} · jump.wav ${wav.length} B @ ${forge.audio[0]!.sampleRate} Hz`, 216, 0xcbd5e1)
+    label(world, `placeholders seed ${t.seed}: ${Object.values(hashes).map((h) => h.slice(0, 4)).join(' ')}`, 230, 0xcbd5e1)
+    label(world, `synth peaks: ${Object.entries(stats).map(([k, v]) => `${k} ${v.peak.toFixed(2)}`).join('  ')}`, 244, 0xcbd5e1)
+    label(world, `a jump · b pickup · x explosion · y bgm · a 也记一次点击（存档）`, 258, 0x94a3b8)
   },
 })
 
@@ -180,7 +205,7 @@ function label(world: World, text: string, y: number, color: number): void {
   world.spawnFrom('label', { Position: { x: 8, y }, Text: { text, size: 10, color, dx: 0, dy: 0 } })
 }
 
-/** 像素读取（探针 / 壳）：占位符 + 精灵表 + 帧 */
+/** 像素读取（探针 / 壳）：占位符 + hero 帧 + tiles / bg + 图集 */
 export function pixelsOf(world: World, key: string): PixelBuffer | undefined {
   return (world.blackboard.get('_pixels') as Map<string, PixelBuffer>).get(key)
 }
@@ -189,7 +214,7 @@ export const components: ComponentDefBase[] = [] // Text / UiRect 是内置组�
 
 export const demo: DemoDef = {
   id: '15-assets',
-  title: 'Assets：清单校验 / 占位符 / 图集 / 合成音效 / 存储',
+  title: 'Assets：资产锻造（forge.yaml → PNG / WAV）/ 清单 / 图集 / 预算 / 存储',
   modules: ['assets', '@neg/render-pixi'],
   components,
   scene,
@@ -201,16 +226,19 @@ export const demo: DemoDef = {
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
   // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
   guide: {
-    shouldSee: ['三个占位符（棋盘 / 噪点 / 圆形精灵）', '16 帧轮播（当前帧放大）', '右下图集：全部帧 + 占位符打包在一起（带外框）', 'HUD：manifest issues / 占位符哈希 / 帧数 / 图集 / wav / visits'],
+    shouldSee: [
+      '第一行：三个占位符（棋盘 / 噪点 / 圆形精灵）',
+      '第二行：紫斗篷角色 6 帧（idle 2 + walk 4）轮播，当前帧放大 —— 这是 forge.ts 的字符画经 forge.yaml 生成的 hero.png',
+      '第三行：6×2 瓦片集 tiles.png（第二行内凹变体）+ 32×32 棋盘背景 bg.png',
+      '右侧：合成图集（hero 帧 + 占位符 + tiles + bg 货架打包，带外框）',
+      'HUD：forge 7 assets · 0 issues · files 7/7 match（浏览器把 assets/ 里的文件解码后对哈希）· 各音效 rms dB · theme 无缝',
+    ],
     try: [
-      {
-        do: '点「运行 5 个 probe」',
-        expect: '清单的 3 个预置问题被抓住、图集无重叠、合成音效无削波、存储往返',
-      },
-      {
-        do: '按空格（按钮 a）后刷新页面',
-        expect: 'HUD visits +1、clicks 保留（localStorage 前缀存储）',
-      },
+      { do: '按 空格(a) / X(b) / C(x)', expect: '分别播放锻造出的 jump / pickup / explosion（首次按键解锁音频）' },
+      { do: '按 V(y) 再按一次', expect: 'chiptune BGM theme 开始 / 停止（4 秒无缝循环，频率吸附）' },
+      { do: '按空格后刷新页面', expect: 'HUD visits +1、clicks 保留（localStorage 前缀存储）' },
+      { do: '点「运行 probe」', expect: 'PNG 往返 / 图像探针与预算 / 音频预算 / 清单延续 / 清单的 3 个预置问题 / 存储往返 全 ✓' },
+      { do: '终端：neg assets gen --demo 15-assets --pretty', expect: '7 个资产全 ✓ 并写出 assets/；改 forge.yaml 把 hero 的 paletteMax 改成 3 再跑 → 预算拒绝、一个文件都不写' },
     ],
   },
   simulate: { ticks: 600, runs: 5 },

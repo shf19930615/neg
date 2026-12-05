@@ -4,11 +4,11 @@ placeholders:
   - { key: phChecker, kind: checker, w: 24, h: 24, colors: [0x1e3a8a, 0x60a5fa], cell: 4 }
   - { key: phNoise, kind: noise, w: 24, h: 24, colors: [0x111827, 0x374151] }
   - { key: phSprite, kind: sprite, w: 24, h: 24, colors: [0x34d399, 0x065f46] }
-sheet: { cols: 4, rows: 4, frame: 16, margin: 1, spacing: 1 }   # 4×4 帧的精灵表 → 16 帧
-atlas: { maxW: 128, maxH: 128, padding: 1 }                       # 货架打包上限
+atlas: { maxW: 128, maxH: 128, padding: 1 }                       # 货架打包上限：hero 6 帧 + 3 占位符 + tiles + bg
 layout:
   placeholders: { x: 40, y: 40, gap: 36 }
-  frames: { x: 30, y: 110, gap: 18 }
-  atlas: { x: 265, y: 178 }
+  hero: { x: 36, y: 84, gap: 24 }                                 # 6 帧（当前帧放大 1.4）
+  tiles: { x: 32, y: 110 }                                        # tiles.png 96×32 + bg.png 32×32
+  atlas: { x: 252, y: 24 }                                        # 右侧：合成图集 1:1
 wav: { sampleRate: 11025 }
 storage: { prefix: '15-assets:' }

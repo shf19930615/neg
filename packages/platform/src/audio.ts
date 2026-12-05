@@ -1,4 +1,4 @@
-import type { AudioBridge, Bus } from '@neg/engine'
+import { resampleAudio, type AudioBridge, type Bus } from '@neg/engine'
 
 /**
  * WebAudio 桥：总线增益图（source → bus gain → master gain → destination）。
@@ -53,7 +53,7 @@ export class WebAudio implements AudioBridge {
   private master: GainLike | null = null
   private readonly gains = new Map<Bus, GainLike>()
   private readonly buffers = new Map<string, AudioBufferLike>()
-  private readonly pending = new Map<string, Float32Array>()
+  private readonly pending = new Map<string, { samples: Float32Array; sampleRate?: number }>()
   private readonly volume: Record<Bus, number> = { master: 1, sfx: 0.8, music: 0.5 }
   private readonly muted: Record<Bus, boolean> = { master: false, sfx: false, music: false }
   private bgmSource: AudioBufferSourceLike | null = null
@@ -101,7 +101,7 @@ export class WebAudio implements AudioBridge {
         this.gains.set(bus, g)
       }
       this.applyGains()
-      for (const [key, samples] of this.pending) this.register(key, samples)
+      for (const [key, p] of this.pending) this.register(key, p.samples, p.sampleRate)
       this.pending.clear()
     }
     if (this.ctx.state === 'suspended') {
@@ -114,19 +114,24 @@ export class WebAudio implements AudioBridge {
     return this.ready
   }
 
-  /** 注册一段单声道样本（L0 synthAudio 的输出，或平台解码结果）。unlock 前调用会暂存。 */
-  load(key: string, samples: Float32Array): void {
+  /**
+   * 注册一段单声道样本（L0 synthAudio 的输出，或 WAV 解码结果）。unlock 前调用会暂存。
+   * sampleRate = 样本的真实采样率；与 AudioContext 不同时线性重采样 —— 不传则当作已是 ctx 采样率
+   * （曾不传：22050 Hz 合成的音效按 48000 播，快了 2.18 倍）。
+   */
+  load(key: string, samples: Float32Array, sampleRate?: number): void {
     if (!this.ctx) {
-      this.pending.set(key, samples)
+      this.pending.set(key, { samples, sampleRate })
       return
     }
-    this.register(key, samples)
+    this.register(key, samples, sampleRate)
   }
 
-  private register(key: string, samples: Float32Array): void {
+  private register(key: string, samples: Float32Array, sampleRate?: number): void {
     const ctx = this.ctx!
-    const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate)
-    buf.getChannelData(0).set(samples)
+    const data = sampleRate !== undefined && sampleRate !== ctx.sampleRate ? resampleAudio(samples, sampleRate, ctx.sampleRate) : samples
+    const buf = ctx.createBuffer(1, data.length, ctx.sampleRate)
+    buf.getChannelData(0).set(data)
     this.buffers.set(key, buf)
   }
 

@@ -67,8 +67,9 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 
 ## 7. 工具层
 
-- **CLI `neg`**：list / run / inspect / replay / probe / simulate / validate / coverage / screenshot / visual-diff / dev。所有输出单行 JSON；出错 stderr `{error}` 退出 1。
-- **MCP `neg_*`**：Claude Code 原生调用。`neg_session_*` 维持活 World：open → input → step → inspect → snapshot → step → restore = 文本化调试器。`neg_screenshot` 直接返回 PNG。`neg_docs` 读 `docs/ENGINE_API.md` 的 `## ` 章节。
+- **CLI `neg`**：list / run / inspect / replay / probe / simulate / validate / coverage / screenshot / visual-diff / assets / dev。所有输出单行 JSON；出错 stderr `{error}` 退出 1。
+- **MCP `neg_*`**：Claude Code 原生调用。`neg_session_*` 维持活 World：open → input → step → inspect → snapshot → step → restore = 文本化调试器。`neg_screenshot` 直接返回 PNG；`neg_assets` 返回资产摘要 + 联系表 / 波形图。`neg_docs` 读 `docs/ENGINE_API.md` 的 `## ` 章节。
+- **资产锻造（B9）**：`data/forge.yaml`（生成器 + 参数 + seed + 预算）→ `neg assets gen`（core-api `generateAssets`：runForge → 延续门禁 → 落盘 PNG / WAV / manifest.json，目检图到 `reports/assets/`）；`neg assets check`（`checkAssets`：文件 ↔ 清单 ↔ 生成器）。生成器是 L0 代码（内置 placeholder / frames / tileset 与 ege 配方音效；项目在 `forge.ts` 里扩展）。有问题一个文件都不写。
 - **设计约束**：`defineConstraints(name, c => c('ticks_p50', {bot}).between(a,b))` → `neg validate` 逐条 pass/fail，并标记不可证伪规则（阈值超出 `maxTicks`）。
 - **报告**：`reports/<demo>-<stamp>.simulate.{json,md}` / `.validate.md`；`latestReport` 按前缀取最新；测试必须用临时 root（硬规则 14）。
 
@@ -84,6 +85,7 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | **B5 ✓** | tilemap（Tiled 解析、贪心合并碰撞、瓦片动画、可见范围、TileLayer 组件）/ camera（跟随、钳位、世界↔屏幕、优先级；多相机合成属表现层未实现）/ tween（31 缓动、sequence/parallel、repeat/yoyo） | `08-tilemap` `09-camera` `10-tween` |
 | **B6 ✓** | animation（Clip / Animator、帧边界容差、anim:end 一次）/ particles（SoA ParticleSim、预设、rate 累计器、隔离 rng 流、configOf 记忆化）/ render（Text 组件、buildFrame 剔除·排序·统计）；render-pixi 用 buildFrame 驱动、PIXI.Text、ParticleViews | `11-animation` `12-particles` `13-render` |
 | **B7 ✓** | audio（BUSES / AudioSink / SilentAudio 日志 / audioSystem：手势解锁·音量·静音·计数进哈希）/ assets（validateManifest 6 类问题、PixelBuffer、makePlaceholder、sliceSheet、packAtlas、synthAudio·analyzeAudio·encodeWav、MemoryStorage·PrefixStorage）；platform `WebAudio` 桥（假上下文可测）；render-pixi `fromPixels` + `refresh()`；loadProject 现在用 content.ts 的 schema 校验数据 | `14-audio` `15-assets` |
+| **B9 ✓** | 资产锻造：L0 PNG 编解码（零依赖 deflate / inflate、逐行滤波）、图像探针 / 预算 / 联系表 / 延续比对、波形图、音序合成（滑频 / 频率吸附无缝循环 / 混音 / 归一 / 低通 / 重采样）、WAV 解码、ForgeSpec → runForge / 清单 / diff；core-api `generateAssets / checkAssets`、`loadProject` 读 forge.ts；CLI `neg assets`、MCP `neg_assets`；`/asset` 技能。顺手修掉：bot 的松开被 isEmptyInput 吞掉、WebAudio 不重采样（快 2.18 倍） | `15-assets`（重做） |
 | **B8 ✓** | `99-showcase` 太空射击（全部模块集成；UI 面板 / 碰撞 / 相机变焦 / 动画 / 粒子 / 音频 / 占位符 / 四份 yaml；壳里 tween 驱动震屏）；`design/constraints.ts` 区间来自 20 局报告；`docs/WORKFLOW.md`；6 个 skill（design / build / playtest / balance / review / ship）；loadProject 读取 content.ts schema 与 design/constraints.ts | `99-showcase` |
 
 每批闸门：`pnpm check`（typecheck + lint + 测试 + 反证）、`neg probe --all`、`neg coverage` 100%、`neg screenshot --all` + `visual-diff`、有约束的 demo `neg simulate` + `validate` 全绿。
@@ -125,6 +127,10 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | demo.ts import 了 design/constraints.ts（依赖 core-api）→ 浏览器包炸 "Invalid or unexpected token" | neg B8 | 逻辑层只 import type core-api；约束文件由 loadProject 按约定路径读取 |
 | 道具落在玩家头上 → 站桩 bot 70% 活满 5 分钟；dart 追踪 1.4/s → 所有 bot 20 s 内死 | neg B8 | 平衡闭环用三种 bot 的 ticks_p50 定位"太容易 / 太难"；调 yaml 不调区间（/balance 技能记录了两次迭代） |
 | UiRect 用 ax/ay 锚点布局、与 Position 无关 → 控件全叠在 root 中心，脚本化点击落空 | neg B8 | ox/oy = 控件中心 − root 中心；probe 必含一次 UI 点击 / 拖动 |
+| `isEmptyInput` 把"没有按住"（按钮 false / 轴 0）当成"空输入"，三处跑 bot 的循环据此跳过 setInput → bot 的松开被吞、按钮一直按住（15-assets clicker 600 tick 只响 1 次；07 jumper 变成满跳；14 drummer 鼓点只剩 1 次）；约束区间曾经是按这个 bug 的报告写的 | neg B9 | `isEmptyInput` = 没提供字段（给了就应用），`isIdleInput` = 没有按住；PartialInput 里 false / 0 是指令不是空；受影响的约束按修复后的报告重新推导（note 写明） |
+| `WebAudio.load(key, samples)` 按 AudioContext 采样率 createBuffer，而 L0 合成默认 22050 → 音效快 2.18 倍，没人发现（指标只数播放次数） | neg B9 | `load(key, samples, sampleRate)` 不同就 `resampleAudio`；平台测试断言缓冲长度 |
+| 波形图按列 min→max 画线：短音效每列只有 3 个样本，方波平台画成空心轮廓，AI 目检会误读 | neg B9 | 从中线向上下填充到 max / min（看图这一步真的用眼睛看过一遍） |
+| synthMelody 先推进相位再取样 → 整段比 `sin(2πft)` 超前一个样本（吸附测试抓到） | neg B9 | 先取样再推进；频率吸附用哈希相等的精确断言而不是听感 |
 
 ## 10. 与计划书的偏差（全部已声明，合同见 `docs/api.plan.json`）
 
@@ -149,4 +155,4 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 
 ## 11. 已知风险
 
-PixiJS `Text` 依赖 canvas 栅格化（微信需 weapp-adapter）；多相机需 GL viewport/scissor（SwiftShader 下可能回退 RenderTexture）；跨运行时哈希不保证；Playwright Chromium 用缓存回退 + `NEG_CHROMIUM_PATH`；tween/粒子不进哈希（流隔离，文档写明）。
+PixiJS `Text` 依赖 canvas 栅格化（微信需 weapp-adapter）；多相机需 GL viewport/scissor（SwiftShader 下可能回退 RenderTexture）；跨运行时哈希不保证；Playwright Chromium 用缓存回退 + `NEG_CHROMIUM_PATH`；tween/粒子不进哈希（流隔离，文档写明）；PNG 解码只支持 8 位 RGBA / RGB 非隔行（调色板型 / 16 位 PNG 抛错，用外部工具转），deflate 只用定长哈夫曼（压缩比低于 zlib 约 10–20%，换取 L0 零依赖）；forge 产物是文件，改生成器 / seed 后必须重新 gen 并提交（`neg assets check` 门禁）。

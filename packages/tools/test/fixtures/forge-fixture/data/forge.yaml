@@ -1,0 +1,6 @@
+# 夹具：预算故意不过（frames 生成器 3 帧各有底色 + 共用白点 = 4 色 > paletteMax 2）→ neg assets gen 必须红且一个文件都不写
+version: 1
+seed: 3
+images:
+  - { key: bad, file: bad.png, generator: frames, w: 8, h: 8, frames: 3, budget: { alphaMin: 0, paletteMax: 2 } }
+audio: []

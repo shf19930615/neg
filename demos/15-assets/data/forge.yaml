@@ -1,0 +1,39 @@
+# 资产生成规格（neg assets gen --demo 15-assets）：每个资产 = 生成器 + 参数 + 预算；seed 决定一切随机
+# 产物：assets/<file>（PNG / WAV，提交进仓库）+ assets/manifest.json（哈希清单）；联系表 / 波形图在 reports/assets/15-assets/
+version: 1
+seed: 7
+sampleRate: 22050          # ege 正典：小体积 16 位单声道
+images:
+  - key: hero              # 自定义生成器（forge.ts）：一个角色 = 一个生成器 = 一张图集
+    file: hero.png
+    generator: hero
+    w: 16
+    h: 16
+    frames: 6              # idle 2 帧 + walk 4 帧，横排
+    keepFrames: 2          # 延续门禁：前 2 帧（idle）不许被改动
+    params: { cloak: 0x7c3aed, cloakDark: 0x5b21b6, skin: 0xfcd9a8, eye: 0x1f2937, boots: 0x374151 }
+    budget: { paletteMax: 8 }                    # 默认 alphaRatio ∈ [0.1, 0.9]、帧帧有别
+  - key: tiles             # 内置 tileset：6×2 格，铺满型（无透明）
+    file: tiles.png
+    generator: tileset
+    w: 16
+    h: 16
+    params: { cols: 6, rows: 2 }
+    budget: { alphaMin: 0 }                       # 铺满型必须显式声明，否则默认预算会拒绝"几乎不透明"
+  - key: bg                 # 内置 placeholder：棋盘背景
+    file: bg.png
+    generator: placeholder
+    w: 32
+    h: 32
+    params: { kind: checker, colors: [0x1e293b, 0x334155], cell: 8 }
+    budget: { alphaMin: 0, paletteMax: 2 }
+audio:
+  - { key: jump, file: jump.wav, generator: jump, seconds: 0.15 }        # 方波 300→900 Hz
+  - { key: pickup, file: pickup.wav, generator: pickup, seconds: 0.2 }   # 正弦 880→1320 双音
+  - { key: explosion, file: explosion.wav, generator: explosion, seconds: 0.4 }  # 噪声 + 低通
+  - key: theme             # chiptune BGM：频率吸附 → 无缝循环；bgm 预算（rmsDb −23~−12、silence < 0.1、seam < 0.1）
+    file: theme.wav
+    generator: bgm
+    seconds: 4
+    loop: true
+    budget: { maxBytes: 200000 }

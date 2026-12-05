@@ -261,7 +261,7 @@ requestSfx(world, key, bus = 'sfx')               // 入队；audioSystem 在本
 requestBgm(world, key | null)                     // null = 停；同 key 不重复交付
 audioSystem({ autoUnlock? }): System               // 放 systems 最后：首次按钮 / 指针按下解锁；有效音量 0 或未解锁 → 丢弃
 // 公开键（进哈希 / 快照）：audioPlayed audioDropped bgm audioUnlocked audioVolume audioMuted；私有键 _audio（sink / 队列）
-// 浏览器壳：ready 后 setAudioSink(world, platform.audio) 并 platform.audio.load(key, synthAudio(spec))
+// 浏览器壳：ready 后 setAudioBridge(world, platform.audio) 并 platform.audio.load(key, synthAudio(spec), 22050)（必须给采样率：AudioContext 通常 48000，不重采样会快 2.18 倍）
 ```
 
 ## assets 资产 assets
@@ -280,6 +280,32 @@ analyzeAudio(samples, sampleRate): { samples; seconds; peak; rms; clipped }    /
 encodeWav(samples, sampleRate): Uint8Array          wavInfo(bytes): { sampleRate; channels; bits; dataBytes }   // PCM 16 位单声道
 interface StorageBridge { get  set  remove  keys?() }   // L0 权威定义；platform 重导出
 class MemoryStorage { get set remove keys() size clear() }   class PrefixStorage(inner, prefix) { get set remove keys() }   // 键前缀隔离；inner 无 keys → []
+// ---- 锻造管线（B9，ege forge 的流程移植到 L0）----
+crc32(bytes)   encodePng(buf): Uint8Array   decodePng(bytes): PixelBuffer   // 零依赖：逐行滤波 0–4 + 定长哈夫曼 LZ77；解码支持 stored / fixed / dynamic，校验每块 CRC
+deflateZlib(bytes)   inflateZlib(bytes)     // 通用 zlib（stored / fixed / dynamic）
+hashBytes(bytes)     // = hashPixels(data)：文件清单的哈希
+probeImage(buf, { frameW? }): { w; h; alphaRatio; paletteSize; frameDiffs; bbox }     // 透明 = alpha < 128；frameDiffs = 相邻帧差异比例
+checkImageBudget(probe, { alphaMin = 0.1; alphaMax = 0.9; paletteMax = 32; frameDiffMin; maxBytes }?, bytes?): string[]   // 空 = 通过；铺满型写 alphaMin: 0
+contactSheet(bufs, { scale = 4; cols = 5; labels = true }): PixelBuffer   // 棋盘底 + 最近邻放大 + 序号；≤ 1100px 否则抛错
+sheetDiff(old, new, { frameW; frames }): { perFrame; allIdentical }        // 延续比对：旧帧逐像素不变
+composeAtlas(sources: Map<key, PixelBuffer>, atlas): PixelBuffer           // 按打包结果合成整张图集
+// 音频
+synthMelody(notes: { freq; seconds; kind; volume?; slideTo?; decay? }[], { sampleRate?; loopSeconds?; attack?; release? }, rng?): Float32Array
+//   loopSeconds → 频率吸附到 1/loop 的整数倍（无缝循环）；首尾包络归零；noise 需要 rng
+mixAudio(tracks, gains?)   normalizeAudio(samples, peak = 0.8)   filterLowpass(samples, a)   resampleAudio(samples, from, to)   // 线性插值（WebAudio 用）
+decodeWav(bytes): { info: WavInfo; samples: Float32Array; data: Uint8Array }   // 按块遍历；data = PCM 字节（哈希用）
+AUDIO_BUDGETS { sfx; bgm }   checkAudioBudget(analysis, budget = sfx, bytes?): string[]
+//   peakMax 0.98；rmsDb sfx −18~−6 / bgm −23~−12；silenceMax 0.30 / 0.10；loopSeamMax bgm 0.1；seconds ±20% / ±10%
+waveformImage(samples, { width = 1024; height = 640 }): PixelBuffer   // 上 2/3 波形（中线填充）+ 下 1/3 频谱（64 对数频带）
+// 规格 → 产物
+interface ForgeSpec { version: 1; seed; sampleRate?; images: ImageAssetSpec[]; audio: AudioAssetSpec[] }
+interface ImageAssetSpec { key; file; generator; w; h; frames?; params?; budget?: ImageBudget; keepFrames? }   // frames > 1 = 横排精灵表；keepFrames = 延续门禁
+interface AudioAssetSpec { key; file; generator; seconds; loop?; role?: 'sfx' | 'bgm'; params?; budget? }
+type ImageGen = ({ spec, rng }) => PixelBuffer      type AudioGen = ({ spec, rng, sampleRate }) => Float32Array
+FORGE_GENERATORS { placeholder; frames; tileset }   AUDIO_GENERATORS { jump; pickup; explosion; hurt; bgm }   makeSheet(frames)   forgeRng(seed, key)
+validateForgeSpec(spec): string[]     runForge(spec, { imageGens?; audioGens?; review? }): ForgeResult   // 生成 → 探针 → 预算 → PNG / WAV 字节 → 哈希 → 清单 / 联系表 / 波形图
+//   ForgeResult { images: GeneratedImage[]; audio: GeneratedAudio[]; manifest: ForgeManifest; ok; issues }   任何问题都进 issues（不抛错）
+diffManifests(previous, next): { added; changed; removed; unchanged }     checkForgeManifest(manifest, files: { key; hash; bytes }[]): string[]
 ```
 
 ## world 世界 world
@@ -329,7 +355,7 @@ interface Platform { env; input; storage; audio; analytics; lifecycle; requestAn
 interface InputBridge { sample(): PartialInput  releaseAll() }
 interface StorageBridge { get  set  remove }
 interface AudioBridge { play(key, bus?)  bgm(key|null)  setVolume(bus, v)  mute(bus, m) }
-class WebAudio implements AudioBridge { constructor({ context?, volume?, muted? })  unlock(): Promise<boolean>（用户手势里调）  load(key, samples)  play(key, bus)  bgm(key|null)  setVolume  mute  ready  state  played  keys()  destroy() }
+class WebAudio implements AudioBridge { constructor({ context?, volume?, muted? })  unlock(): Promise<boolean>（用户手势里调）  load(key, samples, sampleRate?)（与 ctx 不同就线性重采样）  play(key, bus)  bgm(key|null)  setVolume  mute  ready  state  played  keys()  destroy() }
   // 增益图 source → bus gain → master gain → destination；unlock 前 load 暂存；音量 0 / 静音 / 未解锁不建源。WebPlatform 在首次 keydown / pointerdown 自动 unlock
 interface AnalyticsBridge { event(name, params?) }   interface LifecycleBridge { onHide(cb)  onShow(cb) }
 interface Renderer { init(canvas)  sync(world, alpha)  resize(w, h)  destroy() }
@@ -375,11 +401,13 @@ negContent({ schemas? | schemasFor?(file), dataDir? }): Plugin   // *.yaml → �
 
 ```ts
 loadProject(dir): Promise<Project>   reloadProject(p)   getScene(p, name)   defaultSceneKey(p)
-// 配置：package.json#neg → neg.json → 默认（demo.ts / src/scenes/index.ts / src/bots/index.ts / src/content.ts / design/constraints.ts / data）
-interface Project { dir; name; kind:'demo'|'game'; config; scenes; bots; content; schemas; constraints; demo; version }
+// 配置：package.json#neg → neg.json → 默认（demo.ts / src/scenes/index.ts / src/bots/index.ts / src/content.ts / design/constraints.ts / forge.ts / data）
+interface Project { dir; name; kind:'demo'|'game'; config; scenes; bots; content; schemas; constraints; forge: { images; audio } | null（forge.ts 的 generators / audioGenerators）; demo; version }
 runHeadless({ scene, seed?, ticks, bot?, hashEvery?, record?, stopWhen?, eventTail?, data?, onWorld? }): RunResult
 replayRecord(scene, record, { stopAtDivergence?, data? }): ReplayResult
-interface Bot { name; skill?; selfTag?; decide(world, self, ctx): PartialInput; reset? }   // PartialInput 合并语义：省略的字段保持上一次（要松开显式给 0 / false）
+interface Bot { name; skill?; selfTag?; decide(world, self, ctx): PartialInput; reset? }   // PartialInput 合并语义：省略的字段保持上一次；给了字段就一定应用（false / 0 是指令）—— isEmptyInput 只看有没有字段，isIdleInput 才看有没有按住
+generateAssets(project, { outDir?; reviewDir?; force? }): GenResult   // runForge → 延续门禁（keepFrames）→ 写 PNG / WAV / manifest.json / 联系表与波形图；有问题默认不写
+checkAssets(project, { outDir? }): CheckResult   // 读文件解码 → 对清单哈希 → 重跑生成器对文件 → 预算；多余文件也列出
 simulate({ scene, bots, botNames, runs?, ticks?, seedStart?, data? }): SimulateResult   summarize(runs)
 defineConstraints(name, c => ...)   validateConstraints(constraints, result): ValidationResult（含 unfalsifiable）
 // 规则带 bot = 只看该序列；不带 bot = 对该指标的每个 bot 序列都必须成立（场景级不变量）；没有该指标的序列不参与
@@ -407,6 +435,8 @@ neg validate --all                                                  每个有 co
 neg coverage [--write]                                               退出码 1 = 未达 100% / 计划缺项 / 有 bots 无 constraints；--write 同时写 api.json 与 README 的 API 覆盖表
 neg screenshot [--demo <id> | --all] [--tick] [--bot] [--seed] [--out]   健康：无 JS 错误、色数 ≥ 8 且墨水比 ≥ 0.5%、demo.screenshot.budget（Pixi batches / visible）；不健康退出码 1
 neg visual-diff --demo <id> [--update]                              先过健康检查再比对基线
+neg assets gen [--demo|--project] [--out dir] [--review-dir dir] [--no-review] [--force]   data/forge.yaml → assets/*.png|wav + manifest.json；目检图默认 reports/assets/<id>/；有问题退出码 1 且不写
+neg assets check [--demo|--project] [--out dir]                 文件 ↔ 清单 ↔ 生成器；exit 1 = 被改过 / 没重新 gen / 预算回归
 neg dev [--port]
 ```
 
@@ -417,6 +447,7 @@ neg_list(kind, demo?, project?, scene?)      neg_docs(topic?)
 neg_run(demo|project, ticks, seed?, bot?, record?)   neg_inspect(sessionId | demo|project, tick, query, bot?)
 neg_replay(record | file)   neg_probe(demo | "all")   neg_simulate(bots, runs, ticks)   neg_validate(report?)
 neg_coverage(write?)   neg_screenshot(demo, tick?, bot?, seed?) → PNG   neg_visual_diff(demo, update?)
+neg_assets(action: gen | check, demo | project, force?)   // gen 返回 JSON 摘要 + 联系表 / 波形图（image）：先读 issues，ok 才看图
 neg_session_open(seed?, bot?) → sessionId   neg_session_step(ticks)   neg_session_input(buttons?, axes?, pointers?)
 neg_session_snapshot   neg_session_restore   neg_session_close
 ```

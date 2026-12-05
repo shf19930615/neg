@@ -3,8 +3,8 @@
   "modules": [
     "input"
   ],
-  "total": 24,
-  "covered": 24,
+  "total": 25,
+  "covered": 25,
   "exports": [
     {
       "module": "input",
@@ -189,6 +189,15 @@
     {
       "module": "input",
       "name": "isEmptyInput",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "isIdleInput",
       "kind": "value",
       "coveredIn": [
         "03-input"
