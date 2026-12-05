@@ -72,7 +72,7 @@
       "renamed": {
         "resolveUi": "uiSystem"
       },
-      "notes": "resolveUi 拆为 uiSystem(root)（pre：布局 + 分发 + 记录）与 uiEvents(world)（游戏系统消费）；事件 ui:down/up/tap/cancel。"
+      "notes": "resolveUi 拆为 uiSystem(root)（pre：布局 + 分发 + 记录）与 uiEvents(world)（游戏系统消费）；事件 ui:down/up/tap/cancel。 UiRect 没有 anchor 字段：锚点是 ax/ay（0..1 相对 root）+ ox/oy 偏移，比 anchor 枚举更一般。"
     },
     "collision": {
       "exports": [
@@ -124,7 +124,8 @@
         "cullRect",
         "CameraSet",
         "activeCamera"
-      ]
+      ],
+      "notes": "CameraData 字段：视口用归一化 vx/vy/vw/vh（计划写 viewport / w / h），边界用 bounds{x,y,w,h}（计划写 minX/maxX/minY/maxY），没有 mask（相机不按层过滤）；存储 = Camera 组件实体（进哈希 / 快照），不是 world.cameras。"
     },
     "tween": {
       "exports": [
@@ -193,7 +194,8 @@
         "Renderer",
         "FixedStepLoop",
         "WebStorage"
-      ]
+      ],
+      "notes": "InputManager 的当前 InputState 叫 current（计划写 state）；InputRecord.inputs = [tick, PartialInput][]，PartialInput.pointers 从一开始就是数组。"
     },
     "@neg/content": {
       "exports": [

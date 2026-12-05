@@ -219,7 +219,7 @@ interface EmitterData { preset: string; rate: number（<0 = 用预设）; active
 const Emitter = defineComponent<EmitterData>('Emitter', …)
 configOf(e): ParticleConfig                                               // 按 (preset, rate) 记忆化：同参数返回同一对象
 class ParticleSim {                                                       // SoA Float32Array；每个发射器一个
-  x  y  vx  vy  life  maxLife  size0  count  max
+  x  y  vx  vy  life  maxLife  size0  count  maxParticles
   emit(px, py, n, rng)                                                    // 环形缓冲：满了覆盖最老的
   update(dt)                                                              // 半隐式欧拉；到期用末尾粒子覆盖（确定性）
   ageOf(i)                                                                // 0 = 刚出生 … 1 = 即将消失；越界 / 无寿命 → 1
@@ -353,7 +353,8 @@ class PixiRenderer implements Renderer { constructor({ visuals, width, height, b
 interface RenderStats { views; visible; culled; texts; batches }   // visible / culled / texts 来自 buildFrame；batches = batch 插件 flush 次数
 class ParticleViews { constructor(parent)  sync(world): drawn  size  destroy() }   // 每个发射器一个 Graphics；加色用 BLEND_MODES.ADD（v7 里是 1，不是 2）
 class TextureStore { solid(color)  checker(key, w, h, c1, c2, cell)  put(key, tex)  get(key)（缺→品红占位并警告一次）  keys()  destroy()
-                    fromPixels(key, buf: PixelBuffer, scale = 1)（L0 像素 → 纹理；scale > 1 最近邻放大） }
+                    fromPixels(key, buf: PixelBuffer, scale = 1)（L0 像素 → 纹理；scale > 1 最近邻放大）
+                    fromAtlas(key, buf, rects)（整张图集上传一次，按矩形切子纹理：key = rect.key） }
 PixiRenderer.refresh()   // 纹理在首帧后才就位（如 fromPixels 在 ready 之后）：销毁缓存视图，下一帧重建
 class TileLayerViews { sync(world, viewW, viewH): { layers; tiles } }   // TileLayer 实体 → 按相机范围画瓦片；DEFAULT_TILE_PALETTE / TilePalette
 // PixiRenderer：活动相机的中心 / 缩放应用到世界层（屏幕层不动）；多相机视口合成未实现

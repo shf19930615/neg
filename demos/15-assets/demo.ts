@@ -127,11 +127,18 @@ export const scene = defineScene({
     })
     world.blackboard.set('_row', { frames: row, count: frames.length })
     world.blackboard.set('_pixels', pixels)
-    // 图集：帧 + 占位符 → 货架打包
+    // 图集：帧 + 占位符 → 货架打包 → 合成整张图集像素（表现层一次上传，再切子纹理）
     const items: AtlasItem[] = [...frames.map((_f, i) => ({ key: `frame_${i}`, w: t.sheet.frame, h: t.sheet.frame })), ...t.placeholders.map((p) => ({ key: p.key, w: p.w, h: p.h }))]
     const atlas = packAtlas(items, { maxW: t.atlas.maxW, maxH: t.atlas.maxH, padding: t.atlas.padding })
     world.blackboard.set('_atlas', atlas)
     const overlaps = atlasOverlaps(atlas.rects)
+    const atlasBuf = createPixels(atlas.w, atlas.h)
+    for (const r of atlas.rects) {
+      const src = pixels.get(r.key)!
+      for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) atlasBuf.data.set(src.data.subarray((y * r.w + x) * 4, (y * r.w + x) * 4 + 4), ((r.y + y) * atlas.w + r.x + x) * 4)
+    }
+    pixels.set('atlas', atlasBuf)
+    world.blackboard.set('atlasBytes', atlasBuf.data.length)
     world.blackboard.set('atlasW', atlas.w)
     world.blackboard.set('atlasH', atlas.h)
     world.blackboard.set('atlasRects', atlas.rects.length)

@@ -1,4 +1,4 @@
-import { Texture, type IRenderer } from 'pixi.js'
+import { Rectangle, Texture, type IRenderer } from 'pixi.js'
 import type { PixelBuffer } from '@neg/engine'
 
 /**
@@ -93,6 +93,15 @@ export class TextureStore {
     const tex = Texture.from(out)
     this.textures.set(key, tex)
     return tex
+  }
+
+  /**
+   * 图集上传：整张 PixelBuffer 作为一张纹理，再按矩形切出子纹理（key = rect.key）。
+   * 这是 L0 packAtlas 的表现层终点：打包 → 上传一次 → 精灵引用子矩形（draw call 友好）。
+   */
+  fromAtlas(key: string, buf: PixelBuffer, rects: ReadonlyArray<{ key: string; x: number; y: number; w: number; h: number }>, scale = 1): void {
+    const base = this.fromPixels(`__atlas__:${key}`, buf, scale)
+    for (const r of rects) this.put(r.key, new Texture(base.baseTexture, new Rectangle(r.x * scale, r.y * scale, r.w * scale, r.h * scale)))
   }
 
   private fallback(): Texture {

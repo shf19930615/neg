@@ -81,7 +81,7 @@ describe('particles', () => {
   it('ParticleSim：emit / update / 寿命耗尽 / 环形缓冲 / 确定性', () => {
     const cfg = { ...PRESETS.burst, max: 4 }
     const sim = new ParticleSim(cfg)
-    expect([sim.count, sim.max]).toEqual([0, 4])
+    expect([sim.count, sim.maxParticles]).toEqual([0, 4])
     sim.emit(10, 20, 6, new Rng(1))
     expect(sim.count).toBe(4) // 环形：超过 max 覆盖最老的
     const s1 = new ParticleSim(PRESETS.fountain)

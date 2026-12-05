@@ -51,14 +51,14 @@ export class ParticleSim {
   count = 0
   private cursor = 0
 
-  constructor(readonly cfg: ParticleConfig, readonly max = cfg.max) {
-    this.x = new Float32Array(max)
-    this.y = new Float32Array(max)
-    this.vx = new Float32Array(max)
-    this.vy = new Float32Array(max)
-    this.life = new Float32Array(max)
-    this.maxLife = new Float32Array(max)
-    this.size0 = new Float32Array(max)
+  constructor(readonly cfg: ParticleConfig, readonly maxParticles = cfg.max) {
+    this.x = new Float32Array(maxParticles)
+    this.y = new Float32Array(maxParticles)
+    this.vx = new Float32Array(maxParticles)
+    this.vy = new Float32Array(maxParticles)
+    this.life = new Float32Array(maxParticles)
+    this.maxLife = new Float32Array(maxParticles)
+    this.size0 = new Float32Array(maxParticles)
   }
 
   /** 发射 n 个（环形缓冲：满了覆盖最老的） */
@@ -66,7 +66,7 @@ export class ParticleSim {
     const c = this.cfg
     for (let i = 0; i < n; i++) {
       const idx = this.cursor
-      this.cursor = (this.cursor + 1) % this.max
+      this.cursor = (this.cursor + 1) % this.maxParticles
       const a = (rng.range(c.angle[0], c.angle[1]) * Math.PI) / 180
       const sp = rng.range(c.speed[0], c.speed[1])
       this.x[idx] = px
@@ -77,7 +77,7 @@ export class ParticleSim {
       this.life[idx] = life
       this.maxLife[idx] = life
       this.size0[idx] = c.size[0]
-      if (this.count < this.max) this.count++
+      if (this.count < this.maxParticles) this.count++
     }
   }
 

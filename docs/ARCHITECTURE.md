@@ -1,6 +1,6 @@
 # neg 架构设计文档
 
-版本 1.1 · 状态：B8 完成 + 计划符合性对齐（V1–V4） · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
+版本 1.2 · 状态：B8 完成 + 计划符合性对齐（V1–V5） · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
 
 ## 0. 一句话
 
@@ -135,6 +135,10 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | 13-render "draw call 预算（Pixi 实测）"、probe `drawCallsBelow / visibleAtLeast` | V1：`demo.screenshot.budget{maxBatches}` 由 `neg screenshot` 实测执行；probe 侧 `visibleAtLeast / visibleBelow / frameStats`（无头代理） | 已对齐（drawCallsBelow 由预算替代） |
 | 99 验收 `hits_mean(dodge) < hits_mean(random)` | 改用 ticks_p50 / score_mean / *_rate：3 命即死时 hits 对三种 bot 都是 ≈3，分不出技能（constraints note 写明） | 取舍 |
 | §5 "有 bot 时必带 constraints" | V4：17 个 demo 全部有 `design/constraints.ts`，区间来自 `demo.simulate` 标准参数的报告 | 已对齐 |
+| `Camera{x y zoom w h viewport priority mask minX maxX…}`、存于 `world.cameras` | 字段为 `vx/vy/vw/vh`（归一化视口）+ `bounds{x,y,w,h}`，无 mask；存储 = Camera 组件实体（进哈希 / 快照） | 取舍（notes） |
+| `UiRect{… anchor …}` | 没有 anchor：ax/ay（0..1）+ ox/oy 更一般 | 取舍（notes） |
+| `InputManager.state`、`ParticleSim.maxParticles`、`TextureStore 接 atlas` | V5：state 即 current（命名）；maxParticles 已改名；`TextureStore.fromAtlas` 已实现（15-assets：打包 → 合成图集像素 → 一次上传 → 子纹理） | 已对齐 |
+| 13-render "合批 / 断批"、15-assets "清单加载进度" | 合批只以 Pixi 实测批次预算（maxBatches）体现，没有"断批"演示；15-assets 显示问题数而非加载进度 | 取舍 |
 
 ## 11. 已知风险
 

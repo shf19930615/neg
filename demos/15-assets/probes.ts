@@ -106,6 +106,13 @@ export const probes: Probe<S>[] = [
       t.eq([t.world.blackboard.get('atlasW'), t.world.blackboard.get('atlasH'), t.world.blackboard.get('atlasRects')], [atlas.w, atlas.h, items.length], 'HUD 镜像')
       t.eq(packAtlas(items, { maxW: 16, maxH: 16 }).overflow.length, items.length, 'maxW 16 + padding 1：16×16 与 24×24 都放不下 → 全部 overflow')
       t.eq(packAtlas([{ key: 'huge', w: 300, h: 10 }], { maxW: 128, maxH: 128 }).overflow, ['huge'], '超大项 → overflow')
+      // 合成的图集像素：每个矩形左上 / 中心的像素 = 源缓冲的对应像素
+      const atlasBuf = pixelsOf(t.world, 'atlas')!
+      t.eq([atlasBuf.w, atlasBuf.h, t.world.blackboard.get('atlasBytes')], [atlas.w, atlas.h, atlas.w * atlas.h * 4], '图集像素尺寸 / 字节数')
+      for (const r of atlas.rects) {
+        const src = pixelsOf(t.world, r.key)!
+        t.eq([getPixel(atlasBuf, r.x, r.y), getPixel(atlasBuf, r.x + (r.w >> 1), r.y + (r.h >> 1))], [getPixel(src, 0, 0), getPixel(src, r.w >> 1, r.h >> 1)], `${r.key} 已画进图集 @(${r.x},${r.y})`)
+      }
       // 帧 "动画"：当前帧每 10 tick 前进
       t.eq(t.world.blackboard.get('currentFrame'), Math.floor(25 / 10) % 16, 'HUD currentFrame（25 tick → 2）')
       const row = t.world.blackboard.get('_row') as { frames: number[] }

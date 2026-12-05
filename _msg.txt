@@ -1,0 +1,9 @@
+V5 收尾对齐：ParticleSim.maxParticles、TextureStore.fromAtlas（图集管线终点）、剩余取舍全部写进合同 notes
+
+- engine particles：ParticleSim.max → maxParticles（计划书原名）
+- render-pixi：TextureStore.fromAtlas(key, buf, rects) —— 整张图集上传一次，按矩形切子纹理（Pixi v7 Texture + Rectangle frame）
+- 15-assets：L0 合成图集像素（每个矩形逐像素画进 atlas 缓冲，probe 断言左上 / 中心像素 = 源缓冲）；壳改为 fromAtlas 一次上传，不再逐个 fromPixels；visual-diff 0
+- docs/api.plan.json notes：CameraData 字段名 / 存储方式、UiRect 无 anchor、InputManager.current、13-render 合批与 15-assets 加载进度的取舍；ARCHITECTURE §10 补四行；ENGINE_API、CLAUDE 状态
+- 测试 199/199、分层反证 45/45、coverage 100% + 合同无缺项、validate --all 17/17
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>

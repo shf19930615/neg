@@ -98,5 +98,6 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **B2 ✓ 02-world**：world 37/37 + probe 11/11；`_` 私有键不进哈希/快照；demo 内嵌套 probe 展示 DSL
 - **B1 ✓ 01-core**：core 35/35；`AssertTools.eq` 改为纯数据深度比较；demo 须导出 `components`（tsx 加载的项目与工具层可能持有不同引擎实例，显式转交）
 - **B0 ✓ 脚手架 + 纪律 + 工具链 + harness**：engine 骨架（core/input/world/probe）、content、platform、render-pixi、core-api、tools（CLI + MCP + 截图 + visual-diff）；`demos/00-smoke`；分层反证 45/45；浏览器截图哈希 = 无头哈希；pixelmatch 差异 0。
+- **V5 ✓ 收尾对齐**：`ParticleSim.maxParticles`、`TextureStore.fromAtlas`（15-assets 走完整图集管线）、gen-demo 脚手架跟上门禁、运行时 barrel 校验、`neg simulate/validate --all`、random bot 合并语义回归修复
 - **V1–V4 ✓ 计划符合性对齐**：`docs/api.plan.json` 合同门禁（21 模块计划项全部存在）；截图健康检查（抓到 2 个真实 bug）；probe `visibleAtLeast/visibleBelow`；README API 覆盖表；分层对齐（VisualSpec / AudioBridge / StorageBridge / 内置组件）；`CameraSet` + 多相机 RenderTexture 合成；17 个 demo 全部有 constraints（`demo.simulate` 标准参数）
 - 路线图 B0–B8 全部完成。后续方向见 `docs/ARCHITECTURE.md §11`（微信适配、资产管线端到端、tween 数据化、`neg new` 模板）；与计划书的偏差表见 §10。工作流见 `docs/WORKFLOW.md`。

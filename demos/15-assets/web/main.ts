@@ -35,6 +35,8 @@ void shell.game.ready.then(() => {
   world.blackboard.set('_storage', new PrefixStorage(shell.platform.storage, (tuningJson as TuningData).storage.prefix))
   touchStorage(world)
   const pixels = world.blackboard.get('_pixels') as Map<string, PixelBuffer>
-  for (const [key, buf] of pixels) if (key !== 'sheet') shell.textures.fromPixels(key, buf)
+  const atlas = world.blackboard.get('_atlas') as { rects: Array<{ key: string; x: number; y: number; w: number; h: number }> }
+  // 图集一次上传，子纹理按矩形切出（key = frame_i / 占位符 key）；不再逐个上传
+  shell.textures.fromAtlas('sheet', pixels.get('atlas')!, atlas.rects)
   shell.renderer.refresh() // 首帧已经用品红占位画过一次：纹理就位后重建视图
 })

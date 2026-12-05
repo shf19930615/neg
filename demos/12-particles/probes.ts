@@ -137,7 +137,7 @@ export const probes: Probe<S>[] = [
       t.truthy(configOf(Emitter({ preset: 'burst', rate: 5 }).data) === o, '同参数记忆化：同一对象（系统据此判断配置是否变化）')
       // 环形缓冲
       const ring = new ParticleSim({ ...PRESETS.burst, max: 8 })
-      t.eq(ring.max, 8, 'max 来自 cfg')
+      t.eq(ring.maxParticles, 8, 'maxParticles 来自 cfg.max')
       ring.emit(0, 0, 20, new Rng(1))
       t.eq(ring.count, 8, '超过 max 覆盖最老的')
       // 同 seed 两份 sim 逐步一致
