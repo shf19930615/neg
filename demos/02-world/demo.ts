@@ -1,5 +1,5 @@
 import {
-  Position, Tag, Velocity, defineComponent, defineProbe, defineScene, defineSystem, isPlainData, runProbe, formatProbeReport,
+  Position, Tag, Velocity, Visual, defineComponent, defineProbe, defineScene, defineSystem, isPlainData, runProbe, formatProbeReport,
   type SolidInfo, type World, type WorldSnapshot, type WorldStats,
 } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
@@ -11,7 +11,8 @@ import type { TuningData } from './content'
 
 /**
  * 02-world —— 实体沙盒：blob 按寿命生灭；每 20 tick 快照一次，第 200 tick 回滚（倒带肉眼可见）；
- * 一堵静态墙 + 一个探测器演示 querySolids；HUD 读 stats / dump / eventCounts。
+ * 一堵静态墙 + 一个探测器：探测器用 querySolids 当传感器（前方 16 px、只查静态层），碰到墙就变白折返，在左边缘与墙之间巡逻；
+ * HUD 读 stats / dump / eventCounts / 探测次数。
  */
 
 export const Lifetime = defineComponent<{ ticks: number }>('Lifetime', (i) => ({ ticks: 120, ...i }))
@@ -57,6 +58,21 @@ export const scene = defineScene({
       const id = world.spawnFrom('blob', { Position: { x: r.range(20, 280), y: r.range(240, 290) }, Velocity: { vx: r.range(-15, 15), vy: r.range(-40, -15) }, Lifetime: { ticks: t.lifetime } })
       world.events.emit('spawn', id)
     }),
+    defineSystem('sim', 'sensor', (world) => {
+      // 探测器：querySolids(前方矩形, 静态层) 当传感器 —— 查到静态体就折返并变白 12 tick；左边缘再折回
+      const id = findTagged(world, 'probe')
+      const p = world.get(id, Position)
+      const v = world.get(id, Velocity)
+      const vis = world.get(id, Visual)
+      if (!p || !v || !vis) return
+      const ahead = { x: v.vx >= 0 ? p.x + 6 : p.x - 22, y: p.y - 10, w: 16, h: 20 }
+      const hits = world.querySolids(ahead, 1).filter((s) => s.static)
+      if (hits.length > 0) v.vx = -Math.sign(v.vx || 1) * 80
+      else if (p.x < 24 && v.vx < 0) v.vx = 80
+      if (hits.length > 0) world.blackboard.set('_hotUntil', world.tick + 12)
+      vis.key = world.tick < Number(world.blackboard.get('_hotUntil') ?? -1) ? 'probeHot' : 'probe'
+      world.blackboard.set('detects', Number(world.blackboard.get('detects') ?? 0) + hits.length)
+    }),
     defineSystem('sim', 'move', (world, dt) => {
       world.query(Position, Velocity, (_id, p, v) => {
         p.x += v.vx * dt
@@ -78,6 +94,7 @@ export const scene = defineScene({
       world.blackboard.set('entities', stats.entities)
       world.blackboard.set('blobs', world.count(Position))
       world.blackboard.set('probeX', round3(world.get(findTagged(world, 'probe'), Position)?.x ?? 0))
+      world.blackboard.set('detects', Number(world.blackboard.get('detects') ?? 0))
       const solids: SolidInfo[] = world.querySolids({ x: 0, y: 0, w: t.view.w, h: t.view.h })
       world.blackboard.set('solids', solids.length)
       world.blackboard.set('solidsMasked', world.querySolids({ x: 0, y: 0, w: t.view.w, h: t.view.h }, 2).length)
@@ -111,8 +128,12 @@ export const demo: DemoDef = {
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
   // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
   guide: {
-    shouldSee: ['blob 按寿命生灭（entities 有界）', '静态墙 + 探测器（querySolids）', 'HUD：stats / dump 行数 / eventCounts / systems / rewinds'],
+    shouldSee: ['蓝色 blob 按寿命生灭（entities 有界）', '右侧灰色静态墙；粉色探测器在左边缘与墙之间来回巡逻', '探测器到墙前变白并折返（querySolids 当传感器）', 'HUD：entities / dying / probe x / probe detects / solids / rewinds'],
     try: [
+      {
+        do: '盯着粉色探测器',
+        expect: '约 3 s 后到墙前变白折返，HUD probe detects +1；回到左边缘再折回',
+      },
       {
         do: '等到第 200 tick（约 3.3 s）',
         expect: '方块们「倒带」一次（snapshot → restore），HUD rewinds = 1',

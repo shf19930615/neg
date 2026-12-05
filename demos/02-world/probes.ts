@@ -4,6 +4,7 @@ import {
   type AnyComponentFactory, type ComponentDef, type ComponentDefBase, type ComponentDefWithDefaults, type ComponentInstance, type EntityTemplate, type Probe, type ProbeContext, type SceneDef,
   type AssertTools, type Assertion, type ColliderData, type ColliderShape, type PositionData, type ProbeResult, type ProbeTwiceResult, type ScriptedInput, type SolidInfo, type Stage, type Store, type System, type TagData, type VelocityData, type VisualData, type VisualSpace, type WorldOptions, type WorldSnapshot, type WorldStats,
 } from '@neg/engine'
+import { findTagged } from '../_shared/kit'
 import { Lifetime, rewindCountKey, scene, tuning } from './demo'
 
 interface S {
@@ -220,6 +221,8 @@ export const probes: Probe<S>[] = [
       t.gte(Number(w.blackboard.get('entities')), 3, '回滚后世界继续运行：墙 + 探测器 + blob')
       t.eq(w.blackboard.get('solids'), 2, 'HUD solids')
       t.eq(w.blackboard.get('solidsMasked'), 1, 'HUD solidsMasked')
+      t.lt(Number(w.blackboard.get('probeX')), 300, '探测器被墙挡回来了（x < 墙左缘 300）')
+      t.between(Number(w.blackboard.get('detects')), 1, 2, '检测到墙 ≥ 1 次（回滚会倒带计数，回滚后再检测一次）')
       t.eq(w.blackboard.get('plain'), true, 'isPlainData(blobs)')
       t.truthy(String(w.blackboard.get('probeReport')).startsWith('✓ PASS  nested'), '嵌套 probe 报告')
       t.countAtLeast('spawn', 10, 'spawn 事件')
@@ -227,4 +230,24 @@ export const probes: Probe<S>[] = [
       t.noErrors()
     },
   }),
+  defineProbe({
+    id: 'sensor_turns_around',
+    ticks: 30,
+    setup: (world) => {
+      // 把探测器放在墙前 20 px：传感器范围 16 px → 几 tick 内就该折返
+      world.get(findTagged(world, 'probe'), Position)!.x = 272
+      return { world }
+    },
+    expect: (_s, t) => {
+      const id = findTagged(t.world, 'probe')
+      const v = t.world.get(id, Velocity)!
+      const vis = t.world.get(id, Visual)!
+      t.gte(Number(t.world.blackboard.get('detects')), 1, 'querySolids 传感器查到静态墙')
+      t.lt(v.vx, 0, '折返：vx 变为负')
+      t.lt(t.world.get(id, Position)!.x, 300, '从未进入墙内')
+      t.eq(vis.key, 'probe', '30 tick 后（> 12 tick 高亮期）恢复普通外观')
+    },
+  }),
+
 ]
+

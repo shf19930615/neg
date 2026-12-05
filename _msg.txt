@@ -1,0 +1,10 @@
+02-world：探测器真的用 querySolids 当传感器（巡逻 + 到墙前变白折返），不再 5 秒飞出画面
+
+- 问题：粉色探测器只是匀速向右飞，~5 s 后飞出画面再也不回来（报告里 probeX=820）；HUD 的 solids 用全屏矩形查，与探测器无关 —— 页面上看不出"探测器查到了墙"
+- 改法：sim 阶段加 sensor 系统 —— querySolids(前方 16 px 矩形, 静态层) 查到静态体就折返并变白 12 tick（probeHot 视图），左边缘再折回；detects 计数进 blackboard 公开键（进哈希；回滚会倒带）
+- HUD 新增 probe detects；solids 行改名为 querySolids 全屏 / mask=2
+- 新 probe sensor_turns_around（放在墙前 20 px：查到 → vx 变负 → 从未进墙 → 高亮期后恢复）；rewind probe 加 probeX<300、detects 1–2
+- constraints 加 detects_mean∈[1,3]、probeX_mean<300（报告 2 / 246.7）；截图基线更新；guide / README 同步
+- 测试 201/201、分层反证 45/45
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
