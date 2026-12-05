@@ -1,0 +1,24 @@
+player:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: player_0 }
+    Tag: { value: player }
+coin:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: coin }
+    Tag: { value: coin }
+ground:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: ground, z: -1 }
+    UiRect: { interactive: false, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 400, h: 20, disabled: false }
+star:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: star, z: -2 }
+label:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: label, z: 5 }
+    Text: { text: '', size: 11, color: 0xcbd5e1, dx: 0, dy: 0 }

@@ -28,6 +28,8 @@ export interface DemoDef {
   /** 平衡闭环的标准参数（neg simulate / validate 默认值；design/constraints.ts 的区间以它为依据） */
   simulate?: { ticks?: number; runs?: number; bots?: string[] }
   screenshot?: { tick: number; bot?: string; seed?: number; budget?: { maxBatches?: number; minVisible?: number; maxVisible?: number; minColors?: number } }
+  /** 压力测试标准参数（neg stress）：level = 负载倍率（页面 ?stress=），seconds = 测量窗口，budget = SwiftShader 下的上界 */
+  stress?: { level?: number; seconds?: number; soak?: number; bot?: string; budget?: { maxP95Ms?: number; maxP99Ms?: number; maxOver33?: number; maxMemoryGrowthPct?: number; maxNodeGrowth?: number } }
   /** 设计尺寸 */
   viewSize?: { w: number; h: number }
   background?: number

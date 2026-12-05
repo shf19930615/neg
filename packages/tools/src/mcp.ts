@@ -7,13 +7,15 @@ import { z } from 'zod'
 import { Rng, isEmptyInput, clonePartial, type PartialInput, type World, type WorldSnapshot } from '@neg/engine'
 import {
   botSeed, checkAssets, computeCoverage, createProjectWorld, defaultSceneKey, findSelf, formatCoverage, formatValidationMarkdown, generateAssets,
-  getScene, inspectRun, listDemos, listProject, loadProject, replayRecord, runDemoProbes, runHeadless, simulate, validateConstraints, writeApiJson,
+  getScene, inspectRun, listDemos, listGames, listProject, loadProject, replayRecord, runDemoProbes, runHeadless, simulate, validateConstraints, writeApiJson,
   type Bot, type InputRecord, type Project,
 } from '@neg/core-api'
 import { latestReport, readReport, writeSimulateReport, writeValidationReport } from './reports'
 import { baselinePath, diffPath, diffPng, shotName } from './visual-diff'
 import { takeScreenshot } from './screenshot'
 import { summarize } from './assets-command'
+import { runStress } from './stress'
+import { runShip } from './ship'
 
 /**
  * neg MCP server：让 Claude Code 原生驾驭引擎。CLI 与 MCP 共用 core-api，不分叉。
@@ -64,22 +66,23 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
   const sessions = new Map<string, Session>()
   let sessionCounter = 0
 
-  const load = async (v: { project?: string; demo?: string }): Promise<Project> => {
-    const dir = v.project ? resolve(v.project) : v.demo ? resolve(rootDir, 'demos', v.demo) : defaultProjectDir
-    if (!dir) throw new Error('provide `demo` (id) or `project` (dir)')
+  const load = async (v: { project?: string; demo?: string; game?: string }): Promise<Project> => {
+    const dir = v.project ? resolve(v.project) : v.game ? resolve(rootDir, 'games', v.game) : v.demo ? resolve(rootDir, 'demos', v.demo) : defaultProjectDir
+    if (!dir) throw new Error('provide `demo` (id) / `game` (id) or `project` (dir)')
     return loadProject(dir)
   }
 
   const server = new McpServer({ name: 'neg', version: '0.1.0' }, { instructions: 'neg engine tools. Start with neg_list(kind="demos"), then neg_probe / neg_run / neg_inspect / neg_session_*.' })
-  const target = { demo: z.string().optional().describe('demo id under <root>/demos'), project: z.string().optional().describe('project directory') }
+  const target = { demo: z.string().optional().describe('demo id under <root>/demos'), game: z.string().optional().describe('game id under <root>/games (takes precedence over demo)'), project: z.string().optional().describe('project directory') }
 
   server.registerTool(
     'neg_list',
-    { title: 'List', description: 'Discover: demos (default project tree), scenes, bots, components, systems, stages, data, constraints, templates, probes.', inputSchema: { kind: z.enum(['scenes', 'bots', 'components', 'systems', 'stages', 'data', 'constraints', 'templates', 'probes', 'demos']), ...target, scene: z.string().optional() } },
-    async ({ kind, demo, project, scene }) => {
-      if (kind === 'demos' && !demo && !project) return text(listDemos(rootDir))
-      const p = await load({ demo, project })
-      return text(listProject(p, kind, scene ?? defaultSceneKey(p)))
+    { title: 'List', description: 'Discover: demos (default project tree), scenes, bots, components, systems, stages, data, constraints, templates, probes.', inputSchema: { kind: z.enum(['scenes', 'bots', 'components', 'systems', 'stages', 'data', 'constraints', 'templates', 'probes', 'demos', 'games']), ...target, scene: z.string().optional() } },
+    async ({ kind, demo, game, project, scene }) => {
+      if (kind === 'games' && !game && !project) return text(listGames(rootDir))
+      if (kind === 'demos' && !demo && !game && !project) return text(listDemos(rootDir))
+      const p = await load({ demo, game, project })
+      return text(listProject(p, kind === 'games' ? 'demos' : kind, scene ?? defaultSceneKey(p)))
     },
   )
 
@@ -225,6 +228,29 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
       const summary = { ok: r.ok, outDir: r.outDir, written: r.written, issues: r.issues, diff: r.diff, assets: summarize(r) }
       return { content: [{ type: 'text' as const, text: JSON.stringify(summary) }, ...r.review.map((f) => ({ type: 'image' as const, data: readFileSync(f).toString('base64'), mimeType: 'image/png' }))] }
     },
+  )
+
+  server.registerTool(
+    'neg_stress',
+    {
+      title: 'Stress (T4)',
+      description: 'Real-Chromium frame-time percentiles (p50/p95/p99), dropped frames and optional soak (memory / scene-tree growth) at a stress workload (?stress=L). SwiftShader = upper bound. ok=false lists budget violations.',
+      inputSchema: { demo: z.string(), level: z.number().int().positive().optional(), seconds: z.number().int().positive().optional(), soak: z.number().int().nonnegative().optional() },
+    },
+    async ({ demo, level, seconds, soak }) => {
+      const r = await runStress({ root: rootDir, demo, level, seconds, soak })
+      return text(r)
+    },
+  )
+
+  server.registerTool(
+    'neg_ship',
+    {
+      title: 'Ship gate (T5)',
+      description: 'Production build (vite) → first-screen size per entry → load the BUILT pages in Chromium (0 JS errors). Returns the real-device checklist (touch / audio unlock / save / orientation / fps) that only a human can confirm.',
+      inputSchema: { demo: z.string().optional(), games: z.boolean().optional(), maxKb: z.number().int().positive().optional() },
+    },
+    async ({ demo, games, maxKb }) => text(await runShip({ root: rootDir, project: games ? 'games' : 'demos', only: demo ? [demo] : undefined, maxKb })),
   )
 
   server.registerTool(

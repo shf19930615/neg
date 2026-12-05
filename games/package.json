@@ -1,0 +1,25 @@
+{
+  "name": "@neg/games",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "neg games：用引擎做的游戏。每个 games/<name>/ 是一个项目（demo.ts 场景 + bots + probes + design/constraints + data + forge + web），加游戏不需要改任何共享文件",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && tsc -p tsconfig.web.json",
+    "dev": "vite --config vite.config.ts"
+  },
+  "dependencies": {
+    "@neg/content": "workspace:*",
+    "@neg/core-api": "workspace:*",
+    "@neg/demos": "workspace:*",
+    "@neg/engine": "workspace:*",
+    "@neg/platform": "workspace:*",
+    "@neg/render-pixi": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

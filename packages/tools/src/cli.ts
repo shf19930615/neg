@@ -10,20 +10,28 @@ import {
 import { latestReport, readReport, reportsDir, writeJson, writeSimulateReport, writeValidationReport } from './reports'
 import { baselinePath, diffPath, diffPng, shotName } from './visual-diff'
 import { registerAssetsCommand } from './assets-command'
+import { formatStress, runStress, stressTargets } from './stress'
+import { formatShip, runShip } from './ship'
 import { demoUrl, startDevServer } from './dev'
-import { formatHealth, takeScreenshot } from './screenshot'
+import { listGames } from '@neg/core-api'
+import { spawnSync } from 'node:child_process'
+import { formatHealth, launchChromium, takeScreenshot } from './screenshot'
 
 /**
  * neg —— AI 与终端共用的命令行。所有命令输出单行 JSON（--pretty 美化）；出错 stderr {"error"} 并退出 1。
  * 与 MCP server 共用 @neg/core-api，两边行为不分叉。
  */
 
-const LIST_KINDS: ListKind[] = ['scenes', 'bots', 'components', 'systems', 'stages', 'data', 'constraints', 'templates', 'probes', 'demos']
+const LIST_KINDS: (ListKind | 'games')[] = ['scenes', 'bots', 'components', 'systems', 'stages', 'data', 'constraints', 'templates', 'probes', 'demos', 'games']
 
 interface GlobalOpts {
   root: string
   project?: string
   demo?: string
+  /** games/ 下的游戏 id（覆盖 --demo） */
+  game?: string
+  /** 对 games/ 项目而不是 demos/（dev / screenshot / visual-diff / stress / probe --all / ship） */
+  games: boolean
   pretty: boolean
 }
 
@@ -34,7 +42,9 @@ program
   .version('0.1.0')
   .option('-r, --root <dir>', 'repo root (demos/, reports/, docs/)', process.env['NEG_ROOT'] ?? process.cwd())
   .option('-p, --project <dir>', 'project directory (overrides --demo)', process.env['NEG_PROJECT'])
-  .option('-d, --demo <id>', 'demo id under <root>/demos')
+  .option('-d, --demo <id>', 'demo (or game with --games) id under <root>/demos|games')
+  .option('--game <id>', 'game id under <root>/games')
+  .option('--games', 'operate on games/ (the games made with the engine) instead of demos/')
   .option('--pretty', 'pretty-print JSON output')
 
 const opts = (): GlobalOpts => program.opts<GlobalOpts>()
@@ -52,13 +62,19 @@ function intArg(v: string): number {
 
 function projectDir(o: GlobalOpts): string {
   if (o.project) return resolve(o.project)
-  if (o.demo) return resolve(o.root, 'demos', o.demo)
-  throw new Error('provide --demo <id> or --project <dir>')
+  if (o.game) return resolve(o.root, 'games', o.game)
+  if (o.demo || o.games) return resolve(o.root, o.games ? 'games' : 'demos', o.demo ?? (() => { throw new Error('provide --demo <id> / --game <id> or --project <dir>') })())
+  throw new Error('provide --demo <id> / --game <id> or --project <dir>')
 }
 
-function demoDir(root: string, id: string): string {
-  const dir = resolve(root, 'demos', id)
-  if (!existsSync(resolve(dir, 'demo.ts'))) throw new Error(`demo "${id}" not found under ${resolve(root, 'demos')}`)
+function projectRoot(o: GlobalOpts): 'demos' | 'games' {
+  return o.games || o.game ? 'games' : 'demos'
+}
+
+function demoDir(o: GlobalOpts, id: string): string {
+  const kind = projectRoot(o)
+  const dir = resolve(o.root, kind, id)
+  if (!existsSync(resolve(dir, 'demo.ts'))) throw new Error(`demo "${id}" not found under ${resolve(o.root, kind)}`)
   return dir
 }
 
@@ -74,8 +90,9 @@ async function main(): Promise<void> {
     .option('--scene <name>', 'scene for systems/components')
     .action(async (kind: ListKind, local: { scene?: string }) => {
       const o = opts()
+      if ((kind as string) === 'games') return emit(listGames(o.root))
       if (kind === 'demos') {
-        if (o.project || o.demo) {
+        if (o.project || o.demo || o.game) {
           const p = await loadProject(projectDir(o))
           return emit(listProject(p, 'demos'))
         }
@@ -147,7 +164,7 @@ async function main(): Promise<void> {
     .option('--all', 'all demos under <root>/demos')
     .action(async (local: { all?: boolean }) => {
       const o = opts()
-      const dirs = local.all ? listDemos(o.root).map((d) => ({ id: d.id, dir: d.dir })) : [{ id: o.demo ?? o.project ?? 'project', dir: projectDir(o) }]
+      const dirs = local.all ? (o.games ? listGames(o.root) : listDemos(o.root)).map((d) => ({ id: d.id, dir: d.dir })) : [{ id: o.demo ?? o.game ?? o.project ?? 'project', dir: projectDir(o) }]
       const reports = []
       let ok = true
       for (const d of dirs) {
@@ -269,15 +286,15 @@ async function main(): Promise<void> {
     .option('--all', 'every demo (uses demo.screenshot defaults)')
     .action(async (local: { tick?: number; bot?: string; seed?: number; out?: string; all?: boolean }) => {
       const o = opts()
-      const targets = local.all ? listDemos(o.root).map((d) => d.id) : [o.demo ?? (() => { throw new Error('--demo <id> or --all') })()]
+      const targets = local.all ? (o.games ? listGames(o.root) : listDemos(o.root)).map((d) => d.id) : [o.demo ?? (() => { throw new Error('--demo <id> or --all') })()]
       const results = []
       for (const id of targets) {
-        const p = await loadProject(demoDir(o.root, id))
+        const p = await loadProject(demoDir(o, id))
         const sc = p.demo?.screenshot
         const tick = local.tick ?? sc?.tick ?? 300
         const bot = local.bot ?? sc?.bot ?? null
         const seed = local.seed ?? sc?.seed ?? 0
-        results.push(await takeScreenshot({ root: o.root, demo: id, tick, bot, seed, out: local.out, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: sc?.budget }))
+        results.push(await takeScreenshot({ root: o.root, project: projectRoot(o), demo: id, tick, bot, seed, out: local.out, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: sc?.budget }))
       }
       const ok = results.every((r) => r.ok)
       if (o.pretty) for (const r of results) console.log(formatHealth(r))
@@ -295,11 +312,11 @@ async function main(): Promise<void> {
     .action(async (local: { tick?: number; bot?: string; seed?: number; update?: boolean }) => {
       const o = opts()
       if (!o.demo) throw new Error('--demo <id> is required')
-      const p = await loadProject(demoDir(o.root, o.demo))
+      const p = await loadProject(demoDir(o, o.demo))
       const tick = local.tick ?? p.demo?.screenshot?.tick ?? 300
       const bot = local.bot ?? p.demo?.screenshot?.bot ?? null
       const seed = local.seed ?? p.demo?.screenshot?.seed ?? 0
-      const shot = await takeScreenshot({ root: o.root, demo: o.demo, tick, bot, seed, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: p.demo?.screenshot?.budget })
+      const shot = await takeScreenshot({ root: o.root, project: projectRoot(o), demo: o.demo, tick, bot, seed, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: p.demo?.screenshot?.budget })
       if (o.pretty) console.log(formatHealth(shot))
       if (!shot.ok) {
         emit({ ok: false, health: shot.problems, current: shot.path, hash: shot.hash })
@@ -322,16 +339,81 @@ async function main(): Promise<void> {
   // ── assets ───────────────────────────────────────────────────────────────
   registerAssetsCommand(program, { root: () => opts().root, pretty: () => opts().pretty, projectDir: () => projectDir(opts()), emit })
 
+  // ── stress ────────────────────────────────────────────────────────────────
+  program
+    .command('stress')
+    .description('T4 gate: real-Chromium frame-time percentiles + optional soak (memory / scene tree) at a stress workload (?stress=L; demo.stress gives level / seconds / budget). SwiftShader = upper bound, not a 60 fps proof. Exit 1 over budget')
+    .option('--all', 'every demo that defines demo.stress')
+    .option('--level <n>', 'stress multiplier (default demo.stress.level)', intArg)
+    .option('--seconds <n>', 'measurement window in seconds (default demo.stress.seconds)', intArg)
+    .option('--soak <n>', 'soak seconds after the window (default: demo.stress.soak for one demo, 0 for --all; 0 = skip)', intArg)
+    .option('--bot <name>', 'bot driving the page (default demo.stress.bot / screenshot.bot)')
+    .action(async (local: { all?: boolean; level?: number; seconds?: number; soak?: number; bot?: string }) => {
+      const o = opts()
+      const targets = local.all ? await stressTargets(o.root, projectRoot(o)) : [o.demo ?? (() => { throw new Error('--demo <id> or --all') })()]
+      const dev = await startDevServer(resolve(o.root, projectRoot(o)), { logLevel: 'silent' })
+      const browser = await launchChromium(['--enable-precise-memory-info'])
+      const results = []
+      try {
+        for (const demo of targets) {
+          const r = await runStress({ root: o.root, project: projectRoot(o), demo, level: local.level, seconds: local.seconds, soak: local.soak ?? (local.all ? 0 : undefined), bot: local.bot, shared: { dev, browser } })
+          results.push(r)
+          if (o.pretty) console.log(formatStress(r))
+        }
+      } finally {
+        await browser.close()
+        await dev.close()
+      }
+      const ok = results.every((r) => r.ok)
+      emit({ ok, results })
+      if (!ok) process.exitCode = 1
+    })
+
+  // ── ship ──────────────────────────────────────────────────────────────────
+  program
+    .command('ship')
+    .description('T5 gate: vite production build → first-screen size budget per entry → load the BUILT pages in Chromium (0 JS errors / 0 failed loads) → real-device checklist. Exit 1 on any problem')
+    .option('--games', 'ship the games/ project instead of demos/')
+    .option('--all', 'report every entry (default with --demo: only that entry)')
+    .option('--out <dir>', 'build output directory (default reports/ship/<project>)')
+    .option('--max-kb <n>', 'first-screen budget per entry in KB (default 1500)', intArg)
+    .option('--no-build', 'reuse the existing build output')
+    .option('--no-smoke', 'skip loading the built pages')
+    .action(async (local: { games?: boolean; all?: boolean; out?: string; maxKb?: number; build: boolean; smoke: boolean }) => {
+      const o = opts()
+      const r = await runShip({ root: o.root, project: local.games || o.games ? 'games' : 'demos', only: local.all || !o.demo ? undefined : [o.demo], outDir: local.out ? resolve(local.out) : undefined, maxKb: local.maxKb, skipBuild: local.build === false, skipSmoke: local.smoke === false })
+      if (o.pretty) {
+        console.log(formatShip(r))
+        console.log('')
+      }
+      emit(r)
+      if (!r.ok) process.exitCode = 1
+    })
+
+  // ── new ──────────────────────────────────────────────────────────────────
+  program
+    .command('new')
+    .description('Scaffold a game under games/<name> (demo.ts + bots + probes + view + content + forge + constraints + web + tests + FRICTION.md); no shared-file edits needed')
+    .argument('<name>', 'lowercase / digits / -')
+    .argument('[title]', 'human title', undefined)
+    .action((name: string, title?: string) => {
+      const r = spawnSync(process.execPath, [resolve(opts().root, 'tools', 'gen-game.mjs'), name, ...(title ? [title] : [])], { stdio: 'inherit' })
+      if (r.status !== 0) process.exitCode = r.status ?? 1
+    })
+
   // ── dev ──────────────────────────────────────────────────────────────────
   program
     .command('dev')
-    .description('Start the demos vite dev server (data/*.yaml hot reload)')
-    .option('--port <n>', '', intArg, 5173)
+    .description('Start the demos (or games with --games) vite dev server (data/*.yaml hot reload)')
+    .option('--port <n>', '', intArg)
+    .option('--games', 'serve games/ (default port 5174) instead of demos/')
     .option('--open', 'print demo URLs')
-    .action(async (local: { port: number; open?: boolean }) => {
+    .action(async (local: { port?: number; games?: boolean; open?: boolean }) => {
       const o = opts()
-      const dev = await startDevServer(resolve(o.root, 'demos'), { port: local.port })
-      const demos = listDemos(o.root)
+      const kind = local.games || o.games ? 'games' : 'demos'
+      const port = local.port ?? (kind === 'games' ? 5174 : 5173)
+      const dev = await startDevServer(resolve(o.root, kind), { port })
+      const demos = kind === 'games' ? listGames(o.root) : listDemos(o.root)
       emit({ url: dev.url, demos: demos.map((d) => ({ id: d.id, title: d.title, url: demoUrl(dev.url, d.id) })) })
       if (!local.open && demos.length > 0) console.error(`[neg] hub: ${dev.url}  (Ctrl+C to stop)`)
       await new Promise<void>(() => {})

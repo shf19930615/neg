@@ -73,6 +73,8 @@ async function lintCheck(name, filePathRel, code, ruleId, mustFail = true, why =
 const ENGINE = 'packages/engine/tsconfig.json'
 const DEMOS_L0 = 'demos/tsconfig.json'
 const DEMOS_WEB = 'demos/tsconfig.web.json'
+const GAMES_L0 = 'games/tsconfig.json'
+const GAMES_WEB = 'games/tsconfig.web.json'
 const ENGINE_TEST = 'packages/engine/tsconfig.test.json'
 const CORE_PROBE = 'src/__layer_probe__.ts'
 const DEMO_PROBE = '00-smoke/__layer_probe__.ts'
@@ -86,7 +88,7 @@ async function main() {
   console.log('\n[tsconfig] 类型系统强制：L0 的 lib/types 让平台 API 成为"不存在的名字"')
 
   // 基线：真实项目本身必须 0 错误，否则反证没有意义
-  for (const rel of [ENGINE, ENGINE_TEST, DEMOS_L0, DEMOS_WEB]) {
+  for (const rel of [ENGINE, ENGINE_TEST, DEMOS_L0, DEMOS_WEB, GAMES_L0, GAMES_WEB]) {
     const { options, fileNames, dir } = loadTsconfig(rel)
     const program = ts.createProgram({ rootNames: fileNames, options, host: makeHost(options, dir) })
     const n = ts.getPreEmitDiagnostics(program).length
@@ -111,6 +113,9 @@ async function main() {
   tsCheck('demo L0 引用 document', DEMOS_L0, DEMO_PROBE, 'export const bad = document.title;', { mustFail: true, codes: NAME, hints: ['Cannot find name'], why: 'demo 逻辑层也是 L0（tsconfig.json 无 dom）' })
   tsCheck('demo L0 import @neg/platform 值（tsconfig 放行）', DEMOS_L0, DEMO_PROBE, "import { startGame } from '@neg/platform';\nexport const s = startGame;", { mustFail: false, why: '类型层允许（demos 依赖 platform）；由 eslint 禁止值导入' })
   tsCheck('demo web 引用 document（应通过）', DEMOS_WEB, DEMO_WEB_PROBE, 'export const ok = document.title;', { mustFail: false, why: 'web 入口有 DOM lib —— 只有这里能碰 DOM' })
+  tsCheck('game L0 引用 document', GAMES_L0, DEMO_PROBE, 'export const bad = document.title;', { mustFail: true, codes: NAME, hints: ['Cannot find name'], why: '游戏逻辑层也是 L0（games/tsconfig.json 无 dom）' })
+  tsCheck('game L0 import @neg/render-pixi 值（tsconfig 放行）', GAMES_L0, DEMO_PROBE, "import { PixiRenderer } from '@neg/render-pixi';\nexport const r = PixiRenderer;", { mustFail: false, why: '类型层允许；由 eslint 禁止值导入' })
+  tsCheck('game web 引用 document（应通过）', GAMES_WEB, DEMO_WEB_PROBE, 'export const ok = document.title;', { mustFail: false, why: '游戏 web 入口有 DOM lib' })
 
   console.log('\n[eslint] 规则强制：tsconfig 挡不住的非确定性来源与值导入')
   await lintCheck('engine Math.random', 'packages/engine/src/x.ts', 'export const r = Math.random();', 'no-restricted-properties', true, '破坏确定性')
@@ -130,6 +135,12 @@ async function main() {
   await lintCheck('demo L0 document', 'demos/01-x/demo.ts', 'export const d = document;', 'no-restricted-globals', true, 'demo 逻辑层禁 DOM')
   await lintCheck('demo L0 import @neg/render-pixi 值', 'demos/01-x/view.ts', "import { PixiRenderer } from '@neg/render-pixi';\nexport const r = PixiRenderer;", 'no-restricted-imports', true, 'demo 逻辑层不能拖进 GL')
   await lintCheck('demo L0 import type @neg/render-pixi（应通过）', 'demos/01-x/view.ts', "import type { VisualRegistry } from '@neg/render-pixi';\nexport const v: VisualRegistry = {};", 'no-restricted-imports', false, '类型导入允许')
+  await lintCheck('game L0 Math.random', 'games/01-x/demo.ts', 'export const r = Math.random();', 'no-restricted-properties', true, '游戏逻辑层也是 L0')
+  await lintCheck('game L0 document', 'games/01-x/demo.ts', 'export const d = document;', 'no-restricted-globals', true, '游戏逻辑层禁 DOM')
+  await lintCheck('game L0 import @neg/render-pixi 值', 'games/01-x/view.ts', "import { PixiRenderer } from '@neg/render-pixi';\nexport const r = PixiRenderer;", 'no-restricted-imports', true, '游戏逻辑层不能拖进 GL')
+  await lintCheck('game L0 import type @neg/render-pixi（应通过）', 'games/01-x/view.ts', "import type { VisualRegistry } from '@neg/render-pixi';\nexport const v: VisualRegistry = {};", 'no-restricted-imports', false, '类型导入允许')
+  await lintCheck('game web document（应通过）', 'games/01-x/web/main.ts', 'export const d = document;', 'no-restricted-globals', false, '游戏 web 入口允许 DOM')
+  await lintCheck('game web Math.random', 'games/01-x/web/main.ts', 'export const r = Math.random();', 'no-restricted-properties', true, '表现层仍禁非确定性')
   await lintCheck('demo web document（应通过）', 'demos/01-x/web/main.ts', 'export const d = document;', 'no-restricted-globals', false, 'web 入口允许 DOM')
   await lintCheck('demo web Math.random', 'demos/01-x/web/main.ts', 'export const r = Math.random();', 'no-restricted-properties', true, '表现层仍禁非确定性（要破例须显式 disable 并写理由）')
   await lintCheck('render-pixi window（应通过）', 'packages/render-pixi/src/x.ts', 'export const w = window;', 'no-restricted-globals', false, '表现层允许 DOM')

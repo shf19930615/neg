@@ -9,7 +9,7 @@ import { renderGuide } from './guide'
 /**
  * demo 浏览器壳：canvas + 验收指南（应看到 / 试一试 / 页面内跑 probes）+ HUD + "API 覆盖"面板 + startGame + window.__neg 调试句柄 + yaml 热重载。
  * 契约（neg screenshot 依赖）：<canvas id="game">、window.__neg.isReady、window.__neg.stepTo(tick)。
- * URL 参数：deterministic=1（不启动循环，供截图）、seed=、bot=。
+ * URL 参数：deterministic=1（不启动循环，供截图）、seed=、bot=、stress=<n>（负载倍率 → world.data stress，neg stress 用）。
  */
 
 export interface ShellOptions {
@@ -52,6 +52,8 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   // 直播页面默认由人操作：只有 ?bot= 显式指定才跑 bot；截图 / 确定性模式才回退到 demo.screenshot.bot
   // （曾经直播页也默认跑 screenshot.bot → 平台输入被 bot 覆盖，真人按键永远没反应）
   const botKey = params.get('bot') ?? (deterministic ? (demo.screenshot?.bot ?? null) : null)
+  // 负载倍率：demo 的 setup 读 world.data.get('stress')（正整数）放大实体数；不给 = 正常负载
+  const stressLevel = Math.max(0, Math.floor(Number(params.get('stress') ?? 0) || 0))
   const canvas = document.getElementById('game') as HTMLCanvasElement | null
   if (!canvas) throw new Error('demo page needs <canvas id="game">')
   const viewSize = demo.viewSize ?? { w: 800, h: 600 }
@@ -64,7 +66,7 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   const textures = opts.textures ?? new TextureStore()
   const renderer = new PixiRenderer({ visuals: view, width: viewSize.w, height: viewSize.h, background: demo.background, enableFx: !deterministic, textures, tiles: opts.tiles })
   const bot = botKey ? (demo.bots?.[botKey] ?? null) : null
-  const game: Game = startGame({ platform, scene: demo.scene, renderer, canvas, data: opts.data, seed, bot, deterministic })
+  const game: Game = startGame({ platform, scene: demo.scene, renderer, canvas, data: stressLevel > 0 ? { ...opts.data, stress: stressLevel } : opts.data, seed, bot, deterministic })
 
   // stats()：neg screenshot 的绘制预算检查读它（Pixi 实测 batches / visible）
   // renderer 也挂在句柄上：页面内调试 / 健康检查可读场景树
@@ -88,6 +90,7 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
       ['hash', game.world.hash().slice(0, 8)],
       ['frames', game.frames],
       ['driven by', bot ? `bot ${botKey}` : '你：键盘 / 鼠标'],
+      ...(stressLevel > 0 ? [(['stress', `×${stressLevel}`] as HudRow)] : []),
       ['keys', 'a=空格/Z/Enter · b=X · x=C · y=V · start=Esc/P · 方向=WASD/箭头'],
       ['batches', renderer.stats().batches],
       ...opts.hud(game.world, game, renderer.stats()),

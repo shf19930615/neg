@@ -6,8 +6,8 @@
     "@neg/content",
     "@neg/content/vite"
   ],
-  "total": 55,
-  "covered": 55,
+  "total": 58,
+  "covered": 58,
   "exports": [
     {
       "module": "@neg/platform",
@@ -102,6 +102,15 @@
     },
     {
       "module": "@neg/platform",
+      "name": "FrameTimes",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
       "name": "GainLike",
       "kind": "type",
       "coveredIn": [
@@ -175,6 +184,24 @@
     {
       "module": "@neg/platform",
       "name": "ListenerTarget",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "PerfStats",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "PerfStatsLike",
       "kind": "type",
       "coveredIn": [
         "00-smoke"

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "seed": 3,
+  "sampleRate": 22050,
+  "images": [
+    {
+      "key": "player",
+      "file": "player.png",
+      "generator": "player",
+      "source": "generated",
+      "hash": "1b9e7225",
+      "bytes": 141,
+      "w": 32,
+      "h": 16,
+      "frames": 2
+    },
+    {
+      "key": "coin",
+      "file": "coin.png",
+      "generator": "placeholder",
+      "source": "generated",
+      "hash": "ca6287d5",
+      "bytes": 159,
+      "w": 12,
+      "h": 12,
+      "frames": 1
+    }
+  ],
+  "audio": [
+    {
+      "key": "pickup",
+      "file": "pickup.wav",
+      "generator": "pickup",
+      "source": "generated",
+      "hash": "39eef3d1",
+      "bytes": 8864,
+      "seconds": 0.2,
+      "loop": false
+    }
+  ]
+}

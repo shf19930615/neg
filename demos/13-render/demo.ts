@@ -55,10 +55,14 @@ export const scene = defineScene({
   setup(world) {
     const t = tuning(world)
     const f = t.field
-    for (let r = 0; r < f.rows; r++) {
-      for (let c = 0; c < f.cols; c++) {
+    // 负载倍率（neg stress：?stress=L）：精灵数 ×L —— 网格每边 ×√L；L=8 ≈ 950 个精灵
+    const L = world.data.has('stress') ? Math.max(1, world.data.get<number>('stress')) : 1
+    const cols = Math.max(1, Math.round(f.cols * Math.sqrt(L)))
+    const rows = Math.max(1, Math.round(f.rows * Math.sqrt(L)))
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
         world.spawnFrom('orb', {
-          Position: { x: (c + 0.5) * (f.w / f.cols), y: (r + 0.5) * (f.h / f.rows) },
+          Position: { x: (c + 0.5) * (f.w / cols), y: (r + 0.5) * (f.h / rows) },
           Visual: { key: 'orb', z: (c + r) % 2 === 0 ? f.zBase : f.zAlt },
         })
       }
@@ -126,6 +130,8 @@ export const demo: DemoDef = {
       },
     ],
   },
+  // T4 压力标准参数（neg stress）：×8 ≈ 950 个精灵；SwiftShader 下 60 fps / 2 批次（2026-12-06）。帧时间是真机上界，不是 60 fps 证据
+  stress: { level: 8, seconds: 10, soak: 30, bot: 'runner', budget: { maxP95Ms: 34, maxP99Ms: 50 } },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 90, bot: 'runner', seed: 1, budget: { maxBatches: 4, minVisible: 20 } },
 }

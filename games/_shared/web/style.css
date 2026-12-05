@@ -1,0 +1,2 @@
+/* 游戏 = 演示壳 + 游戏内容：样式直接复用 demos 的壳（单一来源） */
+@import '../../../demos/_shared/web/style.css';

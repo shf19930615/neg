@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - demos
+  - games
 
 # 集中管理依赖版本，各 package 用 "catalog:" 引用
 catalog:

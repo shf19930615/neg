@@ -6,6 +6,27 @@ import type { PixelBuffer } from '@neg/engine'
  * B0：纯色（Texture.WHITE + tint）与程序化棋盘格占位；资产管线接入后（B7）由图集填充。
  * 缺失的 key 返回醒目的品红占位并只警告一次 —— 资源没接上时必须一眼看出来。
  */
+let circle: Texture | null = null
+
+/** 共享的白色圆形纹理（64×64，边缘 1 px 抗锯齿）：circle 视觉与粒子都用它 + tint / 缩放 —— 几百个圆进同一个批次，而不是每个一个 Graphics 几何体 */
+export function circleTexture(doc: Document = globalThis.document): Texture {
+  if (circle) return circle
+  if (!doc) return Texture.WHITE
+  const size = 64
+  const canvas = doc.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  circle = Texture.from(canvas)
+  return circle
+}
+
 export class TextureStore {
   private readonly textures = new Map<string, Texture>()
   private readonly warned = new Set<string>()

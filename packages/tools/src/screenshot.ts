@@ -26,6 +26,8 @@ export interface ScreenshotBudget {
 }
 
 export interface ScreenshotOptions {
+  /** 哪个多页项目（默认 demos；games = 用引擎做的游戏） */
+  project?: 'demos' | 'games'
   root: string
   demo: string
   tick: number
@@ -91,9 +93,9 @@ export function findChromiumExecutable(): string | null {
   return null
 }
 
-export async function launchChromium(): Promise<Browser> {
+export async function launchChromium(extraArgs: string[] = []): Promise<Browser> {
   const exe = findChromiumExecutable()
-  return chromium.launch({ headless: true, args: SWIFTSHADER_ARGS, ...(exe ? { executablePath: exe } : {}) })
+  return chromium.launch({ headless: true, args: [...SWIFTSHADER_ARGS, ...extraArgs], ...(exe ? { executablePath: exe } : {}) })
 }
 
 export function defaultShotPath(root: string, name: string): string {
@@ -118,7 +120,7 @@ export function imageStats(pngBytes: Buffer): ImageStats {
 type NegHandle = { isReady?: boolean; stepTo(t: number): { tick: number; hash: string }; stats?: () => RenderStatsLike }
 
 export async function takeScreenshot(opts: ScreenshotOptions): Promise<ScreenshotResult> {
-  const demosDir = join(opts.root, 'demos')
+  const demosDir = join(opts.root, opts.project ?? 'demos')
   let dev: DevServer | null = null
   let browser: Browser | null = null
   const jsErrors: string[] = []

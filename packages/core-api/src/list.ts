@@ -62,7 +62,7 @@ export function listProject(project: Project, kind: ListKind, sceneKey?: string)
       return project.demo?.probes?.map((p) => ({ id: p.id, ticks: p.ticks, description: p.description ?? null })) ?? []
     case 'demos':
       return project.demo
-        ? [{ id: project.demo.id, title: project.demo.title, modules: project.demo.modules, bots: Object.keys(project.demo.bots ?? {}), probes: project.demo.probes?.length ?? 0, constraints: project.demo.constraints?.rules.length ?? 0 }]
+        ? [{ id: project.demo.id, title: project.demo.title, modules: project.demo.modules ?? [], bots: Object.keys(project.demo.bots ?? {}), probes: project.demo.probes?.length ?? 0, constraints: project.demo.constraints?.rules.length ?? 0 }]
         : []
   }
 }

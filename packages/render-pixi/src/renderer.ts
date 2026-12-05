@@ -3,7 +3,7 @@ import { buildFrame, cameraSet, Collider, UiRect, type CameraSet, type EntityId,
 import { TileLayerViews, type TilePalette } from './tiles'
 import { ParticleViews } from './particles'
 import type { Renderer } from '@neg/platform'
-import { TextureStore } from './textures'
+import { circleTexture, TextureStore } from './textures'
 
 /**
  * PixiJS v7 后端。只做一件事：读 L0 状态（按 alpha 插值）→ 显示对象 → app.render()。
@@ -37,10 +37,13 @@ export interface RenderStats {
 type CameraDataLike = { x: number; y: number; zoom: number; vx: number; vy: number; vw: number; vh: number }
 
 interface View {
-  display: Graphics | Sprite | PixiText
+  display: Container
   key: string
   spec: VisualSpec
   sizeKey: string
+  /** 规格尺寸 / 纹理尺寸（圆形共享纹理按直径缩放）；精灵 / 文字 / 图形 = 1 */
+  baseScaleX: number
+  baseScaleY: number
 }
 
 function sizeOf(spec: VisualSpec, collider: { w: number; h: number; r: number } | undefined, ui: { w: number; h: number } | undefined, r0: number, w0: number, h0: number): { w: number; h: number; r: number } {
@@ -105,7 +108,7 @@ export class PixiRenderer implements Renderer {
     this.screenLayer.sortableChildren = true
     this.textures.attach(app.renderer)
     this.tileViews = new TileLayerViews(this.worldLayer, this.opts.tiles)
-    this.particles = new ParticleViews(this.worldLayer)
+    this.particles = new ParticleViews(this.worldLayer, circleTexture())
     // 批次计数：包裹 batch 插件的 flush（每次 flush = 一次批量提交）
     const plugins = (app.renderer as unknown as { plugins: Record<string, { flush(): void }> }).plugins
     const batch = plugins['batch']
@@ -147,7 +150,7 @@ export class PixiRenderer implements Renderer {
       if (view.display.parent !== layer) layer.addChild(view.display)
       view.display.position.set(item.x, item.y)
       view.display.rotation = item.rotation
-      view.display.scale.set(item.scaleX, item.scaleY)
+      view.display.scale.set(item.scaleX * view.baseScaleX, item.scaleY * view.baseScaleY)
       view.display.zIndex = item.z
     }
     this.frameStats = frame.stats
@@ -178,7 +181,8 @@ export class PixiRenderer implements Renderer {
   }
 
   private makeView(key: string, spec: VisualSpec, size: { w: number; h: number; r: number }, text: string, textSize: number, textColor: number): View {
-    let display: Graphics | Sprite | PixiText
+    let display: Container
+    let baseScale = 1
     if (spec.type === 'text') {
       const t = new PixiText(text, { fontFamily: spec.font ?? 'monospace', fontSize: spec.size ?? textSize, fill: spec.color ?? textColor })
       t.anchor.set(spec.anchor ?? 0.5)
@@ -190,28 +194,37 @@ export class PixiRenderer implements Renderer {
       sprite.height = size.h
       sprite.tint = spec.tint ?? 0xffffff
       display = sprite
+    } else if (spec.type === 'circle') {
+      // 圆：共享圆形纹理的 Sprite（tint 着色、按直径缩放；描边 = 底下一个更大的同色圆）—— 几百个运动的圆进一个批次。
+      // 曾每个圆一个 Graphics（各自一份几何体）：neg stress ×20（200 个球）在 SwiftShader 下掉到 30 fps，而 950 个 Sprite 精灵 60 fps
+      const tex = circleTexture()
+      const fill = new Sprite(tex)
+      fill.anchor.set(0.5)
+      fill.tint = spec.color
+      if (spec.stroke === undefined) {
+        display = fill
+      } else {
+        display = new Container()
+        const stroke = new Sprite(tex)
+        stroke.anchor.set(0.5)
+        stroke.tint = spec.stroke
+        const k = (size.r * 2 + (spec.strokeWidth ?? 2) * 2) / (size.r * 2)
+        stroke.scale.set(k, k)
+        display.addChild(stroke, fill)
+      }
+      baseScale = (size.r * 2) / tex.width
     } else {
       const g = new Graphics()
-      if (spec.type === 'circle') {
-        g.beginFill(spec.color)
-        g.drawCircle(0, 0, size.r)
-        g.endFill()
-        if (spec.stroke !== undefined) {
-          g.lineStyle(spec.strokeWidth ?? 2, spec.stroke)
-          g.drawCircle(0, 0, size.r)
-        }
-      } else {
-        g.beginFill(spec.color)
+      g.beginFill(spec.color)
+      g.drawRect(-size.w / 2, -size.h / 2, size.w, size.h)
+      g.endFill()
+      if (spec.stroke !== undefined) {
+        g.lineStyle(spec.strokeWidth ?? 2, spec.stroke)
         g.drawRect(-size.w / 2, -size.h / 2, size.w, size.h)
-        g.endFill()
-        if (spec.stroke !== undefined) {
-          g.lineStyle(spec.strokeWidth ?? 2, spec.stroke)
-          g.drawRect(-size.w / 2, -size.h / 2, size.w, size.h)
-        }
       }
       display = g
     }
-    return { display, key, spec, sizeKey: `${size.w}x${size.h}|${textSize}|${textColor}|${text}` }
+    return { display, key, spec, sizeKey: `${size.w}x${size.h}|${textSize}|${textColor}|${text}`, baseScaleX: baseScale, baseScaleY: baseScale }
   }
 
   /** 纹理 / 视觉注册表在首帧之后才就位时调用：销毁全部缓存视图，下一帧按新纹理重建 */
@@ -305,6 +318,19 @@ export class PixiRenderer implements Renderer {
   }
 
   /** 最近一帧的渲染统计 */
+/** 场景树里的显示对象总数（neg stress 的 soak：长跑不增长 = 没有视图泄漏） */
+  get nodeCount(): number {
+    const stage = this.app?.stage
+    if (!stage) return 0
+    let n = 0
+    const walk = (c: { children: unknown[] }): void => {
+      n++
+      for (const ch of c.children as Array<{ children: unknown[] }>) walk(ch)
+    }
+    walk(stage as unknown as { children: unknown[] })
+    return n
+  }
+
   stats(): RenderStats {
     return this.lastStats
   }

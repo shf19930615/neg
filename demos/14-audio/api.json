@@ -4,8 +4,8 @@
     "audio",
     "@neg/platform"
   ],
-  "total": 54,
-  "covered": 54,
+  "total": 57,
+  "covered": 57,
   "exports": [
     {
       "module": "audio",
@@ -271,6 +271,15 @@
     },
     {
       "module": "@neg/platform",
+      "name": "FrameTimes",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
       "name": "GainLike",
       "kind": "type",
       "coveredIn": [
@@ -344,6 +353,24 @@
     {
       "module": "@neg/platform",
       "name": "ListenerTarget",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "PerfStats",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/platform",
+      "name": "PerfStatsLike",
       "kind": "type",
       "coveredIn": [
         "00-smoke"

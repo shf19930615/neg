@@ -1,5 +1,6 @@
 import { Rng, Tag, createWorld, hashString, isEmptyInput, type EntityId } from '@neg/engine'
 import { FixedStepLoop } from './loop'
+import { FrameTimes } from './perf'
 import type { Game, GameOptions } from './types'
 
 /**
@@ -14,6 +15,7 @@ export function startGame(opts: GameOptions): Game {
   const botRng = bot ? new Rng((hashString(bot.name) ^ world.seed ^ 0x9e3779b9) >>> 0) : null
   let over = false
   let frames = 0
+  const frameTimes = new FrameTimes()
 
   const findSelf = (tag: string): EntityId | null => {
     let found: EntityId | null = null
@@ -37,7 +39,8 @@ export function startGame(opts: GameOptions): Game {
   const render = (alpha: number): void => opts.renderer.sync(world, alpha)
   const loop = new FixedStepLoop(
     opts.platform,
-    (steps, alpha) => {
+    (steps, alpha, dt) => {
+      frameTimes.push(dt)
       if (steps > 0) {
         // 人类输入：没有 bot 驱动时，每个渲染帧采样一次平台输入（released 指针是一次性的，不能在 steps=0 的帧采样）
         // 曾漏掉这一步：WebInput 监听了键盘 / 指针却没人读 —— 所有 demo 对真人都没反应，而 bot / 脚本输入的检查全部绿
@@ -92,6 +95,8 @@ export function startGame(opts: GameOptions): Game {
     data() {
       return world.data.toJSON()
     },
+    perf: () => frameTimes.stats(),
+    perfReset: () => frameTimes.reset(),
   }
 
   if (!opts.deterministic) void ready.then(() => loop.start())

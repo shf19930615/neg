@@ -1,0 +1,19 @@
+# 资产规格（neg assets gen --game sample-game）：player 来自 forge.ts，coin 用内置占位符，pickup 用内置配方
+version: 1
+seed: 3
+images:
+  - key: player
+    file: player.png
+    generator: player          # 自定义：forge.ts（两帧横排）
+    w: 16
+    h: 16
+    frames: 2
+    budget: { paletteMax: 8 }
+  - key: coin
+    file: coin.png
+    generator: placeholder     # 内置：圆形精灵，透明底
+    w: 12
+    h: 12
+    params: { kind: sprite, colors: [0xfbbf24, 0xb45309] }
+audio:
+  - { key: pickup, file: pickup.wav, generator: pickup, seconds: 0.2 }

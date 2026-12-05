@@ -121,9 +121,13 @@ export const scene = defineScene({
   ],
   setup(world) {
     const t = tuning(world)
+    // 负载倍率（neg stress：?stress=L）：每种发射器 ×L，5 列网格排布（ParticleSim 是 CPU SoA，粒子数 ×L）
+    const L = world.data.has('stress') ? Math.max(1, world.data.get<number>('stress')) : 1
     for (const tag of EMITTERS) {
-      const id = world.spawnFrom(tag, { Position: { x: t.layout[tag].x, y: t.layout[tag].y } })
-      if (tag === 'fire') world.get(id, Emitter)!.rate = t.demo.fireRate
+      for (let k = 0; k < L; k++) {
+        const id = world.spawnFrom(tag, { Position: { x: t.layout[tag].x + (k % 5) * 40, y: t.layout[tag].y + Math.floor(k / 5) * 40 } })
+        if (tag === 'fire') world.get(id, Emitter)!.rate = t.demo.fireRate
+      }
     }
   },
 })
@@ -160,6 +164,8 @@ export const demo: DemoDef = {
       },
     ],
   },
+  // T4 压力标准参数（neg stress）：×10 = 30 个发射器；SwiftShader 下 p95 33 ms（粒子改为精灵池后曾 57 fps；2026-12-06）
+  stress: { level: 10, seconds: 10, soak: 30, bot: 'fireworks', budget: { maxP95Ms: 34, maxP99Ms: 50, maxNodeGrowth: 400 } },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 62, bot: 'fireworks', seed: 1 },
 }

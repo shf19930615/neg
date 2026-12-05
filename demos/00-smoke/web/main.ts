@@ -1,5 +1,5 @@
 import { FIXED_DT, Visual, type World } from '@neg/engine'
-import { KEY_AXES, KEY_BUTTONS, silentAudio, type Game, type WindowLike } from '@neg/platform'
+import { FrameTimes, KEY_AXES, KEY_BUTTONS, silentAudio, type Game, type PerfStats, type PerfStatsLike, type WindowLike } from '@neg/platform'
 import { TextureStore, type PixiRendererOptions, type RenderStats, type VisualRegistry } from '@neg/render-pixi'
 import { mountDemo, type HudRow, type Shell } from '../../_shared/web/shell'
 import api from '../api.json'
@@ -22,6 +22,11 @@ function makeTextures(): TextureStore {
   return ts
 }
 
+/** 壳层的短窗口帧时间（HUD 每帧推一次 rAF 间隔）；Game.perf 是 startGame 自己的环形缓冲 */
+const hudFrames = new FrameTimes(120)
+// eslint-disable-next-line no-restricted-properties -- 同上：壳层度量的起点
+let hudLast = performance.now()
+
 const shell: Shell = mountDemo(demo, view as VisualRegistry, {
   data,
   api,
@@ -29,7 +34,15 @@ const shell: Shell = mountDemo(demo, view as VisualRegistry, {
   hud: (world: World, game: Game, stats: RenderStats): HudRow[] => {
     const t = tuning(world)
     const rect = world.get(findTagged(world, 'rect'), Visual)
+    // 帧时间：Game.perf（startGame 的环形缓冲）+ 壳自己的短窗口（FrameTimes 直接用）—— neg stress 在真实 Chromium 里读的就是前者
+    // eslint-disable-next-line no-restricted-properties -- 壳层帧时间度量：表现态（HUD），不进逻辑 / 哈希
+    const now = performance.now()
+    hudFrames.push((now - hudLast) / 1000)
+    hudLast = now
+    const gamePerf: PerfStatsLike = game.perf()
+    const recent: PerfStats = hudFrames.stats()
     return [
+      ['frame p50/p95', `${gamePerf.p50.toFixed(1)} / ${gamePerf.p95.toFixed(1)} ms · 掉帧 ${gamePerf.over16}（壳窗口 ${recent.samples} 帧 p95 ${recent.p95.toFixed(1)}）`],
       ['rect.rotation', round3(rect?.rotation ?? 0)],
       ['rectX', Number(world.blackboard.get('rectX') ?? 0)],
       ['speed', `${t.rect.speed}${world.input.axes.x > 0 ? ' ×2' : ''}`],

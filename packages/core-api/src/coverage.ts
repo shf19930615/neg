@@ -192,7 +192,7 @@ export interface DemoMeta {
   hasConstraints: boolean
 }
 
-export function readDemoMeta(demoFile: string): { id: string; modules: string[]; title: string; includes: string[]; hasBots: boolean; hasConstraints: boolean } | null {
+export function readDemoMeta(demoFile: string, opts: { requireModules?: boolean } = {}): { id: string; modules: string[]; title: string; includes: string[]; hasBots: boolean; hasConstraints: boolean } | null {
   const dir = dirname(demoFile)
   const id = dir.split(/[\\/]/).filter(Boolean).pop() ?? dir
   const text = readFileSync(demoFile, 'utf8')
@@ -217,24 +217,34 @@ export function readDemoMeta(demoFile: string): { id: string; modules: string[];
     ts.forEachChild(node, visit)
   }
   visit(sf)
-  if (!modules) return null
+  if (!modules && opts.requireModules !== false) return null // 游戏不认领模块
   // 约束按约定也可以放 design/constraints.ts（loadProject 读取；demo.ts 不 import 它）
   if (!hasConstraints && existsSync(join(dir, 'design', 'constraints.ts'))) hasConstraints = true
-  return { id, modules, title, includes, hasBots, hasConstraints }
+  return { id, modules: modules ?? [], title, includes, hasBots, hasConstraints }
+}
+
+function listProjects(root: string, kind: 'demos' | 'games'): DemoMeta[] {
+  const projectsRoot = join(root, kind)
+  if (!existsSync(projectsRoot)) return []
+  const out: DemoMeta[] = []
+  for (const d of readdirSync(projectsRoot, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue
+    const file = join(projectsRoot, d.name, 'demo.ts')
+    if (!existsSync(file)) continue
+    // 游戏不认领模块（modules 可省）；demo 必须认领
+    const meta = readDemoMeta(file, { requireModules: kind === 'demos' })
+    if (meta) out.push({ id: meta.id, dir: join(projectsRoot, d.name), modules: meta.modules, title: meta.title, includes: meta.includes, hasBots: meta.hasBots, hasConstraints: meta.hasConstraints })
+  }
+  return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
 export function listDemos(root: string): DemoMeta[] {
-  const demosRoot = join(root, 'demos')
-  if (!existsSync(demosRoot)) return []
-  const out: DemoMeta[] = []
-  for (const d of readdirSync(demosRoot, { withFileTypes: true })) {
-    if (!d.isDirectory()) continue
-    const file = join(demosRoot, d.name, 'demo.ts')
-    if (!existsSync(file)) continue
-    const meta = readDemoMeta(file)
-    if (meta) out.push({ id: meta.id, dir: join(demosRoot, d.name), modules: meta.modules, title: meta.title, includes: meta.includes, hasBots: meta.hasBots, hasConstraints: meta.hasConstraints })
-  }
-  return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return listProjects(root, 'demos')
+}
+
+/** games/<name>/demo.ts 的项目（neg new 脚手架产出；与 demo 同一份 DemoDef 契约，不要求 modules） */
+export function listGames(root: string): DemoMeta[] {
+  return listProjects(root, 'games')
 }
 
 function demoFiles(dir: string, includes: string[]): string[] {

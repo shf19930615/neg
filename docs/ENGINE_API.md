@@ -366,6 +366,7 @@ interface Platform { env; input; storage; audio; analytics; lifecycle; requestAn
 interface InputBridge { sample(): PartialInput  releaseAll() }
 interface StorageBridge { get  set  remove }
 interface AudioBridge { play(key, bus?)  bgm(key|null)  setVolume(bus, v)  mute(bus, m) }
+class FrameTimes { constructor(capacity = 1200)  push(dtSeconds)  reset()  stats(): PerfStats{ samples; seconds; fps; p50; p95; p99; max; mean; over16(> 17 ms); over33(> 40 ms) } }   // startGame 每个渲染帧记录 rAF 间隔
 class WebAudio implements AudioBridge { constructor({ context?, volume?, muted? })  unlock(): Promise<boolean>（用户手势里调）  load(key, samples, sampleRate?)（与 ctx 不同就线性重采样）  play(key, bus)  bgm(key|null)  setVolume  mute  ready  state  played  keys()  destroy() }
   // 增益图 source → bus gain → master gain → destination；unlock 前 load 暂存；音量 0 / 静音 / 未解锁不建源。WebPlatform 在首次 keydown / pointerdown 自动 unlock
 interface AnalyticsBridge { event(name, params?) }   interface LifecycleBridge { onHide(cb)  onShow(cb) }
@@ -425,7 +426,9 @@ writeAssetBrief(project, { outDir }): BriefResult   // 给美术 / 音效师的�
 simulate({ scene, bots, botNames, runs?, ticks?, seedStart?, data? }): SimulateResult   summarize(runs)
 defineConstraints(name, c => ...)   validateConstraints(constraints, result): ValidationResult（含 unfalsifiable）
 // 规则带 bot = 只看该序列；不带 bot = 对该指标的每个 bot 序列都必须成立（场景级不变量）；没有该指标的序列不参与
-runDemoProbes(demo, { data?, seed?, components? })   DemoDef { id; title; modules; includes?; components?; scene; view?; bots?; probes?; constraints?; simulate?: { ticks; runs; bots }; screenshot?: { tick; bot?; seed?; budget?: { maxBatches?; minVisible?; maxVisible?; minColors? } }; viewSize?; background?;
+runDemoProbes(demo, { data?, seed?, components? })   DemoDef { id; title; modules; includes?; components?; scene; view?; bots?; probes?; constraints?; simulate?: { ticks; runs; bots }; screenshot?: { tick; bot?; seed?; budget?: { maxBatches?; minVisible?; maxVisible?; minColors? } };
+                        stress?: { level?; seconds?; soak?; bot?; budget?: { maxP95Ms?; maxP99Ms?; maxOver33?; maxMemoryGrowthPct?; maxNodeGrowth? } }; viewSize?; background?;   // stress = T4 标准参数
+listDemos(root)   listGames(root)   // games/<name>/demo.ts（pnpm new 脚手架产出；与 demo 同一份 DemoDef 契约，modules 为 []）
                         guide?: { shouldSee: string[]; try: Array<{ do; expect }>; notes? } }   // 页面验收指南：壳渲染成面板；功能验收 = probes 在页面里一键跑（runProbeTwice）
 // loadProject 对 demo：schemas 取 content.ts；constraints 取 design/constraints.ts（demo.ts 不 import 它）；数据套 zod 校验
 listProject(p, kind, scene?)   listDemos(root)   // 运行时 barrel 校验：packages/core-api/test/barrels.test.ts（Object.keys = 静态 value 导出）
@@ -454,6 +457,16 @@ neg assets check [--demo|--project] [--out dir]                 文件 ↔ 清�
 neg assets import <src.png|wav> --as <key> [--demo|--project] [--w --h --frames --labels] [--no-scale] [--quantize n] [--key 0xRRGGBB] [--trim] [--seconds --loop --trim-db --normalize --fade] --author --license
                                                             登记人 / 生图模型交付的源文件：复制到 raw/ + 改 forge.yaml（游戏代码只认 key）
 neg assets brief [--demo|--project] [--out dir]                交付合同（尺寸 / 帧序 / 预算 / 来源 / 参考图），默认 reports/assets/<id>/brief
+neg new <name> "<title>"                                  脚手架 games/<name>（demo / bots / probes / view / content / forge / constraints / web / tests / FRICTION.md）
+neg list games                                             用引擎做的游戏
+neg dev [--games] [--port]                                 demos（5173）或 games（5174）的 vite dev server
+neg stress [--demo <id> | --all] [--games] [--level n] [--seconds s] [--soak s] [--bot name]
+                                                            T4：真实 Chromium 帧时间 p50/p95/p99 + 掉帧（demo.stress 给标准参数；?stress=L 放大负载）；--soak：强制 GC 后的堆 + 场景树
+                                                            增长（前 / 后半段：池填满 ≠ 泄漏）。SwiftShader 是软件渲染 = 真机上界，不是 60 fps 证据。退出码 1 = 超预算 / JS 错误
+neg ship [--demo <id> | --all] [--games] [--out dir] [--max-kb n] [--no-build] [--no-smoke]
+                                                            T5：vite 生产构建 → 每个入口首屏字节（html + 入口脚本静态 import + modulepreload + css）→ 用 Chromium 加载构建产物
+                                                            （0 JS 错误 / 0 加载失败 / 与无头哈希对照）→ 打印真机清单。退出码 1 = 超预算 / 冒烟失败
+--game <id> / --games（全局）                              对 games/<id> 而不是 demos/<id>：probe / simulate / validate / screenshot / visual-diff / stress / ship / assets 都认
 neg dev [--port]
 ```
 
@@ -465,6 +478,9 @@ neg_run(demo|project, ticks, seed?, bot?, record?)   neg_inspect(sessionId | dem
 neg_replay(record | file)   neg_probe(demo | "all")   neg_simulate(bots, runs, ticks)   neg_validate(report?)
 neg_coverage(write?)   neg_screenshot(demo, tick?, bot?, seed?) → PNG   neg_visual_diff(demo, update?)
 neg_assets(action: gen | check, demo | project, force?)   // gen 返回 JSON 摘要 + 联系表 / 波形图（image）：先读 issues，ok 才看图
+neg_stress(demo, level?, seconds?, soak?)                // T4：帧时间分位数 / 掉帧 / soak；ok=false 列出超预算项
+neg_ship(demo?, games?, maxKb?)                           // T5：生产构建 + 首屏字节 + 构建产物冒烟 + 真机清单
+// 所有带 demo 的工具也接受 game（games/<id>）；neg_list(kind="games")
 neg_session_open(seed?, bot?) → sessionId   neg_session_step(ticks)   neg_session_input(buttons?, axes?, pointers?)
 neg_session_snapshot   neg_session_restore   neg_session_close
 ```

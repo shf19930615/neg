@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["*/*.ts", "*/design/**/*.ts", "*/test/**/*.ts", "_shared/*.ts"],
+  "exclude": ["**/web/**", "**/node_modules/**", "**/dist/**", "vite.config.ts"]
+}

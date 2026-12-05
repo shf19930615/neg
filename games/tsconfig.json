@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": [],
+    "resolveJsonModule": true
+  },
+  "include": ["*/*.ts", "*/design/**/*.ts", "_shared/*.ts"],
+  "exclude": ["**/web/**", "**/test/**", "**/node_modules/**", "**/dist/**", "vite.config.ts"]
+}

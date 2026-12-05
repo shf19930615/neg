@@ -75,6 +75,19 @@ export interface GameOptions {
   onFrame?: (game: Game) => void
 }
 
+export interface PerfStatsLike {
+  samples: number
+  seconds: number
+  fps: number
+  p50: number
+  p95: number
+  p99: number
+  max: number
+  mean: number
+  over16: number
+  over33: number
+}
+
 export interface Game {
   readonly world: World
   readonly over: boolean
@@ -90,4 +103,7 @@ export interface Game {
   reload(data: Record<string, unknown>): void
   reloadKey(key: string, value: unknown): void
   data(): Record<string, unknown>
+  /** 渲染帧时间分位数 / 掉帧（环形缓冲，表现层度量）；reset = 清空后重新采（neg stress 的测量窗口） */
+  perf(): PerfStatsLike
+  perfReset(): void
 }

@@ -9,8 +9,13 @@ export default defineConfig({
       'packages/*/test/**/*.test.ts',
       'demos/_shared/*.test.ts',
       'demos/*/test/**/*.test.ts',
+      'games/_shared/*.test.ts',
+      'games/*/test/**/*.test.ts',
     ],
     server: { deps: { external: [/^@neg\//] } },
+    // 每个重量级测试（human-input / stress / ship / screenshot）各起一套 vite + Chromium：worker 数不设上限时
+    // 16 核机器上十几个 Chromium 同时跑 → vitest-worker 的 onTaskUpdate RPC 超时（用例全绿却报 unhandled error）
+    maxWorkers: 6,
     environment: 'node',
     testTimeout: 60_000,
     hookTimeout: 60_000,

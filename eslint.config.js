@@ -67,15 +67,24 @@ export default tseslint.config(
       'no-restricted-imports': ['error', LOGIC_IMPORT_BAN],
     },
   },
-  // demo 的 web 入口、vite 配置、测试：放开 DOM 与 node，但仍禁非确定性（见下）
+  // 游戏逻辑层与 demo 同一条线（games/<name>/*.ts、design、_shared：禁 DOM / 非确定性 / 表现层值导入）
   {
-    files: ['demos/**/web/**', 'demos/vite.config.ts', 'demos/**/test/**', 'demos/**/*.test.ts'],
+    files: ['games/**/*.ts'],
+    rules: {
+      'no-restricted-globals': ['error', ...LOGIC_GLOBALS],
+      'no-restricted-properties': ['error', ...DET_PROPS],
+      'no-restricted-imports': ['error', LOGIC_IMPORT_BAN],
+    },
+  },
+  // demo / game 的 web 入口、vite 配置、测试：放开 DOM 与 node，但仍禁非确定性（见下）
+  {
+    files: ['demos/**/web/**', 'demos/vite.config.ts', 'demos/**/test/**', 'demos/**/*.test.ts', 'games/**/web/**', 'games/vite.config.ts', 'games/**/test/**', 'games/**/*.test.ts'],
     rules: { 'no-restricted-globals': 'off', 'no-restricted-imports': 'off' },
   },
 
   // ── 表现层 / 平台层 / web 入口：可用 DOM，仍禁非确定性 ───────────────────────
   {
-    files: ['packages/platform/src/**/*.ts', 'packages/render-pixi/src/**/*.ts', 'demos/**/web/**', 'demos/vite.config.ts'],
+    files: ['packages/platform/src/**/*.ts', 'packages/render-pixi/src/**/*.ts', 'demos/**/web/**', 'demos/vite.config.ts', 'games/**/web/**', 'games/vite.config.ts'],
     rules: { 'no-restricted-properties': ['error', ...DET_PROPS] },
   },
 

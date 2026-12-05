@@ -126,7 +126,9 @@ export const scene = defineScene({
     const L = layer(t.layers.ball)
     const LW = layer(t.layers.wall)
     const LG = layer(t.layers.ghost)
-    for (let i = 0; i < t.ball.count; i++) {
+    // 负载倍率（neg stress：?stress=L）：球数 ×L（空间哈希 + 碰撞求解）
+    const S = world.data.has('stress') ? Math.max(1, world.data.get<number>('stress')) : 1
+    for (let i = 0; i < t.ball.count * S; i++) {
       const a = r.range(0, Math.PI * 2)
       world.spawnFrom('ball', {
         Position: { x: r.range(40, W - 40), y: r.range(40, H - 40) },
@@ -173,6 +175,8 @@ export const demo: DemoDef = {
       },
     ],
   },
+  // T4 压力标准参数（neg stress）：×20 = 200 个球碰撞；SwiftShader 下 60 fps（圆改为共享纹理精灵后；曾 30 fps，2026-12-06）
+  stress: { level: 20, seconds: 10, soak: 30, budget: { maxP95Ms: 34, maxP99Ms: 50 } },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 180, seed: 1 },
 }

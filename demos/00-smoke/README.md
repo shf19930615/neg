@@ -24,7 +24,7 @@ API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.j
 
 | 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
-| `@neg/platform` | 26/35：✓ AnalyticsBridge、✓ AudioBridge、· AudioBufferLike、· AudioBufferSourceLike、· AudioContextFactory、· AudioContextLike、· AudioNodeLike、✓ BotLike、✓ CanvasLike、✓ FixedStepLoop、· GainLike、✓ Game、✓ GameOptions、✓ InputBridge、✓ KEY_AXES、✓ KEY_BUTTONS、✓ KeyLike、✓ LifecycleBridge、✓ ListenerTarget、✓ Platform、✓ PlatformEnv、✓ PointerLike、✓ Renderer、✓ StorageBridge、✓ StorageLike、· WebAudio、· WebAudioOptions、✓ WebInput、✓ WebPlatform、✓ WebPlatformOptions、✓ WebStorage、✓ WindowLike、· browserAudioContext、✓ silentAudio、✓ startGame |
+| `@neg/platform` | 29/38：✓ AnalyticsBridge、✓ AudioBridge、· AudioBufferLike、· AudioBufferSourceLike、· AudioContextFactory、· AudioContextLike、· AudioNodeLike、✓ BotLike、✓ CanvasLike、✓ FixedStepLoop、✓ FrameTimes、· GainLike、✓ Game、✓ GameOptions、✓ InputBridge、✓ KEY_AXES、✓ KEY_BUTTONS、✓ KeyLike、✓ LifecycleBridge、✓ ListenerTarget、✓ PerfStats、✓ PerfStatsLike、✓ Platform、✓ PlatformEnv、✓ PointerLike、✓ Renderer、✓ StorageBridge、✓ StorageLike、· WebAudio、· WebAudioOptions、✓ WebInput、✓ WebPlatform、✓ WebPlatformOptions、✓ WebStorage、✓ WindowLike、· browserAudioContext、✓ silentAudio、✓ startGame |
 | `@neg/render-pixi` | 7/10：· DEFAULT_TILE_PALETTE、· ParticleViews、✓ PixiRenderer、✓ PixiRendererOptions、✓ RenderStats、✓ TextureStore、· TileLayerViews、✓ TilePalette、✓ VisualRegistry、✓ VisualSpec |
 | `@neg/content` | 7/8：✓ SchemaMap、✓ dataKey、✓ formatZodError、✓ loadDataDir、· loadDataFile、✓ loadYamlFile、✓ parseYaml、✓ validateData |
 | `@neg/content/vite` | 2/2：✓ NegContentOptions、✓ negContent |

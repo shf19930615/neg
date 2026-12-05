@@ -19,7 +19,10 @@
     "mcp": "node packages/tools/dist/mcp.js --root .",
     "probe": "corepack pnpm neg probe --all",
     "coverage": "corepack pnpm neg coverage",
-    "gen:demo": "node tools/gen-demo.mjs"
+    "gen:demo": "node tools/gen-demo.mjs",
+    "new": "node tools/gen-game.mjs",
+    "stress": "corepack pnpm neg stress --all",
+    "ship": "corepack pnpm neg ship --all"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",

@@ -29,6 +29,7 @@ description: 按设计实现系统 / 场景 / 视图：L0 逻辑进 demo.ts 的 
 9. **随机只经 `world.rng.stream(name)`**；表现层随机必须 `eslint-disable-next-line` 并写理由（截图 / deterministic 模式下 fx 关闭）。
 10. **浏览器包不能含 core-api**：demo 逻辑层只 `import type` `DemoDef`；`design/constraints.ts` 由 `loadProject` 按约定读取，不要在 demo.ts import。
 11. **首帧之后才就位的纹理要 `renderer.refresh()`**（`fromPixels` 在 `game.ready` 后上传 → 已缓存的视图永远不换）。加色粒子用 `BLEND_MODES.ADD`（Pixi v7 里是 1，不是 2）。上传纹理后如果还要异步 fetch 文件，`refresh()` 要放在 fetch 之前（确定性截图只渲染一帧）。
+11c. **几百个会动的东西必须是精灵，不是 Graphics**：circle 视觉与粒子都走共享圆形纹理的 Sprite（tint + 缩放）；每个 Graphics 自带一份几何体，200 个球在压力测试里掉到 30 fps、粒子每帧 clear + drawCircle 重建几何体是 CPU 工作。新 demo / 游戏：写 `demo.stress`（负载倍率 + 预算），用 `neg stress` 看帧时间；`neg ship` 看生产构建与首屏字节。
 11b. **`WebAudio.load(key, samples, sampleRate)` 必须给样本的真实采样率**（L0 合成 / WAV 默认 22050，AudioContext 通常 48000；不传就快 2.18 倍）。WAV 文件用 `decodeWav(bytes).info.sampleRate`。
 12. **组件以名字为身份**：demo.ts 导出 `components = [...]`（内置的 Position/Velocity/Collider/Visual/Tag/Text/UiRect/TileLayer 不用导出）；内置名不可重复定义。
 13. **计划书是合同**：新导出先写进 `docs/api.plan.json`；改名写 `renamed`、取舍写 `notes`。沉默偏差 = 门禁红。
