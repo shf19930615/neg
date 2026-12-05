@@ -117,7 +117,7 @@ export const demo: DemoDef = {
         expect: '主相机钳在世界边界内停下（HUD cam / cull）',
       },
       {
-        do: '按 X / Y',
+        do: '按 C / V（按钮 x / y）',
         expect: '缩小 / 放大 0.25（范围 0.5–2）',
       },
       {

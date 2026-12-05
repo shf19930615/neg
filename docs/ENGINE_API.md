@@ -88,6 +88,7 @@ interface GestureConfig { tapTicks: 15; longPressTicks: 30; moveTol: 10; swipeMi
 interface Gesture { type; id; x; y; tick; dx?; dy?; scale? }   // pinch.scale = 当前两指距离 / 起始距离
 interface GestureState { tracks: GestureTrack[]; pinchStart: number | null }
 emptyGestureState()  recognizeGestures(state, input, tick, cfg?): Gesture[]   // 纯函数，时间基 = tick
+gestureTrackOf(world, id): GestureTrack | undefined   // 按住中的指针轨道：longPressFired = 已识别长按；一帧之内的快速点击算 tap
 gestureSystem(cfg?): System   // pre 阶段：发 'gesture' 事件，本 tick 手势写 blackboard 'gestures'（纯数据，进哈希）
 pointersIn(rect, input): PointerState[]   // 按下且未被 UI 阻挡的指针
 ```

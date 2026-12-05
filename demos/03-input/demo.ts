@@ -1,5 +1,5 @@
 import {
-  BUTTONS, Position, Velocity, defineComponent, defineScene, defineSystem, gestureSystem, pointersIn,
+  BUTTONS, Position, Velocity, Visual, defineComponent, defineScene, defineSystem, gestureTrackOf, gestureSystem, pointersIn,
   type Axes, type ButtonName, type Gesture, type GestureType, type World,
 } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
@@ -33,9 +33,12 @@ export const scene = defineScene({
         alive.add(p.id)
         const cur = world.input.pointers.find((x) => x.id === p.id)
         const pos = world.get(id, Position)
+        const vis = world.get(id, Visual)
         if (cur && pos) {
           pos.x = cur.x
           pos.y = cur.y
+          // 蓝点 = 按住中；长按识别后变粉并保持到松开（粉环只闪一下，点本身要一直告诉你状态）
+          if (vis) vis.key = gestureTrackOf(world, p.id)?.longPressFired ? 'pointerLong' : 'pointer'
         } else dead.push(id)
       })
       for (const p of world.input.pointers) {
@@ -43,6 +46,10 @@ export const scene = defineScene({
         world.spawnFrom('pointer', { Position: { x: p.x, y: p.y }, PointerTag: { id: p.id } })
       }
       for (const id of dead) world.despawn(id)
+      // 长按态持续期间计数（HUD / probe 可见）
+      let longHeld = false
+      for (const p of world.input.pointers) if (p.down && gestureTrackOf(world, p.id)?.longPressFired) longHeld = true
+      world.blackboard.set('longHeldTicks', Number(world.blackboard.get('longHeldTicks') ?? 0) + (longHeld ? 1 : 0))
     }),
     defineSystem('sim', 'fx', (world) => {
       const t = tuning(world)
@@ -108,7 +115,7 @@ export const demo: DemoDef = {
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
   // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
   guide: {
-    shouldSee: ['光标（WASD 移动）', 'tap → 绿点；长按 → 粉环；滑动 → 蓝箭头；双指捏合 → 紫方块缩放', 'HUD：轴、按住、本 tick 边沿、手势列表、各手势计数'],
+    shouldSee: ['黄色光标（WASD 移动）', '鼠标按住时一个蓝点跟着指针；按住 ≥ 0.5 s 闪一圈粉环，之后点保持粉色直到松开（= 长按已识别）', '松开时：没怎么动 → 绿点（tap）；移动 ≥ 50 px → 蓝色箭头（滑动）；双指捏合 → 紫方块缩放（需要触屏）', 'HUD：轴、按住、本 tick 边沿、手势列表、各手势计数'],
     try: [
       {
         do: '点一下画布',

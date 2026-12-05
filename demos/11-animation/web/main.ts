@@ -16,7 +16,7 @@ const shell: Shell = mountDemo(demo, view, {
     ['hero x', Number(world.blackboard.get('heroX') ?? 0)],
     ['hit frame / done', `${String(world.blackboard.get('hitFrame'))} / ${world.blackboard.get('hitDone') ? 'done' : 'playing'}`],
     ['hit ends / replays', `${String(world.blackboard.get('hitEnds'))} / ${String(world.blackboard.get('replays'))}`],
-    ['controls', 'X walk · Y spin · Enter idle · B speedScale · A 木桩播 hit'],
+    ['controls', 'C walk · V spin · P idle · X speedScale · 空格 木桩播 hit'],
     ['note', '每个角色下方一排帧槽 = clip.frames，黄色是当前帧'],
   ],
 })

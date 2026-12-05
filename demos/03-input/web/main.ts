@@ -21,6 +21,7 @@ const shell: Shell = mountDemo(demo, view, {
       ['gestures this tick', g.map((x) => `${x.type}@${Math.round(x.x)},${Math.round(x.y)}`).join(' ') || '-'],
       ['counts', ['tap', 'longPress', 'swipe', 'pinch'].map((k) => `${k}:${world.blackboard.get(`count_${k}`) ?? 0}`).join(' ')],
       ['flashes', Number(world.blackboard.get('flashes') ?? 0)],
+      ['long-press held ticks', Number(world.blackboard.get('longHeldTicks') ?? 0)],
       ['cursor x', Number(world.blackboard.get('cursorX') ?? 0)],
       ['tip', 'tap / hold / swipe / pinch on canvas · WASD move · Space flash'],
     ]

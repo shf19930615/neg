@@ -45,7 +45,8 @@
         "InputManager",
         "GestureConfig",
         "recognizeGestures",
-        "GESTURE_EVENT"
+        "GESTURE_EVENT",
+        "gestureTrackOf"
       ]
     },
     "screen": {

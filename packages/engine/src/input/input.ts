@@ -122,13 +122,15 @@ export class InputManager {
     for (const q of this.pendingPointers) {
       seen.add(q.id)
       const was = prevDown.get(q.id)
+      // 两次采样之间按下并抬起（快速点击 / 平台一帧内的 down+up）：算一次 tap（pressed + released 同 tick）
+      const quickTap = !q.down && !was
       pointers.push({
         id: q.id,
         x: q.x,
         y: q.y,
         down: q.down,
-        pressed: q.down && !was,
-        released: !q.down && !!was,
+        pressed: (q.down && !was) || quickTap,
+        released: (!q.down && !!was) || quickTap,
         blockedBy: null,
       })
     }

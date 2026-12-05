@@ -151,11 +151,11 @@ export const demo: DemoDef = {
         expect: '变黄高亮并跟手，粒子在新位置发射',
       },
       {
-        do: '点空白处 / 按 A',
+        do: '点空白处 / 按空格（按钮 a）',
         expect: '在该点炸一束烟花（bursts +1）',
       },
       {
-        do: '按 B',
+        do: '按 X（按钮 b）',
         expect: '暂停发射，最长 1.4 s 后粒子归零',
       },
     ],

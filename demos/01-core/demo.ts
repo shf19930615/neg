@@ -128,7 +128,7 @@ export const demo: DemoDef = {
     shouldSee: ['三圈星环上的点（位置由 v2/add/sub/scale/len 算出）', '一个跟随者用 damp 追逐 ring0 上的点', '每秒一次 pulse：HUD pulses +1、pulse 环闪一下', 'HUD：tickToSec 换算、HashState / hashString64、Accumulator 的 alpha'],
     try: [
       {
-        do: '按 A',
+        do: '按空格（按钮 a）',
         expect: 'HUD manual +1（手动 pulse 事件）',
       },
       {

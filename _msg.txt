@@ -1,0 +1,11 @@
+真人输入：直播页面响应键盘 / 鼠标（两处根因）；快速点击不丢；长按态保持粉色；指南改用物理键
+
+- 根因 1（platform/startGame）：主循环只在有 bot 时 setInput，平台的 WebInput.sample() 从未被调用 → 所有 demo 对真人都没反应。现在没有 bot 时每渲染帧采样一次（released 指针是一次性的，steps=0 的帧不采样）
+- 根因 2（_shared/web/shell）：直播页面默认跑 demo.screenshot.bot，真人输入即使采了样也被 bot 覆盖。现在只有 ?bot= 显式指定才跑 bot（截图 / deterministic 模式仍回退到 screenshot.bot）；HUD 新增 driven by 与 keys 两行（按钮名 → 物理键：a=空格/Z/Enter · b=X · x=C · y=V · start=Esc/P）
+- 快速点击：一帧之内的 down+up（Playwright 的瞬时点击、极快的轻点）此前整段丢失。InputManager 把从未按下却以 down=false 出现的指针算一次 tap（pressed + released 同 tick）；recognizeGestures 对 pressed 先建轨道；WebInput 对一帧内的按下并抬起当下一次采样 1 tick 的按住
+- 03-input 长按：粉环只是一次性特效，之后只剩蓝点（用户："长按粉红，再持续按之后就变蓝了"）。新增 gestureTrackOf(world, id)，长按识别后指针点保持粉色直到松开；HUD long-press held ticks；probe pointer_long_state
+- 指南 / HUD / README 里的 "按 A / B / X / Y" 全部改成物理键（字母键不是按钮：A 是左轴，X 是按钮 b……）
+- 回归测试：packages/tools/test/human-input.test.ts（真实 Chromium：键盘移动光标、空格闪白、点击 tap、按住 longPress、拖动 swipe）、engine quicktap.test.ts、platform webinput.test.ts
+- 测试 206/206、分层反证 45/45、17 个 demo 截图健康 ✓、visual-diff 0
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>

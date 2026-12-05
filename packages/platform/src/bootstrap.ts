@@ -38,7 +38,12 @@ export function startGame(opts: GameOptions): Game {
   const loop = new FixedStepLoop(
     opts.platform,
     (steps, alpha) => {
-      if (steps > 0) step(steps)
+      if (steps > 0) {
+        // 人类输入：没有 bot 驱动时，每个渲染帧采样一次平台输入（released 指针是一次性的，不能在 steps=0 的帧采样）
+        // 曾漏掉这一步：WebInput 监听了键盘 / 指针却没人读 —— 所有 demo 对真人都没反应，而 bot / 脚本输入的检查全部绿
+        if (!bot) world.setInput(opts.platform.input.sample())
+        step(steps)
+      }
       render(alpha)
       frames++
       opts.onFrame?.(game)

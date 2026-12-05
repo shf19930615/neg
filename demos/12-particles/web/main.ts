@@ -16,7 +16,7 @@ const shell: Shell = mountDemo(demo, view, {
     ['peak', Number(world.blackboard.get('peak') ?? 0)],
     ['paused', world.blackboard.get('paused') ? Boolean(world.blackboard.get('paused')) : null],
     ['dragging', String(world.blackboard.get('dragging') || '-')],
-    ['controls', '按住发射器拖动 · 空白处 tap / A 放烟花 · B 暂停'],
+    ['controls', '按住发射器拖动 · 空白处 tap / 空格 放烟花 · X 暂停'],
     ['note', '粒子不进哈希；particles 随机流进哈希 → 同 seed 回放一致'],
   ],
 })

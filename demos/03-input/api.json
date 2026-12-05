@@ -3,8 +3,8 @@
   "modules": [
     "input"
   ],
-  "total": 23,
-  "covered": 23,
+  "total": 24,
+  "covered": 24,
   "exports": [
     {
       "module": "input",
@@ -171,6 +171,15 @@
     {
       "module": "input",
       "name": "gestureSystem",
+      "kind": "value",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "gestureTrackOf",
       "kind": "value",
       "coveredIn": [
         "03-input"

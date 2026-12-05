@@ -1,10 +1,11 @@
 import {
-  BUTTONS, GESTURE_EVENT, DEFAULT_GESTURE_CONFIG, Position, clonePartial, defineProbe, emptyGestureState, gestureSystem, isEmptyInput, pointersIn,
+  BUTTONS, GESTURE_EVENT, DEFAULT_GESTURE_CONFIG, Position, clonePartial, defineProbe, emptyGestureState, gestureSystem, gestureTrackOf, isEmptyInput, pointersIn,
   recognizeGestures, zeroInput, InputManager,
   type Axes, type ButtonName, type Gesture, type GestureConfig, type GestureState, type GestureTrack, type GestureType, type InputSnapshot, type InputState, type PartialInput,
   type PointerInput, type PointerState, type Probe, type ScriptedInput, type World,
 } from '@neg/engine'
 import { findTagged } from '../_shared/kit'
+import { PointerTag } from './demo'
 
 interface S {
   cursor: number
@@ -112,6 +113,24 @@ export const probes: Probe<S>[] = [
       const blocked: PointerState = { id: 9, x: 200, y: 150, down: true, pressed: true, released: false, blockedBy: 1 }
       t.eq(pointersIn({ x: 150, y: 100, w: 100, h: 100 }, { ...zeroInput(), pointers: [blocked] }).length, 0, '被 UI 阻挡的指针不算')
       t.eq(typeof gestureSystem, 'function', 'gestureSystem 工厂')
+    },
+  }),
+
+  // 按住 40 tick：长按在第 30 tick 识别 → 期间指针点保持粉色（gestureTrackOf.longPressFired）；松开后轨道与指针点都消失
+  defineProbe({
+    id: 'pointer_long_state',
+    ticks: 45,
+    setup,
+    inputs: [
+      { f: 1, type: 'pointer', id: 1, phase: 'down', x: 100, y: 80 },
+      { f: 41, type: 'pointer', id: 1, phase: 'up', x: 100, y: 80 },
+    ],
+    expect: (_s, t) => {
+      const w = t.world
+      t.eq(t.events.filter((e) => e.type === GESTURE_EVENT && (e.payload as Gesture).type === 'longPress').length, 1, 'longPress 一次')
+      t.eq(w.blackboard.get('longHeldTicks'), 10, '长按识别后到松开前（tick 30..39）指针点一直是粉色态：10 tick')
+      t.falsy(gestureTrackOf(w, 1), '松开后轨道消失')
+      t.eq(w.count(PointerTag), 0, '松开后指针点消失')
     },
   }),
 ]

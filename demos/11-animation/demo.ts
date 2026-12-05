@@ -159,15 +159,15 @@ export const demo: DemoDef = {
     shouldSee: ['四个角色各播一个 clip，下方一排帧槽，黄色 = 当前帧', 'hero 标签显示当前 clip 与 speedScale', 'HUD：heroFrame / heroSpeed / hitEnds / replays'],
     try: [
       {
-        do: 'X / Y / Enter',
+        do: 'C / V / P（按钮 x / y / start）',
         expect: 'hero 切 walk（走动）/ spin（旋转）/ idle',
       },
       {
-        do: 'B',
+        do: 'X（按钮 b）',
         expect: 'speedScale 0.5 → 1 → 2，帧槽走动变快',
       },
       {
-        do: 'A',
+        do: '空格（按钮 a）',
         expect: '木桩播 hit（非循环）：停在末帧，1 s 后自动重播（hitEnds / replays +1）',
       },
     ],

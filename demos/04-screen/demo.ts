@@ -129,7 +129,7 @@ export const demo: DemoDef = {
     shouldSee: ['画布 640×480，设计区 400×300', '黑框 = 画布、深蓝 = 内容矩形、黄条 = 安全区、绿角 = 视图四角', 'HUD：mode / fit 数值 / safeRect / viewCenter'],
     try: [
       {
-        do: '按 A / B / X / Y',
+        do: '按 空格 / X / C / V（按钮 a / b / x / y）',
         expect: '切 contain / fitWidth / fitHeight / fixed：HUD mode 变、绿角位置变',
       },
       {

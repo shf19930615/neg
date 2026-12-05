@@ -80,6 +80,10 @@ const MAPPED_BUTTONS = [...new Set(Object.values(KEY_BUTTONS))] as ButtonName[]
 
 export class WebInput implements InputBridge {
   private readonly keys = new Set<string>()
+  /** 自上次 sample 后新按下的键（用来识别一帧之内的 down+up） */
+  private readonly freshKeys = new Set<string>()
+  /** 一帧之内按下并抬起：下次采样当 1 tick 的按住（否则快速轻点会整个丢失） */
+  private quickTaps = new Set<string>()
   private readonly pointers = new Map<number, PointerInput>()
   private released: PointerInput[] = []
   private offs: Array<() => void> = []
@@ -107,12 +111,14 @@ export class WebInput implements InputBridge {
   keyDown(e: KeyLike): void {
     if (KEY_AXES[e.code] || KEY_BUTTONS[e.code]) {
       this.keys.add(e.code)
+      this.freshKeys.add(e.code)
       e.preventDefault?.()
     }
   }
 
   keyUp(e: KeyLike): void {
     this.keys.delete(e.code)
+    if (this.freshKeys.delete(e.code)) this.quickTaps.add(e.code)
   }
 
   /** canvas 物理坐标 → 设计坐标 */
@@ -150,7 +156,7 @@ export class WebInput implements InputBridge {
     const axes: Axes = { x: 0, y: 0 }
     const buttons: Partial<Record<ButtonName, boolean>> = {}
     for (const b of MAPPED_BUTTONS) buttons[b] = false
-    for (const code of this.keys) {
+    for (const code of new Set([...this.keys, ...this.quickTaps])) {
       const ax = KEY_AXES[code]
       if (ax) {
         axes.x += ax.x ?? 0
@@ -163,6 +169,8 @@ export class WebInput implements InputBridge {
     axes.y = Math.max(-1, Math.min(1, axes.y))
     const pointers = [...this.pointers.values(), ...this.released].map((p) => ({ ...p }))
     this.released = []
+    this.freshKeys.clear()
+    this.quickTaps = new Set()
     return { axes, buttons, pointers }
   }
 

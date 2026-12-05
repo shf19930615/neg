@@ -208,7 +208,7 @@ export const demo: DemoDef = {
         expect: '清单的 3 个预置问题被抓住、图集无重叠、合成音效无削波、存储往返',
       },
       {
-        do: '按 A 后刷新页面',
+        do: '按空格（按钮 a）后刷新页面',
         expect: 'HUD visits +1、clicks 保留（localStorage 前缀存储）',
       },
     ],

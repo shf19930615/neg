@@ -2,7 +2,7 @@
 
 覆盖模块：`screen`。
 
-- 浏览器：`neg dev --demo 04-screen` → 画布 640×480、设计 400×300；黑框 = 画布、深蓝 = 内容矩形、黄条 = 安全区、绿角 = 视图四角。按键 `a/b/x/y` 切 contain / fitWidth / fitHeight / fixed，`→`/`↓` 循环。HUD 列出 scale / offset / view / 内容矩形 / 安全区
+- 浏览器：`neg dev --demo 04-screen` → 画布 640×480、设计 400×300；黑框 = 画布、深蓝 = 内容矩形、黄条 = 安全区、绿角 = 视图四角。按 空格 / X / C / V（按钮 `a/b/x/y`）切 contain / fitWidth / fitHeight / fixed，`→`/`↓` 循环。HUD 列出 scale / offset / view / 内容矩形 / 安全区
 - 无头：`neg probe --demo 04-screen` → `modes_via_keys` / `fit_numbers`（含 800×400 非等比画布）/ `coordinate_roundtrip_and_rects` / `safe_area`
 - 截图：`neg screenshot --demo 04-screen` / `neg visual-diff --demo 04-screen --update`
 

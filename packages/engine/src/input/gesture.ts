@@ -1,4 +1,4 @@
-import { defineSystem, type System } from '../world'
+import { defineSystem, type EntityId, type System, type World } from '../world'
 import { rectContains, type Rect } from '../core/math'
 import type { InputState, PointerState } from './input'
 
@@ -59,6 +59,10 @@ export function emptyGestureState(): GestureState {
 /** 纯函数：输入快照 → 本 tick 的手势列表（并更新 state）。 */
 export function recognizeGestures(state: GestureState, input: InputState, tick: number, cfg: GestureConfig = DEFAULT_GESTURE_CONFIG): Gesture[] {
   const out: Gesture[] = []
+  // 新按下的指针先建轨道 —— 包括两次采样之间按下并抬起的快速点击（pressed 与 released 同 tick，down 为 false）
+  for (const p of input.pointers) {
+    if (p.pressed && !state.tracks.some((t) => t.id === p.id)) state.tracks.push({ id: p.id, downTick: tick, downX: p.x, downY: p.y, x: p.x, y: p.y, longPressFired: false })
+  }
   const down = input.pointers.filter((p) => p.down)
   const downIds = new Set(down.map((p) => p.id))
   // 松开 / 取消的指针：tap 或 swipe
@@ -112,6 +116,12 @@ export function recognizeGestures(state: GestureState, input: InputState, tick: 
 
 const STATE_KEY = '_gestures'
 const LAST_KEY = 'gestures'
+
+/** 某个指针当前手势轨道（按住中才有）：longPressFired = 已识别过长按。表现层据此把"按住中"和"已长按"画成两种样子。 */
+export function gestureTrackOf(world: World, id: EntityId): GestureTrack | undefined {
+  const st = world.blackboard.get(STATE_KEY) as GestureState | undefined
+  return st?.tracks.find((t) => t.id === id)
+}
 
 /**
  * 手势系统：放在 pre 阶段（在其他系统读输入之前）。识别结果发 'gesture' 事件，最近的列表写 blackboard 'gestures'（纯数据，进哈希）。

@@ -10,7 +10,7 @@ import { view } from './view'
 import type { TuningData } from './content'
 
 /**
- * 14-audio —— 声音板：节拍器每 metroEvery tick 请求 tick 音；三个触控板（A/X/Y 或点击）触发 jump / coin / hit；B 切 bgm；Start 静音 sfx；↑↓ master、←→ music。
+ * 14-audio —— 声音板：节拍器每 metroEvery tick 请求 tick 音；三个触控板（空格 / C / V 或点击）触发 jump / coin / hit；X（按钮 b）切 bgm；Start 静音 sfx；↑↓ master、←→ music。
  * L0 只"请求"声音，audioSystem（最后一个系统）按解锁 / 音量 / 静音决定交给 sink（无头 = SilentAudio 日志，浏览器 = WebAudio）。
  * 每次请求同时发 `sfx` 事件 → probe 可断言 "sink 日志数 + 丢弃数 = sfx 事件数"。
  */
@@ -165,15 +165,15 @@ export const demo: DemoDef = {
         expect: '解锁：节拍器每 15 tick 闪一下并有声音，HUD played 递增',
       },
       {
-        do: 'A / X / Y 或点触控板',
+        do: '空格 / C / V（按钮 a / x / y）或点触控板',
         expect: '对应音效',
       },
       {
-        do: 'B',
+        do: 'X（按钮 b）切 bgm',
         expect: '切 bgm（music 条标签出现 ♪）',
       },
       {
-        do: 'Start',
+        do: 'Esc 或 P（按钮 start）静音 sfx',
         expect: '静音 sfx：sfx 条变红，节拍器停闪',
       },
       {

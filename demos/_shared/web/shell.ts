@@ -48,8 +48,10 @@ declare global {
 export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOptions = {}): Shell {
   const params = new URLSearchParams(location.search)
   const seed = Number(params.get('seed') ?? demo.screenshot?.seed ?? 0)
-  const botKey = params.get('bot') ?? demo.screenshot?.bot ?? null
   const deterministic = params.get('deterministic') === '1'
+  // 直播页面默认由人操作：只有 ?bot= 显式指定才跑 bot；截图 / 确定性模式才回退到 demo.screenshot.bot
+  // （曾经直播页也默认跑 screenshot.bot → 平台输入被 bot 覆盖，真人按键永远没反应）
+  const botKey = params.get('bot') ?? (deterministic ? (demo.screenshot?.bot ?? null) : null)
   const canvas = document.getElementById('game') as HTMLCanvasElement | null
   if (!canvas) throw new Error('demo page needs <canvas id="game">')
   const viewSize = demo.viewSize ?? { w: 800, h: 600 }
@@ -84,6 +86,8 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
       ['tick', game.world.tick],
       ['hash', game.world.hash().slice(0, 8)],
       ['frames', game.frames],
+      ['driven by', bot ? `bot ${botKey}` : '你：键盘 / 鼠标'],
+      ['keys', 'a=空格/Z/Enter · b=X · x=C · y=V · start=Esc/P · 方向=WASD/箭头'],
       ['batches', renderer.stats().batches],
       ...opts.hud(game.world, game, renderer.stats()),
     ])
