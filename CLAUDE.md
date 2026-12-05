@@ -17,7 +17,7 @@ neg 是一个 **AI-first 的 2D 游戏引擎**（无头、确定性、数据驱�
 8. **不要在 `world.query` 回调里 spawn / despawn / 增删组件**：先收集，循环外执行；不要用 remove+add 改变组件。
 9. **数据驱动**：平衡数值、实体模板放 `data/*.yaml`（zod schema 在 `content.ts`）；系统里不出现可调魔法数字，一律 `world.data.get()`。
 10. **每个模块一个 demo，覆盖全部 API**：新模块必须同时有认领它的 `demos/<NN-name>`（`modules: [...]`），`neg coverage` 100% 才允许合入；同时它必须履行 `docs/api.plan.json`（计划书合同）里对该模块承诺的导出 —— 缺项直接红，刻意改名写 `renamed`、取舍写 `notes`，不允许沉默偏差。临时豁免写 `demos/coverage.ignore.json`（必须带 `reason` 与 `until`）。
-11. **闭环可验证**：系统合入前须有单元测试或 probe；涉及表现的有截图基线（`neg visual-diff`），且截图必须过健康检查（`neg screenshot`：无 JS 错误、非空白、绘制预算）。
+11. **闭环可验证**：系统合入前须有单元测试或 probe；涉及表现的有截图基线（`neg visual-diff`），且截图必须过健康检查；**多帧才暴露的问题（累积 / 泄漏 / 真人输入）必须有真实浏览器的直播回归测试** —— 确定性截图只渲染一帧（`neg screenshot`：无 JS 错误、非空白、绘制预算）。
 12. **约束不可证伪**：每个有 bots 的 demo 都有 `design/constraints.ts`（`neg coverage` 强制）；区间必须来自真实 `neg simulate` 报告，标准参数写在 `demo.simulate{ticks,runs,bots}`（note 写依据）；阈值超出 `maxTicks` 的规则会被 `neg validate` 标记为不可证伪；AI 不得为了让 validate 通过而放宽约束 —— 调数值（yaml）是平衡工作，改区间是人的决策。demo.ts 不要 import 约束文件（它依赖 core-api，不能进浏览器包；`loadProject` 按约定路径读取）。
 13. **bot 必须确定性**：随机只用 `ctx.rng`；有记忆的 bot 实现 `reset()`。
 14. **报告不污染**：测试写临时目录，不要往 `reports/` 写 fixture 产物（否则 `neg validate` 会读到错误的"最新报告"）。
@@ -98,6 +98,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **B2 ✓ 02-world**：world 37/37 + probe 11/11；`_` 私有键不进哈希/快照；demo 内嵌套 probe 展示 DSL
 - **B1 ✓ 01-core**：core 35/35；`AssertTools.eq` 改为纯数据深度比较；demo 须导出 `components`（tsx 加载的项目与工具层可能持有不同引擎实例，显式转交）
 - **B0 ✓ 脚手架 + 纪律 + 工具链 + harness**：engine 骨架（core/input/world/probe）、content、platform、render-pixi、core-api、tools（CLI + MCP + 截图 + visual-diff）；`demos/00-smoke`；分层反证 45/45；浏览器截图哈希 = 无头哈希；pixelmatch 差异 0。
+- **V6 ✓ 真人试玩修复**：直播页面采样人类输入、默认不跑 bot、快速点击不丢、ParticleViews 登记修复（粒子曾永不消失）、ParticleSim 稳态修复、金币可拾取、09 小地图 / 画中画、指南改物理键、页面验收指南面板；回归测试 `human-input.test.ts`（真实 Chromium）
 - **V5 ✓ 收尾对齐**：`ParticleSim.maxParticles`、`TextureStore.fromAtlas`（15-assets 走完整图集管线）、gen-demo 脚手架跟上门禁、运行时 barrel 校验、`neg simulate/validate --all`、random bot 合并语义回归修复
 - **V1–V4 ✓ 计划符合性对齐**：`docs/api.plan.json` 合同门禁（21 模块计划项全部存在）；截图健康检查（抓到 2 个真实 bug）；probe `visibleAtLeast/visibleBelow`；README API 覆盖表；分层对齐（VisualSpec / AudioBridge / StorageBridge / 内置组件）；`CameraSet` + 多相机 RenderTexture 合成；17 个 demo 全部有 constraints（`demo.simulate` 标准参数）
 - 路线图 B0–B8 全部完成。后续方向见 `docs/ARCHITECTURE.md §11`（微信适配、资产管线端到端、tween 数据化、`neg new` 模板）；与计划书的偏差表见 §10。工作流见 `docs/WORKFLOW.md`。

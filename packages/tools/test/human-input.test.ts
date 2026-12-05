@@ -64,3 +64,39 @@ describe('直播页面响应真人输入（03-input）', () => {
     await page.close()
   })
 })
+
+describe('直播页面：粒子视图不累积（12-particles）', () => {
+  it('跑 3 秒后世界层子节点数有界，粒子视图数 = 发射器数；暂停后粒子归零', async () => {
+    const dev = await startDevServer(resolve(ROOT, 'demos'), { logLevel: 'silent' })
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+    try {
+      const page = await browser.newPage({ viewport: { width: 1100, height: 900 } })
+      const errors: string[] = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      await page.goto(demoUrl(dev.url, '12-particles'))
+      await page.waitForFunction(() => (window as unknown as { __neg?: { isReady?: boolean } }).__neg?.isReady === true, null, { timeout: 30_000 })
+      await page.waitForTimeout(3000)
+      const state = async (): Promise<{ children: number; views: number; frames: number; count: number }> =>
+        page.evaluate(() => {
+          const h = window as unknown as { __neg: { frames: number; renderer: { app: { stage: { children: Array<{ children: unknown[] }> } }; particleViews: { size: number } }; world: { blackboard: Map<string, unknown> } } }
+          const r = h.__neg.renderer
+          return { children: r.app.stage.children[0]!.children.length as number, views: r.particleViews.size, frames: h.__neg.frames, count: Number(h.__neg.world.blackboard.get('_particlesCount') ?? 0) }
+        })
+      const a = await state()
+      expect(a.frames).toBeGreaterThan(10)
+      expect(a.views, '每个发射器一个粒子视图').toBe(3)
+      expect(a.children, `世界层子节点有界（3 发射器 + 3 发射器点 + 3 粒子视图；实际 ${a.children}）`).toBeLessThan(20)
+      expect(a.count).toBeGreaterThan(50)
+      await page.keyboard.press('KeyX') // B = 暂停
+      await page.waitForTimeout(3000)
+      const b = await state()
+      expect(b.count, '暂停后粒子全部消失').toBe(0)
+      expect(b.children).toBeLessThan(20)
+      expect(errors).toEqual([])
+      await page.close()
+    } finally {
+      await browser.close()
+      await dev.close()
+    }
+  })
+})

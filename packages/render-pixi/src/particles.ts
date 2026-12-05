@@ -27,6 +27,8 @@ export class ParticleViews {
         // 注意：Pixi v7 的 BLEND_MODES.ADD = 1、MULTIPLY = 2 —— 曾写成魔法数 2 导致"加色"粒子在深色底上几乎不可见
         g.blendMode = sim.cfg.additive ? BLEND_MODES.ADD : BLEND_MODES.NORMAL
         this.parent.addChild(g)
+        // 必须登记：曾漏掉这一行 → 每帧都新建一个 Graphics、旧的永远留在场景里，粒子越叠越多永不消失
+        this.views.set(id, g)
       }
       g.clear()
       g.zIndex = 50

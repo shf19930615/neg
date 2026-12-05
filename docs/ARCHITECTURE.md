@@ -1,6 +1,6 @@
 # neg 架构设计文档
 
-版本 1.2 · 状态：B8 完成 + 计划符合性对齐（V1–V5） · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
+版本 1.3 · 状态：B8 完成 + 计划符合性对齐（V1–V5）+ 真人试玩修复（V6） · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
 
 ## 0. 一句话
 
@@ -117,6 +117,9 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | validateConstraints 对不带 bot 的规则恒失败（找不到 bot 为 undefined 的序列） | neg V1 | 不带 bot = 对该指标的每个 bot 序列都必须成立；没有该指标的序列不参与 |
 | UiRect 布局 = root 的 (ax, ay) 锚点 + (ox, oy)，与 Position 无关 → 控件全叠在 root 中心，脚本化点击落空 | neg V1 | ox/oy = 控件中心 − root 中心；每个有 UI 的 demo 必含一次脚本化点击 / 拖动 |
 | 多相机：按主相机剔除后，画中画里的目标（主视图外）永远没有视图 | neg V3 | 多相机时剔除取所有相机可见集合的并集（不剔除）；非主相机各渲染进 RenderTexture |
+| 用户："粒子显示之后不会消失"。ParticleViews 每帧 new Graphics 却忘了登记进 views 表 → 旧的永远留在场景里越叠越多。确定性截图每次只渲染一帧，永远只看到一层，visual-diff 0 像素 | neg V6 | 直播页面必须有真实浏览器的回归测试（human-input.test：子节点数有界、视图数 = 发射器数、暂停后归零）；"只渲染一帧"的截图不能证明多帧正确 |
+| ParticleSim emit 自由游标 + 死亡 swap 压紧 → 游标扫过存活区把活粒子当空位覆盖而 count 不加 → 稳态粒子数随帧率震荡 / 下滑；constraints 区间 50–80 恰好盖住了下滑 | neg V6 | 稳态 = rate × 平均寿命，用精确断言（固定寿命 60 粒）而不是宽区间；修复时又引入 count 双自增（一半空槽）—— 同伴测试 emit 10 → count 10 抓到 |
+| 玩家实体没有 Collider → 金币永远吃不到；probe 从未断言"收集"；用户试玩才发现 | neg V6 | 有"拾取 / 命中"的 demo 必含 pickup probe（放到目标上 → despawn + 计数 + 碰撞对） |
 | 约束区间是"某个 maxTicks 下的终态 / 分位"，换 ticks 就失效（rotation_mean 在 600 tick = 20，18000 tick = 600） | neg V4 | `DemoDef.simulate` 固定每个 demo 的标准参数（ticks / runs / bots），constraints 的 note 写明依据；`neg simulate` 默认用它 |
 | 粒子发射累计器放私有键：restore 后发射相位漂移 → 'particles' 随机流分叉，snapshot→restore→replay 哈希不一致 | neg B8 | 凡是消耗 rng 的相位必须是公开键（累计器进哈希）；表现态总数（粒子数）才放私有键 |
 | demo.ts import 了 design/constraints.ts（依赖 core-api）→ 浏览器包炸 "Invalid or unexpected token" | neg B8 | 逻辑层只 import type core-api；约束文件由 loadProject 按约定路径读取 |

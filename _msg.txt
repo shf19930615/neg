@@ -1,0 +1,9 @@
+粒子真的会消失了：ParticleViews 忘记登记视图（每帧 new Graphics）—— 粒子曾无限叠加
+
+- 根因：ParticleViews.sync 每帧 this.views.get(id) 查不到（创建后没有 set）→ 每帧新建 Graphics、旧的永远留在场景里；确定性截图每次只渲染一帧所以 visual-diff 一直是 0 像素
+- 修复：创建时登记；直播回归测试（真实 Chromium）：跑 3 s 后世界层子节点有界、粒子视图数 = 发射器数、暂停后粒子归零
+- 顺带：ParticleSim 修复时的 count 双自增（一半寿命为 0 的空槽）被同伴测试 emit 10 → count 10 抓到并修掉；__neg 句柄暴露 renderer（调试 / 健康检查）
+- 文档：ARCHITECTURE §9 三条新教训、CLAUDE.md 规则 11 加"多帧问题需要直播回归测试"
+- 测试 210/210、分层反证 45/45、截图健康 17/17、visual-diff 0
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>

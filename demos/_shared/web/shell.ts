@@ -41,7 +41,7 @@ export interface Shell {
 
 declare global {
   interface Window {
-    __neg?: Game & { isReady: boolean; version: string; stats?: () => RenderStats }
+    __neg?: Game & { isReady: boolean; version: string; stats?: () => RenderStats; renderer?: PixiRenderer }
   }
 }
 
@@ -67,7 +67,8 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   const game: Game = startGame({ platform, scene: demo.scene, renderer, canvas, data: opts.data, seed, bot, deterministic })
 
   // stats()：neg screenshot 的绘制预算检查读它（Pixi 实测 batches / visible）
-  const handle: Window['__neg'] = Object.assign(game, { isReady: false, version: '0.1.0', stats: () => renderer.stats() })
+  // renderer 也挂在句柄上：页面内调试 / 健康检查可读场景树
+  const handle: Window['__neg'] = Object.assign(game, { isReady: false, version: '0.1.0', stats: () => renderer.stats(), renderer })
   window.__neg = handle
   void game.ready.then(() => {
     handle.isReady = true
