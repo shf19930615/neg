@@ -45,4 +45,4 @@ corepack pnpm neg screenshot --demo <id>         # Playwright 截图（?determin
 corepack pnpm neg visual-diff --demo <id> [--update]   # pixelmatch 对基线；第一次或改了表现用 --update
 ```
 
-`neg screenshot` 现在自带健康检查：pageerror / console.error / HTTP ≥ 400、色数 ≥ 8 且墨水比 ≥ 0.5%、预算不超 → 不健康退出码 1（它抓到过 HUD 首帧崩溃与壳中途中断）。截图后仍要**人眼看一次**：粒子混合模式写错（MULTIPLY 当 ADD）时健康检查也是绿的。
+`neg screenshot` 现在自带健康检查：pageerror / console.error / HTTP ≥ 400、色数 ≥ 8 且墨水比 ≥ 0.5%、预算不超 → 不健康退出码 1（它抓到过 HUD 首帧崩溃与壳中途中断）。页面上「验收指南 → 运行 N 个 probe」= 在浏览器里跑同一份 probes（每个两次哈希一致），看页面的人不用开终端就能确认功能正常。截图后仍要**人眼看一次**：粒子混合模式写错（MULTIPLY 当 ADD）时健康检查也是绿的。

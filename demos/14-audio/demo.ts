@@ -156,6 +156,32 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['左上节拍器圆点；三条音量条 master / sfx / music；四个触控板 jump / coin / hit / blip', '未按任何键前节拍器不闪、无声（autoplay 策略：未解锁）'],
+    try: [
+      {
+        do: '按任意键',
+        expect: '解锁：节拍器每 15 tick 闪一下并有声音，HUD played 递增',
+      },
+      {
+        do: 'A / X / Y 或点触控板',
+        expect: '对应音效',
+      },
+      {
+        do: 'B',
+        expect: '切 bgm（music 条标签出现 ♪）',
+      },
+      {
+        do: 'Start',
+        expect: '静音 sfx：sfx 条变红，节拍器停闪',
+      },
+      {
+        do: '↑↓ / ←→',
+        expect: 'master / music 音量条变化',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 42, bot: 'drummer', seed: 1 },
 }

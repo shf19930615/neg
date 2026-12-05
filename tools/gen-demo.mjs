@@ -65,6 +65,11 @@ export const demo: DemoDef = {
   background: 0x1a1d23,
   bots,
   probes,
+  // 页面验收指南：应看到什么 / 怎么试（壳渲染成面板；功能验收 = 下面的 probes 一键跑）
+  guide: {
+    shouldSee: ['一个粉色方块在 (40, 150)'],
+    try: [{ do: '按 →', expect: '方块向右移动，HUD x 增大' }],
+  },
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 120, bot: 'runner', seed: 1 },

@@ -62,6 +62,21 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['画布：一个自转的方块、一个静止的圆、一个棋盘格精灵', '右侧 HUD：tick 每帧 +1（固定步长）、hash 随状态变化、batches 1–2', '「API 覆盖」面板：platform / render-pixi / content 全 ✓'],
+    try: [
+      {
+        do: '看 2 秒',
+        expect: '方块持续自转、圆不动、控制台无报错',
+      },
+      {
+        do: '点「运行 2 个 probe」',
+        expect: '全 ✓：主循环 60 帧无异常、两次运行哈希一致',
+      },
+    ],
+    notes: 'harness：验证 startGame / WebPlatform / FixedStepLoop / PixiRenderer / negContent 的接线。',
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 120, seed: 1, bot: 'spinner' },
 }

@@ -124,6 +124,20 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['画布 640×480，设计区 400×300', '黑框 = 画布、深蓝 = 内容矩形、黄条 = 安全区、绿角 = 视图四角', 'HUD：mode / fit 数值 / safeRect / viewCenter'],
+    try: [
+      {
+        do: '按 A / B / X / Y',
+        expect: '切 contain / fitWidth / fitHeight / fixed：HUD mode 变、绿角位置变',
+      },
+      {
+        do: '按 → 或 ↓',
+        expect: '循环到下一个模式',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 30, seed: 1, bot: 'cycler' },
 }

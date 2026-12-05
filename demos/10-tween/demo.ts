@@ -114,6 +114,20 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['31 个蓝点各用一种缓动在轨道上来回（repeat+yoyo）', '黄点走 sequence：右 → 下 → 左', '粉点 sineInOut 来回', 'HUD：active 恒 32（31 画廊 + yoyo）'],
+    try: [
+      {
+        do: '看 2 秒',
+        expect: 'backOut / elasticOut 过冲、bounceOut 弹跳，各点节奏不同',
+      },
+      {
+        do: '等 sequence 走完（约 2 s）',
+        expect: '黄点停在 (60, 280)，HUD active 降到 32',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 75, seed: 1 },
 }

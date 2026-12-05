@@ -199,6 +199,20 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['三个占位符（棋盘 / 噪点 / 圆形精灵）', '16 帧轮播（当前帧放大）', '右下图集：全部帧 + 占位符打包在一起（带外框）', 'HUD：manifest issues / 占位符哈希 / 帧数 / 图集 / wav / visits'],
+    try: [
+      {
+        do: '点「运行 5 个 probe」',
+        expect: '清单的 3 个预置问题被抓住、图集无重叠、合成音效无削波、存储往返',
+      },
+      {
+        do: '按 A 后刷新页面',
+        expect: 'HUD visits +1、clicks 保留（localStorage 前缀存储）',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 45, seed: 1 },
 }

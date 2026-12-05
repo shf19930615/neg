@@ -10,7 +10,7 @@ description: 按设计实现系统 / 场景 / 视图：L0 逻辑进 demo.ts 的 
 1. `demo.ts`：`defineScene({ systems: [...], setup(world), isOver })`。逻辑只碰 L0：组件 / blackboard / `world.data` / `world.rng` / `world.events`。
 2. `neg probe --demo <id>`：每个系统至少一条带数字的断言（见 `/playtest`）。
 3. `view.ts`（VisualRegistry 纯数据）+ `web/main.ts`（壳：纹理 / 音频 sink / fx）。只有 `web/*.ts` 能碰 DOM。
-4. `neg screenshot` + 人眼看一次图。
+4. 写 `demo.guide`（应看到 ≥ 2 条 / 试一试 ≥ 1 步）：页面右侧的「验收指南」面板由它渲染；「运行 N 个 probe」按钮在页面里跑同一份 probes。`neg screenshot` + 人眼看一次图。
 
 ## 加引擎模块时
 

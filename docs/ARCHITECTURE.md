@@ -61,6 +61,10 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 - 没被 demo 认领的模块必须出现在 `demos/coverage.ignore.json`（带 `reason` + `until`，过期即失败）。**没有 demo 的模块不允许合入。**
 - probe（`@neg/engine/probe`）：`defineProbe({ id, ticks, inputs, setup, expect })`，脚本化输入（key/pointer 按 tick；方向键同时驱动轴，与平台键盘映射一致），`AssertTools`（eq/near/gt/between/hashEquals/noErrors/eventCount/collisionPairCount）。`runProbeTwice` 是确定性回归。
 
+## 6.5 页面自证（验收指南）
+
+每个 demo 页面右侧有「验收指南」面板：**应看到**（人对照，可勾选、记在 localStorage）、**试一试**（做什么 → 应发生什么）、**功能验收**（一键在页面里跑 `demo.probes`，与 `neg probe` 同一份 L0 代码：每个 probe 两次哈希一致 + 逐条断言）。来自 `demo.guide`（`gen-demo` 脚手架自带，`guide.test.ts` 门禁）。看页面的人不读 README 也能判断显示与功能是否正常。
+
 ## 7. 工具层
 
 - **CLI `neg`**：list / run / inspect / replay / probe / simulate / validate / coverage / screenshot / visual-diff / dev。所有输出单行 JSON；出错 stderr `{error}` 退出 1。

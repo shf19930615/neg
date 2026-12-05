@@ -159,6 +159,20 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['10 个球在四面墙 + 两根柱子间弹跳', '紫色 ghost 穿过一切（mask 0）', 'HUD：配对数、begin/stay/end、球×球 / 球×墙 计数、平均速度 ≈ 初速'],
+    try: [
+      {
+        do: '看 10 秒',
+        expect: '球不重叠、不飞出墙、平均速度不增长（反射不增能）',
+      },
+      {
+        do: '点「运行 probe」',
+        expect: 'AABB / 圆 / 混合法线与深度、掩码双向匹配、begin/stay/end 计数全 ✓',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 180, seed: 1 },
 }

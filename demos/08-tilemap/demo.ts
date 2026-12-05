@@ -127,6 +127,24 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['Tiled 地图瓦片（按相机范围绘制）', '玩家在地面瓦片上', 'HUD：jumps / coins / rects（合并矩形数）/ animFrame'],
+    try: [
+      {
+        do: '←→ 走、空格跳',
+        expect: '被台阶挡住 → 跳上去；两格高的墙不穿透',
+      },
+      {
+        do: '吃完 2 枚金币',
+        expect: '场景结束（isOver）',
+      },
+      {
+        do: '点「运行 probe」',
+        expect: '外链 firstgid 守卫、合并矩形 ≤ 墙面数、翻转、动画帧、tileRange 剔除全 ✓',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 120, seed: 1, bot: 'walker' },
 }

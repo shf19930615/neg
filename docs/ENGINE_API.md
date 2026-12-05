@@ -382,7 +382,8 @@ interface Bot { name; skill?; selfTag?; decide(world, self, ctx): PartialInput; 
 simulate({ scene, bots, botNames, runs?, ticks?, seedStart?, data? }): SimulateResult   summarize(runs)
 defineConstraints(name, c => ...)   validateConstraints(constraints, result): ValidationResult（含 unfalsifiable）
 // 规则带 bot = 只看该序列；不带 bot = 对该指标的每个 bot 序列都必须成立（场景级不变量）；没有该指标的序列不参与
-runDemoProbes(demo, { data?, seed?, components? })   DemoDef { id; title; modules; includes?; components?; scene; view?; bots?; probes?; constraints?; simulate?: { ticks; runs; bots }; screenshot?: { tick; bot?; seed?; budget?: { maxBatches?; minVisible?; maxVisible?; minColors? } }; viewSize?; background? }
+runDemoProbes(demo, { data?, seed?, components? })   DemoDef { id; title; modules; includes?; components?; scene; view?; bots?; probes?; constraints?; simulate?: { ticks; runs; bots }; screenshot?: { tick; bot?; seed?; budget?: { maxBatches?; minVisible?; maxVisible?; minColors? } }; viewSize?; background?;
+                        guide?: { shouldSee: string[]; try: Array<{ do; expect }>; notes? } }   // 页面验收指南：壳渲染成面板；功能验收 = probes 在页面里一键跑（runProbeTwice）
 // loadProject 对 demo：schemas 取 content.ts；constraints 取 design/constraints.ts（demo.ts 不 import 它）；数据套 zod 校验
 listProject(p, kind, scene?)   listDemos(root)   // 运行时 barrel 校验：packages/core-api/test/barrels.test.ts（Object.keys = 静态 value 导出）
 computeCoverage(root, { ignoreFile?, planFile?, today? })  listExports(barrel, options)  scanUsage(files)  readDemoMeta(file)  readPlan(file)

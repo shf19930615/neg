@@ -108,6 +108,24 @@ export const demo: DemoDef = {
   probes,
   // 绘制预算（neg screenshot 实测 Pixi batches / buildFrame visible）：120 精灵 + 文字 + HUD 应在 4 个批次内
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['120 个棋盘精灵铺满 800×600 + 文字标签 + 左上三行 HUD + 带火焰尾迹的 hero', 'HUD：buildFrame 的 visible / culled / texts 与渲染器的 visible / batches'],
+    try: [
+      {
+        do: '方向键移动',
+        expect: '相机跟随，visible / culled 随位置变化',
+      },
+      {
+        do: '按 C',
+        expect: '关闭剔除：画面更满、L0 数字不变、batches 上升',
+      },
+      {
+        do: '点「运行 probe」',
+        expect: 'visible + culled = total、与 cullRect 手算一致、排序、插值、文字全 ✓',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 90, bot: 'runner', seed: 1, budget: { maxBatches: 4, minVisible: 20 } },
 }

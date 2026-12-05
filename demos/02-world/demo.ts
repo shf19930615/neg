@@ -109,6 +109,24 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['blob 按寿命生灭（entities 有界）', '静态墙 + 探测器（querySolids）', 'HUD：stats / dump 行数 / eventCounts / systems / rewinds'],
+    try: [
+      {
+        do: '等到第 200 tick（约 3.3 s）',
+        expect: '方块们「倒带」一次（snapshot → restore），HUD rewinds = 1',
+      },
+      {
+        do: '看 HUD 的 probeReport',
+        expect: 'demo 内嵌的 world 方法逐条断言全部 PASS',
+      },
+      {
+        do: '点「运行 probe」',
+        expect: '每个 World 方法一条断言；snapshot→改→restore 哈希相同；save→load 哈希相同',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 150, seed: 1 },
 }

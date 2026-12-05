@@ -382,6 +382,33 @@ export const demo: DemoDef = {
   bots,
   probes,
   // constraints 不在这里 import：loadProject 按约定从 design/constraints.ts 读取（它依赖 core-api，不能进浏览器包）
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['左上 HUD 面板：分数 / hp / 波次 + reset 按钮 + music 滑杆', '敌人三种：粉 grunt、橙 tank（大）、紫 dart（会横向追踪）', '道具：绿回血 / 黄连发 / 蓝三连，随机位置下落', '引擎尾迹、爆炸粒子、击杀变焦'],
+    try: [
+      {
+        do: 'WASD / 方向键 + 按住 Space',
+        expect: '移动 + 连发；击杀加分、粒子爆炸、轻微变焦',
+      },
+      {
+        do: '被敌人撞到',
+        expect: '闪白 + 震屏 + hp −1，短暂无敌闪烁',
+      },
+      {
+        do: '接到道具',
+        expect: '回血 / 射速翻倍 / 三连，各持续 10 s',
+      },
+      {
+        do: 'hp 归零',
+        expect: 'GAME OVER 横幅、bgm 停；点 reset 重开',
+      },
+      {
+        do: '拖 music 滑杆',
+        expect: 'music 音量变化（听感）',
+      },
+    ],
+    notes: '平衡区间来自 20 局 simulate：乱按中位存活 59 s，会躲 154 s，最终都会被淹没（design/constraints.ts）。',
+  },
   simulate: { ticks: 18_000, runs: 20, bots: ['random', 'dodge', 'camper'] }, // 约束区间以它为依据
   screenshot: { tick: 300, bot: 'dodge', seed: 1, budget: { maxBatches: 6, minVisible: 15 } },
 }

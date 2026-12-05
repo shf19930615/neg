@@ -73,7 +73,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **加引擎模块**：`packages/engine/src/<m>/`（index.ts 只导出 demo 能触及的 API）→ `node tools/gen-demo.mjs NN-name "标题" <m>` → 写 demo / probes / tests → `neg coverage --write` → 删掉 `coverage.ignore.json` 里对应条目。
 - **加组件**：`defineComponent<T>('Name', 默认值工厂)`；内置组件用 `defineBuiltin`（仅在 engine 内）。组件数据必须是 JSON 可往返的纯数据。
 - **加系统**：`defineSystem(stage, 'Name', (world, dt) => ...)` 放进场景 `systems`（同 stage 内顺序即执行顺序）。
-- **加 demo**：`demos/01-core` 是模板（demo.ts / bots.ts / probes.ts / view.ts / content.ts / data / web/main.ts / index.html / test / README）；**demo.ts 必须导出 `components = [...]`**（工具层创建 World 时显式注册）；在 `_shared/demos.ts` 与 `_shared/schemas.ts` 各登记一行。
+- **加 demo**：`node tools/gen-demo.mjs NN-name "标题" <m>`（脚手架含 constraints 占位 / simulate / guide）；**demo.ts 必须导出 `components = [...]`**（工具层创建 World 时显式注册）；**`guide` 必写**（页面上的「应看到 / 试一试」—— 看页面的人据此判断显示与功能是否正常；功能验收用面板上的「运行 N 个 probe」一键跑）；在 `_shared/demos.ts` 与 `_shared/schemas.ts` 各登记一行（gen-demo 已做）。
 - **加 / 改数值**：只改 `data/*.yaml`；改完跑 `neg probe` + `neg simulate` + `neg validate`。
 - **改引擎**：必须有对应单元测试；任何会让既有哈希失效的改动要同步更新 demo 测试期望并说明原因。
 - **CLI 与 MCP 共用 core-api**，不要让两边行为分叉；MCP 的 stdout 是传输通道，日志只能写 stderr。

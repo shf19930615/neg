@@ -133,6 +133,32 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['平台关卡：地面、平台、右侧矮墙', '玩家方块（←→ 移动、空格跳）', '顶部俯视圆点（TopDown 控制器）', 'HUD：peak（跳跃高度）/ coyote / buffer / px py'],
+    try: [
+      {
+        do: '长按空格',
+        expect: '满跳高度 100–115 px',
+      },
+      {
+        do: '轻点空格',
+        expect: '矮跳 < 80 px',
+      },
+      {
+        do: '走出平台后 0.1 s 内按跳',
+        expect: '仍能起跳（土狼时间）',
+      },
+      {
+        do: '落地前 0.12 s 内按跳',
+        expect: '落地瞬间起跳（缓冲）',
+      },
+      {
+        do: '向右顶到矮墙',
+        expect: '不穿透',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 150, seed: 1, bot: 'jumper' },
 }

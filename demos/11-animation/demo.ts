@@ -154,6 +154,24 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['四个角色各播一个 clip，下方一排帧槽，黄色 = 当前帧', 'hero 标签显示当前 clip 与 speedScale', 'HUD：heroFrame / heroSpeed / hitEnds / replays'],
+    try: [
+      {
+        do: 'X / Y / Enter',
+        expect: 'hero 切 walk（走动）/ spin（旋转）/ idle',
+      },
+      {
+        do: 'B',
+        expect: 'speedScale 0.5 → 1 → 2，帧槽走动变快',
+      },
+      {
+        do: 'A',
+        expect: '木桩播 hit（非循环）：停在末帧，1 s 后自动重播（hitEnds / replays +1）',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 40, bot: 'walker', seed: 1 },
 }

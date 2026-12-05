@@ -23,6 +23,8 @@ export interface DemoDef {
   probes?: Probe<any>[]
   constraints?: Constraints
   /** 默认截图参数：neg screenshot 不带参数时使用 */
+  /** 页面验收指南：应看到什么 / 怎么试（人对照）；功能验收 = probes 在页面里一键跑 */
+  guide?: { shouldSee: string[]; try: Array<{ do: string; expect: string }>; notes?: string }
   /** 平衡闭环的标准参数（neg simulate / validate 默认值；design/constraints.ts 的区间以它为依据） */
   simulate?: { ticks?: number; runs?: number; bots?: string[] }
   screenshot?: { tick: number; bot?: string; seed?: number; budget?: { maxBatches?: number; minVisible?: number; maxVisible?: number; minColors?: number } }

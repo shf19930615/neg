@@ -1,0 +1,11 @@
+页面自证：每个 demo 页面加「验收指南」面板 —— 应看到 / 试一试 / 一键运行 probes
+
+- 问题：页面只有 HUD 数字和一行 controls，"应该显示什么、怎么测"只在 README 和计划书里 —— 看页面的人无法判断显示与功能是否正常
+- DemoDef.guide { shouldSee, try:[{do, expect}], notes? }（纯数据，17 个 demo 全部写好：每条来自 README / 计划书 §3 的"页面展示"与"probe"列；gen-demo 脚手架自带）
+- demos/_shared/web/guide.ts + 样式：面板插在 HUD 之上。「应看到」是可勾选清单（记在 localStorage）；「试一试」是 做什么 → 应发生什么；「功能验收」按钮在页面里用 @neg/engine 的 runProbeTwice 跑 demo.probes（与 neg probe 同一份 L0 代码）：每个 probe 两次哈希一致 + 逐条断言，失败条目展开显示
+- 浏览器实测：05-ui 7/7、99-showcase 4/4 页面内通过；17 个 demo 截图健康 ✓、visual-diff 0
+- 门禁：demos/_shared/guide.test.ts（每个 demo ≥ 2 条应看到、≥ 1 步试一试、不是占位、有 probes）
+- 文档：ARCHITECTURE §6.5、ENGINE_API、CLAUDE.md「加 demo」、build / playtest / ship 技能
+- 测试 201/201、分层反证 45/45
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>

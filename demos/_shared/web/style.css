@@ -33,3 +33,33 @@ code { background: #232833; padding: 0 4px; border-radius: 3px; }
 .hub .id { color: #93c5fd; }
 .hub .mods { color: var(--muted); font-size: 12px; margin-top: 4px; }
 @media (max-width: 900px) { body { grid-template-columns: 1fr; } }
+
+/* 验收指南（应看到 / 试一试 / 功能验收） */
+.guide { border: 1px solid #2b3340; border-radius: 6px; padding: 8px 10px; background: #151820; }
+.guide-title { font-weight: 700; font-size: 13px; color: #e6e6e6; }
+.guide-id { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.guide-sub { color: #93c5fd; font-weight: 600; margin: 8px 0 2px; }
+.guide-hint { color: var(--muted); font-weight: 400; font-size: 11px; }
+.guide ul, .guide ol { margin: 0; padding-left: 18px; }
+.guide li { margin: 3px 0; line-height: 1.35; }
+.guide-see label { display: flex; gap: 6px; align-items: flex-start; cursor: pointer; }
+.guide-see input { margin-top: 3px; }
+.guide-see li.done span { color: var(--muted); text-decoration: line-through; }
+.guide-try b { color: #fde68a; font-weight: 600; }
+.guide-try .arrow { color: var(--muted); margin: 0 6px; }
+.guide-notes { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.guide-run { background: #1e3a8a; color: #fff; border: 1px solid #3b82f6; border-radius: 4px; padding: 4px 10px; font: inherit; cursor: pointer; margin: 4px 0; }
+.guide-run:disabled { opacity: 0.6; cursor: wait; }
+.guide-summary { margin-left: 8px; color: var(--muted); }
+.guide-summary.ok { color: var(--ok); }
+.guide-summary.fail { color: var(--bad); }
+.probe-row { padding: 3px 0; border-bottom: 1px dashed #2b3340; }
+.probe-row .mark { display: inline-block; width: 14px; color: var(--muted); }
+.probe-row.ok .mark { color: var(--ok); }
+.probe-row.fail .mark { color: var(--bad); }
+.probe-row.running .mark { color: #fbbf24; }
+.probe-row .meta { color: var(--muted); font-size: 11px; margin-left: 6px; }
+.probe-desc { color: var(--muted); font-size: 12px; }
+.probe-detail { font-size: 12px; }
+.probe-assert.fail { color: var(--bad); }
+.probe-assert.info { color: var(--muted); }

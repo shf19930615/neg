@@ -150,6 +150,28 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['灰色面板（阻挡指针）、蓝色按钮、滑杆（填充 + 把手）、开关', '面板外的粉点（世界空间）', 'HUD：clicks / slider / toggles / blocked / dragging'],
+    try: [
+      {
+        do: '点按钮',
+        expect: '按下变深、松开 clicks +1；按住滑出面板再松开不计',
+      },
+      {
+        do: '拖滑杆',
+        expect: '填充跟随，HUD slider 变',
+      },
+      {
+        do: '点开关',
+        expect: '变色，toggles +1',
+      },
+      {
+        do: '在空白处按住',
+        expect: '粉点朝指针走（未被 UI 阻挡）；面板上按住则 blocked +1、粉点不动',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 30, seed: 1, bot: 'clicker' },
 }

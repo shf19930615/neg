@@ -142,6 +142,24 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['左：火焰（加色）、中：喷泉（蓝色抛物线）、烟花底座（灰方块）', 'HUD：fire / fountain / burst 粒子数、bursts、peak'],
+    try: [
+      {
+        do: '按住任一发射器拖动',
+        expect: '变黄高亮并跟手，粒子在新位置发射',
+      },
+      {
+        do: '点空白处 / 按 A',
+        expect: '在该点炸一束烟花（bursts +1）',
+      },
+      {
+        do: '按 B',
+        expect: '暂停发射，最长 1.4 s 后粒子归零',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 62, bot: 'fireworks', seed: 1 },
 }

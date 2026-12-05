@@ -123,6 +123,20 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['三圈星环上的点（位置由 v2/add/sub/scale/len 算出）', '一个跟随者用 damp 追逐 ring0 上的点', '每秒一次 pulse：HUD pulses +1、pulse 环闪一下', 'HUD：tickToSec 换算、HashState / hashString64、Accumulator 的 alpha'],
+    try: [
+      {
+        do: '按 A',
+        expect: 'HUD manual +1（手动 pulse 事件）',
+      },
+      {
+        do: '点「运行 6 个 probe」',
+        expect: '72 条断言全 ✓：rng 同 seed 同序列、fork 不扰动父流、HashState 顺序敏感、Accumulator 追帧上限、EventBus ring 淘汰',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 90, seed: 1, bot: 'pulsar' },
 }

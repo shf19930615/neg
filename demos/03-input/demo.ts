@@ -106,6 +106,28 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['光标（WASD 移动）', 'tap → 绿点；长按 → 粉环；滑动 → 蓝箭头；双指捏合 → 紫方块缩放', 'HUD：轴、按住、本 tick 边沿、手势列表、各手势计数'],
+    try: [
+      {
+        do: '点一下画布',
+        expect: '绿点，count_tap +1',
+      },
+      {
+        do: '按住 0.5 s 再松',
+        expect: '粉环，count_longPress +1',
+      },
+      {
+        do: '快速拖动 ≥ 50 px',
+        expect: '蓝箭头，count_swipe +1',
+      },
+      {
+        do: '按空格',
+        expect: '闪白，flashes +1',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 60, seed: 1, bot: 'tapper' },
 }

@@ -4,9 +4,10 @@ import type { DemoDef } from '@neg/core-api'
 import type { World } from '@neg/engine'
 import { renderApiPanel, type ApiInfo } from './panel'
 import { renderHud, type HudRow } from './hud'
+import { renderGuide } from './guide'
 
 /**
- * demo 浏览器壳：canvas + HUD + "API 覆盖"面板 + startGame + window.__neg 调试句柄 + yaml 热重载。
+ * demo 浏览器壳：canvas + 验收指南（应看到 / 试一试 / 页面内跑 probes）+ HUD + "API 覆盖"面板 + startGame + window.__neg 调试句柄 + yaml 热重载。
  * 契约（neg screenshot 依赖）：<canvas id="game">、window.__neg.isReady、window.__neg.stepTo(tick)。
  * URL 参数：deterministic=1（不启动循环，供截图）、seed=、bot=。
  */
@@ -72,6 +73,8 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   })
 
   if (opts.api) renderApiPanel(document.getElementById('api'), opts.api)
+  // 验收指南：应看到 / 试一试 / 一键运行 demo.probes（页面自证功能正常）
+  renderGuide(document.getElementById('guide'), demo, { data: opts.data ?? {}, components: demo.components ?? [] })
 
   const hudEl = document.getElementById('hud')
   // HUD 用独立的 FixedStepLoop 节流（每渲染帧一次，但不进模拟）

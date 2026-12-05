@@ -108,6 +108,24 @@ export const demo: DemoDef = {
   bots,
   probes,
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
+  // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
+  guide: {
+    shouldSee: ['主视图：40 个蓝点 + 角落标记，黄色玩家（相机平滑跟随，略有滞后）', '右上角小地图：整张世界（zoom 0.12）', '左下角画中画：跟着右下角标记，放大 2 倍', 'HUD：cam / cull / lagDist / camZoom / cameras 3'],
+    try: [
+      {
+        do: 'WASD 走到角落',
+        expect: '主相机钳在世界边界内停下（HUD cam / cull）',
+      },
+      {
+        do: '按 X / Y',
+        expect: '缩小 / 放大 0.25（范围 0.5–2）',
+      },
+      {
+        do: '跑动中看 HUD lagDist',
+        expect: '稳态 ≈ 速度 / 平滑 = 22.5 px',
+      },
+    ],
+  },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 90, seed: 1, bot: 'mover' },
 }

@@ -11,6 +11,7 @@ description: 收尾与提交：所有门禁、api.json 与基线更新、文档�
 
 1. `corepack pnpm check` exit 0（typecheck / lint / build / vitest / 分层反证 45/45）
 2. `corepack pnpm neg probe --all` → 17 个 demo 全绿，每个 probe `deterministic: true`
+2.5 每个 demo 页面右侧有「验收指南」（应看到 / 试一试，`demos/_shared/guide.test.ts` 门禁），点「运行 N 个 probe」全 ✓
 3. `corepack pnpm neg coverage --write` → 21 模块 100% + 计划合同无缺项 + 有 bots 必有 constraints；`demos/*/api.json` 与 README 的 API 覆盖表已更新（coverage.test 会比对）
 4. `corepack pnpm neg screenshot --all`（每个 demo 健康 ✓）+ 每个 demo `neg visual-diff --demo <id>` 0 像素；新 demo / 改了表现 → `--update` 基线并**人眼看图**
 5. `corepack pnpm neg simulate --all` → `corepack pnpm neg validate --all`：每个有 bots 的 demo 全绿、`unfalsifiable: []`
