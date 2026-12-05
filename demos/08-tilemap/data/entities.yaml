@@ -3,6 +3,8 @@ player:
     Position: { x: 24, y: 180 }
     Velocity: { vx: 0, vy: 0 }
     Visual: { key: player, z: 5 }
+    # 碰撞体：只用来与金币（layer 2）配对；瓦片的阻挡由 CharacterController2D 自己扫掠（mask 1）
+    Collider: { shape: aabb, w: 16, h: 24, layer: 1, mask: 3 }
     Tag: { value: player }
     CharacterState: {}
 tile:

@@ -1,5 +1,5 @@
 import {
-  COLLISION_EVENT, CharacterController2D, CharacterState, Tag, TopDownController2D, defineScene, defineSystem,
+  COLLISION_EVENT, CharacterController2D, CharacterState, Tag, TopDownController2D, Visual, defineScene, defineSystem,
   type CharacterControllerOptions, type CharacterStateData, type CollisionPayload, type MoveResult, type World,
 } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
@@ -19,7 +19,7 @@ export function tuning(world: World): TuningData {
   return world.data.get<TuningData>('tuning')
 }
 
-export const feelOptions = (t: TuningData): Partial<CharacterControllerOptions> => ({ width: t.feel.width, height: t.feel.height, coyoteTime: t.feel.coyoteTime, jumpBufferTime: t.feel.jumpBufferTime, jumpCutMultiplier: t.feel.jumpCutMultiplier })
+export const feelOptions = (t: TuningData): Partial<CharacterControllerOptions> => ({ width: t.feel.width, height: t.feel.height, coyoteTime: t.feel.coyoteTime, jumpBufferTime: t.feel.jumpBufferTime, jumpCutMultiplier: t.feel.jumpCutMultiplier, mask: 1 })
 
 /** 第二块平台的顶面中心 y（角色站立时的中心） */
 export const PLATFORM2_TOP = 200 - 8
@@ -58,7 +58,20 @@ export const scene = defineScene({
       const r = ctrl.move(dir * t.topdown.speed * dt, 0)
       world.blackboard.set('topdownHit', r.hittingWall)
       world.blackboard.set('topdownX', round3(r.position.x))
-      if (r.hittingWall) world.blackboard.set('_tdDir', -dir)
+      if (r.hittingWall) {
+        world.blackboard.set('_tdDir', -dir)
+        world.blackboard.set('_tdHotUntil', world.tick + 10)
+      }
+      const tv = world.get(id, Visual)
+      if (tv) tv.key = world.tick < Number(world.blackboard.get('_tdHotUntil') ?? -1) ? 'topdownHit' : 'topdown'
+    }),
+    // 金币上下浮动（纯表现：Visual.oy 由 tick 决定，确定性）
+    defineSystem('sim', 'coinBob', (world) => {
+      world.query(Tag, (id, tag) => {
+        if (tag.value !== 'coin') return
+        const v = world.get(id, Visual)
+        if (v) v.oy = Math.round(Math.sin(world.tick / 15 + id) * 3)
+      })
     }),
     defineSystem('cleanup', 'stats', (world) => {
       world.blackboard.set('traceLen', traceOf(world).length)
@@ -135,8 +148,16 @@ export const demo: DemoDef = {
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
   // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
   guide: {
-    shouldSee: ['平台关卡：地面、平台、右侧矮墙', '玩家方块（←→ 移动、空格跳）', '顶部俯视圆点（TopDown 控制器）', 'HUD：peak（跳跃高度）/ coyote / buffer / px py'],
+    shouldSee: ['平台关卡：地面、平台、右侧矮墙', '黄色玩家方块（←→ 移动、空格跳）', '三枚金色金币上下浮动：平台 2 上方、平台 3 上方、矮墙右侧', '顶部粉色圆点 = 另一种控制器（俯视：无重力、按向量走、撞墙报告 hittingWall），在两块灰方块之间来回，撞到闪白', 'HUD：peak（跳跃高度）/ coyote / buffer / px py / coins / topdown hit'],
     try: [
+      {
+        do: '跳起碰到金币',
+        expect: '金币消失，HUD coins +1；集满 3 枚场景结束',
+      },
+      {
+        do: '看顶部粉色圆点',
+        expect: '在两块灰方块之间来回，撞到的一瞬闪白，HUD topdown hit 为 true',
+      },
       {
         do: '长按空格',
         expect: '满跳高度 100–115 px',

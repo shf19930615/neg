@@ -3,6 +3,7 @@ import {
   tileSourceRect,
   type ColliderSpec, type ParseOptions, type Probe, type SolidOptions, type TileAnimation, type TileLayerData, type TiledLayer, type TiledMap, type TiledTileset, type TileRange, type World,
 } from '@neg/engine'
+import { Tag } from '@neg/engine'
 import { countRises, findTagged, type TracePoint } from '../_shared/kit'
 import { applyBlocks, controllerOf, mapOf, traceOf, tuning } from './demo'
 
@@ -129,6 +130,30 @@ export const probes: Probe<S>[] = [
       const ld: TileLayerData | undefined = t.world.get(layerId, TileLayer)
       t.eq([ld?.map, ld?.layer], ['levels/level01', 'deco'], 'TileLayerData 指向地图 key 与图层名')
       t.eq(t.world.count(Position), 1 + 2 + Number(t.world.blackboard.get('rects')), 'Position 实体 = 玩家 + 金币 + 碰撞矩形')
+    },
+  }),
+
+  // 金币真的能吃：把玩家放到第一枚金币上 → 碰撞 begin → despawn + coins +1（曾因玩家没有 Collider 永远配不上对）
+  defineProbe({
+    id: 'coin_pickup',
+    ticks: 2,
+    setup,
+    expect: (_s, t) => {
+      const w = t.world
+      let coin = -1
+      w.query(Tag, (id, tag) => {
+        if (tag.value === 'coin' && coin < 0) coin = id
+      })
+      const player = findTagged(w, 'player')
+      w.get(player, Position)!.x = w.get(coin, Position)!.x
+      w.get(player, Position)!.y = w.get(coin, Position)!.y
+      w.get(player, Position)!.px = w.get(coin, Position)!.x
+      w.get(player, Position)!.py = w.get(coin, Position)!.y
+      w.step()
+      w.step()
+      t.falsy(w.alive(coin), '08-tilemap：碰到即消失')
+      t.eq(w.blackboard.get('coins'), 1, '08-tilemap：HUD coins +1')
+      t.gt(t.collisionPairCount('player', 'coin'), 0, 'player × coin 碰撞对')
     },
   }),
 ]

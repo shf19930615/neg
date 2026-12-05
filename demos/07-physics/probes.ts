@@ -2,6 +2,7 @@ import {
   DEFAULT_CHARACTER_OPTIONS, Position, defineProbe,
   type CharacterControllerOptions, type CharacterStateData, type MoveResult, type Probe, type World,
 } from '@neg/engine'
+import { Tag } from '@neg/engine'
 import { countRises, findTagged, peakHeight, type TracePoint } from '../_shared/kit'
 import { STAND_Y, controller, traceOf, tuning } from './demo'
 
@@ -149,6 +150,30 @@ export const probes: Probe<S>[] = [
       ctrl.setVelocity(0, 0)
       t.eq(ctrl.velocity.y, 0, 'setVelocity')
       t.eq(t.world.blackboard.get('topdownHit'), false, '俯视圆点此 tick 未撞柱')
+    },
+  }),
+
+  // 金币真的能吃：把玩家放到第一枚金币上 → 碰撞 begin → despawn + coins +1（曾因玩家没有 Collider 永远配不上对）
+  defineProbe({
+    id: 'coin_pickup',
+    ticks: 2,
+    setup,
+    expect: (_s, t) => {
+      const w = t.world
+      let coin = -1
+      w.query(Tag, (id, tag) => {
+        if (tag.value === 'coin' && coin < 0) coin = id
+      })
+      const player = findTagged(w, 'player')
+      w.get(player, Position)!.x = w.get(coin, Position)!.x
+      w.get(player, Position)!.y = w.get(coin, Position)!.y
+      w.get(player, Position)!.px = w.get(coin, Position)!.x
+      w.get(player, Position)!.py = w.get(coin, Position)!.y
+      w.step()
+      w.step()
+      t.falsy(w.alive(coin), '07-physics：碰到即消失')
+      t.eq(w.blackboard.get('coins'), 1, '07-physics：HUD coins +1')
+      t.gt(t.collisionPairCount('player', 'coin'), 0, 'player × coin 碰撞对')
     },
   }),
 ]

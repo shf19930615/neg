@@ -1,0 +1,9 @@
+用户试玩反馈：金币吃不到（玩家没有 Collider）、09 相机画中画 / 小地图、粒子数震荡（ParticleSim emit 与压紧冲突）
+
+- 07 / 08 金币：玩家实体没有 Collider → 碰撞求解从不配对 player × coin → 永远吃不到（probe 从未断言过收集）。玩家加 Collider（layer 1，mask 3 = 平台 + 金币），控制器扫掠 mask 1 只认平台；金币改金色 + 上下浮动；新增 coin_pickup probe（把玩家放到金币上 → despawn + coins +1 + 碰撞对）
+- 09：小地图框改为 92×46（= 1200×600 的比例，zoom = 92/1200）→ 整张世界装进框、不裁切不留边（原 zoom 0.12 把左右裁掉）；画中画改为跟随玩家（smooth 0，zoom 2）—— 原来跟着角落标记，框里只有一个点；probe 断言 世界×zoom = 框、相机对准世界中心、画中画 target = 玩家
+- ParticleSim：emit 用自由游标写入 + 死亡 swap 压紧 → 游标扫过存活区时把活粒子当空位覆盖而 count 不加 → 稳态粒子数一路下滑 / 随帧率来回震荡（浏览器里火焰 / 喷泉一会儿满一会儿空；用户："particles 显示之后不会消失"）。改为未满追加、满了才环形覆盖；稳态 = rate × 平均寿命（火焰 78、喷泉 88，与帧率无关）。新测试 particles-steady（固定寿命精确 60、随机寿命 ±15% 且不随时间下滑、环形只在满时）
+- 12-particles constraints 的 fireCount 区间按新报告改为 65–85（原 50–80 掩盖了下滑）；截图基线更新（07 / 08 / 09 / 12 / 13 / 99）
+- 测试 209/209、分层反证 45/45、validate --all 17/17、截图健康 17/17
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>

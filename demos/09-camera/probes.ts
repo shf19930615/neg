@@ -3,7 +3,7 @@ import {
   type CameraData, type CameraEntry, type CameraSet, type Probe, type System, type World,
 } from '@neg/engine'
 import { findTagged } from '../_shared/kit'
-import { placeCamera } from './demo'
+import { placeCamera, tuning } from './demo'
 
 interface S {
   cam: CameraData
@@ -69,10 +69,27 @@ export const probes: Probe<S>[] = [
       t.eq(screenToWorld(cam, 400, 300, 220, 150), { x: 110, y: 50 }, '屏幕 → 世界（互逆）')
       const pip: CameraData = { ...cam, vx: 0.75, vy: 0, vw: 0.25, vh: 0.25, zoom: 0.5 }
       t.eq(viewportRect(pip, 400, 300), { x: 300, y: 0, w: 100, h: 75 }, 'viewportRect：右上角视口')
-      const mp: CameraData = { ...Camera().data, vx: 0.75, vy: 0.02, vw: 0.23, vh: 0.3 }
-      t.eq(viewportRect(mp, 400, 300), { x: 300, y: 6, w: 92, h: 90 }, 'tuning 的小地图视口')
-      t.eq(worldToScreen(mp, 400, 300, 0, 0), { x: 346, y: 51 }, '小地图视口中心 (300+46, 6+45)')
-      t.eq(t.world.blackboard.get('minimapRect'), [300, 6, 92, 90], 'HUD 小地图视口（tuning）')
+      const mp: CameraData = { ...Camera().data, vx: 0.75, vy: 0.02, vw: 0.23, vh: 0.1533333 }
+      t.near(viewportRect(mp, 400, 300).h, 46, 0.01, 'tuning 的小地图视口：92×46 = 世界 1200×600 的比例')
+      t.near(worldToScreen(mp, 400, 300, 0, 0).y, 29, 0.01, '小地图视口中心 (300+46, 6+23)')
+      t.eq(t.world.blackboard.get('minimapRect'), [300, 6, 92, 46], 'HUD 小地图视口（tuning）')
+      // 小地图装下整张世界：世界四角都落在视口框内（zoom × 世界尺寸 = 框）
+      const tt0 = tuning(t.world)
+      let miniCam: CameraData | null = null
+      t.world.query(Camera, (_id, c) => {
+        if (c.priority === 0) miniCam = c
+      })
+      t.near(miniCam!.zoom * tt0.world.w, 92, 0.01, '世界宽度 × zoom = 框宽 92')
+      t.near(miniCam!.zoom * tt0.world.h, 46, 0.01, '世界高度 × zoom = 框高 46')
+      t.eq([miniCam!.x, miniCam!.y], [tt0.world.w / 2, tt0.world.h / 2], '小地图相机对准世界中心')
+      // 画中画跟着玩家（zoom 2）
+      let pipCam: CameraData | null = null
+      t.world.query(Camera, (_id, c) => {
+        if (c.priority === 1) pipCam = c
+      })
+      const pl = t.world.get(findTagged(t.world, 'player'), Position)!
+      t.eq([pipCam!.target, pipCam!.zoom], [findTagged(t.world, 'player'), 2], '画中画：target = 玩家，zoom 2')
+      t.lt(Math.hypot(pipCam!.x - pl.x, pipCam!.y - pl.y), 2, '画中画相机跟在玩家身边')
       let mini = -1
       t.world.query(Camera, (id, c) => {
         if (c.priority === 0) mini = id

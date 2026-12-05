@@ -61,12 +61,20 @@ export class ParticleSim {
     this.size0 = new Float32Array(maxParticles)
   }
 
-  /** 发射 n 个（环形缓冲：满了覆盖最老的） */
+  /**
+   * 发射 n 个。未满：追加到 [count]；满了：按环形游标覆盖最老的（count 不变）。
+   * 曾用自由游标写入 + 死亡时 swap 压紧 → 游标扫过存活区时把活粒子当"空位"覆盖而 count 不加，
+   * 稳态粒子数一路下滑 / 来回震荡（浏览器里火焰和喷泉一会儿满一会儿空）。
+   */
   emit(px: number, py: number, n: number, rng: Rng): void {
     const c = this.cfg
     for (let i = 0; i < n; i++) {
-      const idx = this.cursor
-      this.cursor = (this.cursor + 1) % this.maxParticles
+      let idx: number
+      if (this.count < this.maxParticles) idx = this.count++
+      else {
+        idx = this.cursor
+        this.cursor = (this.cursor + 1) % this.maxParticles
+      }
       const a = (rng.range(c.angle[0], c.angle[1]) * Math.PI) / 180
       const sp = rng.range(c.speed[0], c.speed[1])
       this.x[idx] = px
@@ -77,7 +85,6 @@ export class ParticleSim {
       this.life[idx] = life
       this.maxLife[idx] = life
       this.size0[idx] = c.size[0]
-      if (this.count < this.maxParticles) this.count++
     }
   }
 

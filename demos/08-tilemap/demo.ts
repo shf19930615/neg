@@ -1,5 +1,5 @@
 import {
-  COLLISION_EVENT, CharacterController2D, CharacterState, Tag, TileLayer, buildTileColliders, parseTiledMap, flipsOf, gidOf, gidRange, solidGrid, tileAnimationFrame, tileSourceRect, defineScene, defineSystem,
+  COLLISION_EVENT, CharacterController2D, CharacterState, Tag, TileLayer, Visual, buildTileColliders, parseTiledMap, flipsOf, gidOf, gidRange, solidGrid, tileAnimationFrame, tileSourceRect, defineScene, defineSystem,
   type CharacterStateData, type CollisionPayload, type MoveResult, type TiledMap, type World,
 } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
@@ -38,7 +38,7 @@ export const scene = defineScene({
       const id = findTagged(world, 'player')
       let ctrl = world.blackboard.get('_ctrl') as CharacterController2D | undefined
       if (!ctrl || ctrl.entityId !== id) {
-        ctrl = new CharacterController2D(world, id, { width: t.feel.width, height: t.feel.height, coyoteTime: t.feel.coyoteTime, jumpBufferTime: t.feel.jumpBufferTime, jumpCutMultiplier: t.feel.jumpCutMultiplier })
+        ctrl = new CharacterController2D(world, id, { width: t.feel.width, height: t.feel.height, coyoteTime: t.feel.coyoteTime, jumpBufferTime: t.feel.jumpBufferTime, jumpCutMultiplier: t.feel.jumpCutMultiplier, mask: 1 })
         world.blackboard.set('_ctrl', ctrl)
       }
       ctrl.setVelocity(world.input.axes.x * t.move, ctrl.velocity.y)
@@ -55,6 +55,14 @@ export const scene = defineScene({
       world.blackboard.set('grounded', r.grounded)
       world.blackboard.set('wall', r.hittingWall)
       world.blackboard.set('jumps', ((world.blackboard.get('jumps') as number | undefined) ?? 0) + (world.input.pressed.a ? 1 : 0))
+    }),
+    // 金币上下浮动（纯表现：Visual.oy 由 tick 决定，确定性）
+    defineSystem('sim', 'coinBob', (world) => {
+      world.query(Tag, (id, tag) => {
+        if (tag.value !== 'coin') return
+        const v = world.get(id, Visual)
+        if (v) v.oy = Math.round(Math.sin(world.tick / 15 + id) * 3)
+      })
     }),
     defineSystem('cleanup', 'stats', (world) => {
       const map = mapOf(world)
@@ -85,6 +93,7 @@ export const scene = defineScene({
     // 表现：三个瓦片层（ground / blocks / deco）交给 render-pixi 的 TileLayerViews
     for (const [name, z] of [['deco', 0], ['ground', 1], ['blocks', 2]] as const) world.spawn(TileLayer({ map: 'levels/level01', layer: name, z }), Tag({ value: 'layer' }))
     world.spawnFrom('player', { Position: { x: 24, y: 180 } })
+    // 两枚金币悬在柱子上方（金币 = 金色、上下浮动：coinBob）
     world.spawnFrom('coin', { Position: { x: 9 * 16 + 8, y: 9 * 16 - 12 } })
     world.spawnFrom('coin', { Position: { x: 14 * 16 + 8, y: 8 * 16 - 12 } })
     world.blackboard.set('coins', 0)
@@ -129,15 +138,15 @@ export const demo: DemoDef = {
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
   // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
   guide: {
-    shouldSee: ['Tiled 地图瓦片（按相机范围绘制）', '玩家在地面瓦片上', 'HUD：jumps / coins / rects（合并矩形数）/ animFrame'],
+    shouldSee: ['Tiled 地图瓦片：地面两层 + 绿色柱子 / 台阶', '黄色玩家方块在地面上', '两枚金色金币上下浮动：悬在两根高柱顶上', 'HUD：jumps / coins / rects（合并矩形数）/ animFrame'],
     try: [
       {
         do: '←→ 走、空格跳',
         expect: '被台阶挡住 → 跳上去；两格高的墙不穿透',
       },
       {
-        do: '吃完 2 枚金币',
-        expect: '场景结束（isOver）',
+        do: '跳起碰到金币',
+        expect: '金币消失，HUD coins +1；集满 2 枚场景结束（isOver）',
       },
       {
         do: '点「运行 probe」',

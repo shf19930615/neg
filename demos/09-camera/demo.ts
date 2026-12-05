@@ -73,11 +73,13 @@ export const scene = defineScene({
     const r = world.rng.stream('dots')
     for (let i = 0; i < t.dots; i++) world.spawnFrom('dot', { Position: { x: r.range(20, t.world.w - 20), y: r.range(20, t.world.h - 20) } })
     world.spawnFrom('marker', { Position: { x: 0, y: 0 } })
-    const corner = world.spawnFrom('marker', { Position: { x: t.world.w - 40, y: t.world.h - 40 } })
+    world.spawnFrom('marker', { Position: { x: t.world.w - 40, y: t.world.h - 40 } })
     const player = world.spawnFrom('player')
     world.spawn(Camera({ priority: 2, target: player, smooth: t.main.smooth, zoom: t.main.zoom, bounds: { x: 0, y: 0, w: t.world.w, h: t.world.h }, x: 600, y: 300 }), Tag({ value: 'mainCam' }))
-    world.spawn(Camera({ priority: 1, ...t.pip, target: corner, smooth: 0, x: t.world.w - 40, y: t.world.h - 40 }), Tag({ value: 'pipCam' }))
-    world.spawn(Camera({ priority: 0, ...t.minimap, x: 600, y: 300 }), Tag({ value: 'minimapCam' }))
+    const pp = world.get(player, Position)!
+    world.spawn(Camera({ priority: 1, ...t.pip, target: player, smooth: 0, x: pp.x, y: pp.y }), Tag({ value: 'pipCam' })) // 硬跟随：放大 2 倍时平滑滞后会变成 45 px，玩家会跑到框边
+    // 小地图：中心 = 世界中心，zoom 让整张世界正好装进视口框
+    world.spawn(Camera({ priority: 0, ...t.minimap, x: t.world.w / 2, y: t.world.h / 2 }), Tag({ value: 'minimapCam' }))
     // 视口外框由 render-pixi 的多相机合成绘制（不再用黑色矩形占位）
     const vp = viewportRect({ ...Camera().data, ...t.minimap }, t.view.w, t.view.h)
     const pv = viewportRect({ ...Camera().data, ...t.pip }, t.view.w, t.view.h)
@@ -110,7 +112,7 @@ export const demo: DemoDef = {
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
   // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
   guide: {
-    shouldSee: ['主视图：40 个蓝点 + 角落标记，黄色玩家（相机平滑跟随，略有滞后）', '右上角小地图：整张世界（zoom 0.12）', '左下角画中画：跟着右下角标记，放大 2 倍', 'HUD：cam / cull / lagDist / camZoom / cameras 3'],
+    shouldSee: ['主视图：40 个蓝点 + 角落标记，黄色玩家（相机平滑跟随，略有滞后）', '右上角小地图：整张 1200×600 世界缩进 92×46 的框（玩家是中间的黄点），不裁切', '左下角画中画：跟着玩家放大 2 倍（主视图中心区域的放大镜）', 'HUD：cam / cull / lagDist / camZoom / cameras 3'],
     try: [
       {
         do: 'WASD 走到角落',
