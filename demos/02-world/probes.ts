@@ -1,5 +1,5 @@
 import {
-  Collider, DataStore, Position, STAGES, Tag, Velocity, Visual, World, componentByName, createWorld, defineComponent, defineProbe,
+  Collider, DataStore, Position, STAGES, Tag, UiRect, Velocity, Visual, World, componentByName, createWorld, defineComponent, defineProbe,
   defineScene, defineSystem, isPlainData, registeredComponents, runProbe, runProbeTwice, formatProbeReport,
   type AnyComponentFactory, type ComponentDef, type ComponentDefBase, type ComponentDefWithDefaults, type ComponentInstance, type EntityTemplate, type Probe, type ProbeContext, type SceneDef,
   type AssertTools, type Assertion, type ColliderData, type ColliderShape, type PositionData, type ProbeResult, type ProbeTwiceResult, type ScriptedInput, type SolidInfo, type Stage, type Store, type System, type TagData, type VelocityData, type VisualData, type VisualSpace, type WorldOptions, type WorldSnapshot, type WorldStats,
@@ -132,7 +132,7 @@ export const probes: Probe<S>[] = [
     expect: (_s, t) => {
       const w = t.world
       const tpl = w.data.get<Record<string, EntityTemplate>>('entities')
-      t.eq(Object.keys(tpl).sort(), ['blob', 'probe', 'wall'], 'EntityTemplate 列表')
+      t.eq(Object.keys(tpl).sort(), ['beam', 'blob', 'probe', 'wall'], 'EntityTemplate 列表')
       const id = w.spawnFrom('blob', { Position: { x: 7 }, Lifetime: { ticks: 5 } })
       t.eq(w.get(id, Position)?.x, 7, 'spawnFrom 覆盖 Position')
       t.eq(w.get(id, Lifetime)?.ticks, 5, 'spawnFrom 覆盖 Lifetime')
@@ -232,7 +232,7 @@ export const probes: Probe<S>[] = [
   }),
   defineProbe({
     id: 'sensor_turns_around',
-    ticks: 30,
+    ticks: 40, // 检测在头几 tick，高亮 30 tick：40 tick 后应恢复
     setup: (world) => {
       // 把探测器放在墙前 20 px：传感器范围 16 px → 几 tick 内就该折返
       world.get(findTagged(world, 'probe'), Position)!.x = 272
@@ -245,7 +245,15 @@ export const probes: Probe<S>[] = [
       t.gte(Number(t.world.blackboard.get('detects')), 1, 'querySolids 传感器查到静态墙')
       t.lt(v.vx, 0, '折返：vx 变为负')
       t.lt(t.world.get(id, Position)!.x, 300, '从未进入墙内')
-      t.eq(vis.key, 'probe', '30 tick 后（> 12 tick 高亮期）恢复普通外观')
+      t.eq(vis.key, 'probe', '40 tick 后（> 30 tick 高亮期已过）恢复普通外观')
+      // 光束先碰到墙，方块没碰到：边缘到墙仍有 range 的距离
+      const d = t.world.blackboard.get('_lastDetect') as { edge: number; beamEnd: number }
+      const range = tuning(t.world).sensor.range
+      t.lt(d.edge, 300, `折返时方块右缘 ${d.edge} 还没到墙（300）`)
+      t.gte(d.beamEnd, 300, `光束末端 ${d.beamEnd} 已经碰到墙`)
+      t.near(d.beamEnd - d.edge, range, 1e-6, `光束长度 = sensor.range ${range}`)
+      t.eq(t.world.get(findTagged(t.world, 'beam'), Visual)!.key, 'beam', '光束恢复暗粉')
+      t.eq(t.world.get(findTagged(t.world, 'beam'), UiRect)!.w, range, '光束宽度 = sensor.range')
     },
   }),
 

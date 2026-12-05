@@ -12,6 +12,12 @@ wall:
     Collider: { shape: aabb, w: 40, h: 180, layer: 1, mask: 1, static: true }
     Visual: { key: wall, z: 1 }
     Tag: { value: wall }
+beam:
+  components:
+    Position: { x: 0, y: 150 }
+    Visual: { key: beam, z: 0 }
+    UiRect: { interactive: false, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 16, h: 5, disabled: false }
+    Tag: { value: beam }
 probe:
   components:
     Position: { x: 20, y: 150 }

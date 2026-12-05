@@ -22,6 +22,7 @@ const shell: Shell = mountDemo(demo, view, {
       ['dying this tick', Number(world.blackboard.get('dying') ?? 0)],
       ['probe x', round3(probe?.x ?? 0)],
       ['probe detects', Number(world.blackboard.get('detects') ?? 0)],
+      ['sensor range', `${t.sensor.range} px（光束）`],
       ['querySolids 全屏 / mask=2', `${world.blackboard.get('solids')} / ${world.blackboard.get('solidsMasked')}`],
       ['dump rows', Number(world.blackboard.get('dumpRows') ?? 0)],
       ['event types', Object.keys(world.eventCounts()).sort().join(',')],

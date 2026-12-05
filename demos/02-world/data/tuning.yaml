@@ -3,4 +3,5 @@ spawnEvery: 15      # 每 15 tick 生成一个 blob
 lifetime: 120       # blob 寿命（tick）
 rewindAt: 200       # 第 200 tick 回滚到第 180 tick 的快照（blob 们"倒带"）
 snapshotEvery: 20
+sensor: { range: 16 }     # 探测器前方传感器范围（px）：画成光束；光束碰到墙就折返，方块本身不碰墙
 wall: { x: 300, y: 60, w: 40, h: 180 }
