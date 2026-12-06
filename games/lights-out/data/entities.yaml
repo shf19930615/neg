@@ -1,0 +1,46 @@
+# 实体模板（spawnFrom）。全部是屏幕空间（Visual.space = screen：不随相机）。
+cell:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: bulb_off, z: 2, space: screen }
+    Tag: { value: cell }
+    Cell: { row: 0, col: 0, lit: false, pressTick: -1000 }
+button:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: btn, z: 5, space: screen }
+    UiRect: { interactive: true, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 60, h: 24 }
+    Tag: { value: button }
+    Btn: { kind: level, level: 0, lastDown: -1000 }
+panel:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: panel, z: 1, space: screen }
+    UiRect: { interactive: false, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 100, h: 100, disabled: false }
+    Tag: { value: panel }
+star:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: star_off, z: 6, space: screen }
+    Tag: { value: star }
+label:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: label, z: 7, space: screen }
+    Text: { text: '', size: 10, color: 0xcbd5e1, dx: 0, dy: 0 }
+banner:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: banner, z: 8, space: screen }
+    Text: { text: 'CLEAR!', size: 30, color: 0xfbbf24, dx: 0, dy: 0 }
+    Tag: { value: banner }
+burst:
+  components:
+    Position: { x: 0, y: 0 }
+    Emitter: { preset: burst, rate: 0, active: true }
+    Tag: { value: burst }
+deco:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: star_off, z: 1.5, space: screen }
+    Tag: { value: deco }

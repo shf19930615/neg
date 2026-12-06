@@ -28,8 +28,12 @@ export interface DemoDef {
   /** 平衡闭环的标准参数（neg simulate / validate 默认值；design/constraints.ts 的区间以它为依据） */
   simulate?: { ticks?: number; runs?: number; bots?: string[] }
   screenshot?: { tick: number; bot?: string; seed?: number; budget?: { maxBatches?: number; minVisible?: number; maxVisible?: number; minColors?: number } }
-  /** 压力测试标准参数（neg stress）：level = 负载倍率（页面 ?stress=），seconds = 测量窗口，budget = SwiftShader 下的上界 */
-  stress?: { level?: number; seconds?: number; soak?: number; bot?: string; budget?: { maxP95Ms?: number; maxP99Ms?: number; maxOver33?: number; maxMemoryGrowthPct?: number; maxNodeGrowth?: number } }
+  /**
+   * 压力测试标准参数（neg stress）：level = 负载倍率（页面 ?stress=），seconds = 测量窗口。
+   * budget：maxWorkP50Ms / maxWorkP95Ms = 每帧主线程成本（含软件光栅化，真机上界）—— 门禁看它；
+   * maxP95Ms / maxP99Ms = 帧节奏（rAF 间隔，只在比"环境基线 × 2"更严时生效）；其余为卡顿帧数与 soak
+   */
+  stress?: { level?: number; seconds?: number; soak?: number; bot?: string; budget?: { maxP95Ms?: number; maxP99Ms?: number; maxWorkP50Ms?: number; maxWorkP95Ms?: number; maxOver33?: number; maxMemoryGrowthPct?: number; maxNodeGrowth?: number } }
   /** 设计尺寸 */
   viewSize?: { w: number; h: number }
   background?: number

@@ -32,7 +32,7 @@ class RngStreams { constructor(seed)  stream(name): Rng  snapshot(): Record<stri
 ## core 哈希 core/hash
 
 ```ts
-stableStringify(v): string        // 键排序；NaN/Infinity/-0 保留；函数→fn；undefined 键省略
+stableStringify(v): string        // 键排序；NaN/Infinity 保留、-0 = 0（JSON 可往返：快照 / 存档后哈希不变）；函数→fn；undefined 键省略
 hashString64(s): string           // 16 hex（两个 FNV-1a 种子）
 class HashState { update(n)  updateString(s)  digest(): string }  // 增量；字段间有分隔符
 ```
@@ -148,6 +148,7 @@ class CharacterController2D {
   constructor(world, entityId, opts?)   // 绑定实体的 Position / Velocity；障碍来自 world.querySolids（扫掠路径范围）
   position  velocity  grounded  hittingWall  hittingCeiling  inCoyoteWindow  hasQueuedJump  coyoteTimeLeft  jumpBufferTimeLeft
   setPosition(x, y)  setVelocity(vx, vy)  queueJump()  releaseJump()  tryJump(impulse): boolean  mirror()
+  state(): CharacterStateData   restore()   // 镜像的纯数据形态（逐位一致）/ world.restore() 之后用它回填控制器（对象不在快照里）；queueJump / tryJump 放在 move() 之前（mirror 在 move 末尾刷新）
   move(dx, dy, dt?): MoveResult   // 轴分离扫掠：X 再 Y；AABB 精确连续、圆精确接触；不穿透；无阻挡时不退让
 }
 class TopDownController2D { constructor(world, entityId, { radius, skin, mask }?)  move(dx, dy): MoveResult & { moved } }
@@ -362,11 +363,16 @@ interface AssertTools { world; events; eq（纯数据深度比较） near gt gte
 ## platform 平台层 @neg/platform
 
 ```ts
-interface Platform { env; input; storage; audio; analytics; lifecycle; requestAnimationFrame; cancelAnimationFrame; viewSize }
+interface Platform { env; input; storage; audio; analytics; lifecycle; requestAnimationFrame; cancelAnimationFrame; now(); viewSize }   // now() = 单调时钟（ms，与 rAF 时间戳同源）：只给表现层度量（每帧成本），逻辑层禁用
 interface InputBridge { sample(): PartialInput  releaseAll() }
 interface StorageBridge { get  set  remove }
 interface AudioBridge { play(key, bus?)  bgm(key|null)  setVolume(bus, v)  mute(bus, m) }
-class FrameTimes { constructor(capacity = 1200)  push(dtSeconds)  reset()  stats(): PerfStats{ samples; seconds; fps; p50; p95; p99; max; mean; over16(> 17 ms); over33(> 40 ms) } }   // startGame 每个渲染帧记录 rAF 间隔
+class FrameTimes { constructor(capacity = 1200)  push(dtSeconds)  pushMs(ms)  reset()  stats(): PerfStats{ samples; seconds; fps; p50; p95; p99; max; mean; over16(> 17 ms); over33(> 40 ms) } }   // startGame 每个渲染帧记录 rAF 间隔
+startGame({ ..., beforeFirstRender?: (world) => void })   // renderer.init 之后、首帧 render(0) 之前：在这里上传纹理，首帧不会是品红占位（壳：mountDemo({ beforeFirstFrame, settle })）
+Game.perf()   // 帧节奏：rAF 间隔的环形缓冲（FrameTimes）—— 由浏览器合成器节流（无头软件合成下空画布也只有 30 fps），只能相对环境基线解读
+Game.work()   // 每帧成本：固定步进 + 渲染器 sync 的主线程耗时（Platform.now 在 rAF 回调首尾各读一次）—— 引擎 / 游戏能负责的数字；neg stress 的门禁看它
+Game.perfReset()   // 清空两个缓冲，开一个新测量窗口
+mountDemo(demo, view, { ..., settle?: () => Promise<void> | void })   // 页面异步就绪（fetch assets/ 换入文件纹理等）：window.__neg.isReady 等它做完 → 截图 / 压力测试不会观测到半成品
 class WebAudio implements AudioBridge { constructor({ context?, volume?, muted? })  unlock(): Promise<boolean>（用户手势里调）  load(key, samples, sampleRate?)（与 ctx 不同就线性重采样）  play(key, bus)  bgm(key|null)  setVolume  mute  ready  state  played  keys()  destroy() }
   // 增益图 source → bus gain → master gain → destination；unlock 前 load 暂存；音量 0 / 静音 / 未解锁不建源。WebPlatform 在首次 keydown / pointerdown 自动 unlock
 interface AnalyticsBridge { event(name, params?) }   interface LifecycleBridge { onHide(cb)  onShow(cb) }
@@ -384,6 +390,7 @@ KEY_AXES  KEY_BUTTONS  silentAudio
 
 ```ts
 type VisualSpec = { type:'circle'; color; radius?; stroke?; strokeWidth? } | { type:'rect'; color; w?; h?; stroke?; strokeWidth? } | { type:'sprite'; texture?; w?; h?; tint? }
+                  // 尺寸：rect = spec.w/h → UiRect → Collider → 默认；sprite = spec.w/h → UiRect → 纹理原尺寸（不看 Collider）；最终 × Visual.scale。文字内容变化只改 Text.text，不重建视图
                   | { type:'text'; font?; color?; size?; w?; h?; anchor? }   // 内容 / 字号 / 颜色来自 Text 组件；anchor 0.5 居中（默认）、0 左上（HUD）
 // rect 的尺寸优先级：spec.w/h → UiRect.w/h（控件按布局尺寸画）→ Collider → 32×32 默认
 type VisualRegistry = Record<string, VisualSpec>
@@ -426,8 +433,9 @@ writeAssetBrief(project, { outDir }): BriefResult   // 给美术 / 音效师的�
 simulate({ scene, bots, botNames, runs?, ticks?, seedStart?, data? }): SimulateResult   summarize(runs)
 defineConstraints(name, c => ...)   validateConstraints(constraints, result): ValidationResult（含 unfalsifiable）
 // 规则带 bot = 只看该序列；不带 bot = 对该指标的每个 bot 序列都必须成立（场景级不变量）；没有该指标的序列不参与
+Probe.inputs: readonly ScriptedInput[] | ((world) => readonly ScriptedInput[])   // 函数 = setup 之后按世界求值（格子中心要从 tuning / 关卡算时用）；setup 或函数抛错 → errors['setup: …']
 runDemoProbes(demo, { data?, seed?, components? })   DemoDef { id; title; modules; includes?; components?; scene; view?; bots?; probes?; constraints?; simulate?: { ticks; runs; bots }; screenshot?: { tick; bot?; seed?; budget?: { maxBatches?; minVisible?; maxVisible?; minColors? } };
-                        stress?: { level?; seconds?; soak?; bot?; budget?: { maxP95Ms?; maxP99Ms?; maxOver33?; maxMemoryGrowthPct?; maxNodeGrowth? } }; viewSize?; background?;   // stress = T4 标准参数
+                        stress?: { level?; seconds?; soak?; bot?; budget?: { maxP95Ms?; maxP99Ms?; maxWorkP50Ms?; maxWorkP95Ms?; maxOver33?; maxMemoryGrowthPct?; maxNodeGrowth? } }; viewSize?; background?;   // stress = T4 标准参数；预算默认 34 / 50 / 8 / 17 / 0 / 30% / 0
 listDemos(root)   listGames(root)   // games/<name>/demo.ts（pnpm new 脚手架产出；与 demo 同一份 DemoDef 契约，modules 为 []）
                         guide?: { shouldSee: string[]; try: Array<{ do; expect }>; notes? } }   // 页面验收指南：壳渲染成面板；功能验收 = probes 在页面里一键跑（runProbeTwice）
 // loadProject 对 demo：schemas 取 content.ts；constraints 取 design/constraints.ts（demo.ts 不 import 它）；数据套 zod 校验
@@ -461,8 +469,10 @@ neg new <name> "<title>"                                  脚手架 games/<name>
 neg list games                                             用引擎做的游戏
 neg dev [--games] [--port]                                 demos（5173）或 games（5174）的 vite dev server
 neg stress [--demo <id> | --all] [--games] [--level n] [--seconds s] [--soak s] [--bot name]
-                                                            T4：真实 Chromium 帧时间 p50/p95/p99 + 掉帧（demo.stress 给标准参数；?stress=L 放大负载）；--soak：强制 GC 后的堆 + 场景树
-                                                            增长（前 / 后半段：池填满 ≠ 泄漏）。SwiftShader 是软件渲染 = 真机上界，不是 60 fps 证据。退出码 1 = 超预算 / JS 错误
+                                                            T4（demo.stress 给标准参数；?stress=L 放大负载）。门禁看**每帧成本**（Game.work + gl.finish：固定步进 + 同步 + 软件光栅化）
+                                                            p50 ≤ 8 / p95 ≤ 17 ms、成本 > 40 ms 的帧数 ≤ maxOver33；**帧节奏**（rAF）先量环境基线（同一浏览器里的空画布），只要求
+                                                            p95 / p99 ≤ max(预算, 基线 × 2)。--soak：强制 GC 后的堆 + 场景树增长（前 / 后半段：池填满 ≠ 泄漏）。
+                                                            软件光栅化的成本是真机上界，节奏不是 60 fps 证据。退出码 1 = 超预算 / JS 错误
 neg ship [--demo <id> | --all] [--games] [--out dir] [--max-kb n] [--no-build] [--no-smoke]
                                                             T5：vite 生产构建 → 每个入口首屏字节（html + 入口脚本静态 import + modulepreload + css）→ 用 Chromium 加载构建产物
                                                             （0 JS 错误 / 0 加载失败 / 与无头哈希对照）→ 打印真机清单。退出码 1 = 超预算 / 冒烟失败
@@ -478,7 +488,8 @@ neg_run(demo|project, ticks, seed?, bot?, record?)   neg_inspect(sessionId | dem
 neg_replay(record | file)   neg_probe(demo | "all")   neg_simulate(bots, runs, ticks)   neg_validate(report?)
 neg_coverage(write?)   neg_screenshot(demo, tick?, bot?, seed?) → PNG   neg_visual_diff(demo, update?)
 neg_assets(action: gen | check, demo | project, force?)   // gen 返回 JSON 摘要 + 联系表 / 波形图（image）：先读 issues，ok 才看图
-neg_stress(demo, level?, seconds?, soak?)                // T4：帧时间分位数 / 掉帧 / soak；ok=false 列出超预算项
+neg_stress(demo, level?, seconds?, soak?)                // T4：每帧成本 p50/p95/p99 + 帧节奏（含环境基线 floor）+ 掉帧 / 卡顿 + soak；ok=false 列出超预算项
+                                                            // @neg/tools 另导出纯函数 stressProblems({ perf, work, floor, budget, soak })（门禁规则，可不开浏览器单测）与 measureFloor(browser, w, h)
 neg_ship(demo?, games?, maxKb?)                           // T5：生产构建 + 首屏字节 + 构建产物冒烟 + 真机清单
 // 所有带 demo 的工具也接受 game（games/<id>）；neg_list(kind="games")
 neg_session_open(seed?, bot?) → sessionId   neg_session_step(ticks)   neg_session_input(buttons?, axes?, pointers?)

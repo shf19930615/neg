@@ -109,7 +109,7 @@ corepack pnpm neg visual-diff --demo <id> --update
 2. **首尾包络归零**：attack 从 0 起、release 归零 → 回绕无跳变
 3. **探针兜底**：`loopSeamJump < 0.1` 不过就不落盘
 
-配方可调（`params`）：`bpm`、`chords`（频率三元组数组，默认 I-V-vi-IV）。混音后 `normalizeAudio(…, 0.7)`：方波 / 三角波波峰因数低，归一到 0.8 会超出 bgm 的 rmsDb 上限。
+配方可调（`params`）：`bpm`（会吸附到"每和弦整数拍"，任何 bpm 都无缝）、`chords`（频率三元组数组，默认 I-V-vi-IV）。混音后 `normalizeAudio(…, 0.7)`：方波 / 三角波波峰因数低，归一到 0.8 会超出 bgm 的 rmsDb 上限。
 
 ## 像素技法（字符画）
 

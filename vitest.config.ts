@@ -13,9 +13,12 @@ export default defineConfig({
       'games/*/test/**/*.test.ts',
     ],
     server: { deps: { external: [/^@neg\//] } },
-    // 每个重量级测试（human-input / stress / ship / screenshot）各起一套 vite + Chromium：worker 数不设上限时
-    // 16 核机器上十几个 Chromium 同时跑 → vitest-worker 的 onTaskUpdate RPC 超时（用例全绿却报 unhandled error）
-    maxWorkers: 6,
+    // "Timeout calling onTaskUpdate"（用例全绿却报 unhandled error、退出码 1）= worker 的事件循环被卡住 ≥ 60 s，
+    // 期间收不到主进程对 RPC 的回执。两个来源，都要堵：
+    //   1. 每个重量级测试（human-input / stress / ship / screenshot）各起一套 vite + Chromium：worker 数不设上限时十几个 Chromium 同时跑；
+    //   2. 测试里用 spawnSync / execFileSync 跑 CLI（一次几十秒）—— 已全部改成异步 execFile（assets.test / tools.test），新测试不要再写同步子进程。
+    // 机器被占用 / 降频（1.4 GHz）时 6 个 worker 仍会超时 → 2 个：全量 vitest 3–5 分钟，换"用例全绿时退出码一定是 0"
+    maxWorkers: 2,
     environment: 'node',
     testTimeout: 60_000,
     hookTimeout: 60_000,

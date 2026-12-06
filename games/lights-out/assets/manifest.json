@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "seed": 11,
+  "sampleRate": 22050,
+  "images": [
+    {
+      "key": "bulb_on",
+      "file": "bulb_on.png",
+      "generator": "bulb",
+      "source": "generated",
+      "hash": "97bc8a25",
+      "bytes": 299,
+      "w": 32,
+      "h": 32,
+      "frames": 1
+    },
+    {
+      "key": "bulb_off",
+      "file": "bulb_off.png",
+      "generator": "bulb",
+      "source": "generated",
+      "hash": "d1ea0a15",
+      "bytes": 264,
+      "w": 32,
+      "h": 32,
+      "frames": 1
+    },
+    {
+      "key": "star_on",
+      "file": "star_on.png",
+      "generator": "star",
+      "source": "generated",
+      "hash": "bffd2cd5",
+      "bytes": 177,
+      "w": 16,
+      "h": 16,
+      "frames": 1
+    },
+    {
+      "key": "star_off",
+      "file": "star_off.png",
+      "generator": "star",
+      "source": "generated",
+      "hash": "5900fbfd",
+      "bytes": 177,
+      "w": 16,
+      "h": 16,
+      "frames": 1
+    }
+  ],
+  "audio": [
+    {
+      "key": "flip",
+      "file": "flip.wav",
+      "generator": "flip",
+      "source": "generated",
+      "hash": "66a4c3e7",
+      "bytes": 4014,
+      "seconds": 0.09,
+      "loop": false
+    },
+    {
+      "key": "undo",
+      "file": "undo.wav",
+      "generator": "undo",
+      "source": "generated",
+      "hash": "a200e94c",
+      "bytes": 5336,
+      "seconds": 0.12,
+      "loop": false
+    },
+    {
+      "key": "win",
+      "file": "win.wav",
+      "generator": "win",
+      "source": "generated",
+      "hash": "4b79ceff",
+      "bytes": 22094,
+      "seconds": 0.5,
+      "loop": false
+    },
+    {
+      "key": "theme",
+      "file": "theme.wav",
+      "generator": "bgm",
+      "source": "generated",
+      "hash": "c0fd3701",
+      "bytes": 176444,
+      "seconds": 4,
+      "loop": true
+    }
+  ]
+}

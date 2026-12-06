@@ -330,6 +330,42 @@ describe('hash / snapshot / save', () => {
     expect(w.spawn(Position())).toBe(w.ids()[w.ids().length - 1]!) // nextId 从快照续起
   })
 
+  it('组件里的 -0（Math.round(-0.4) 这类）：snapshot / save 往返后哈希不变（曾 restore 后 -0 变 0 → 哈希对不上；T3 climb-peak）', () => {
+    const w = createWorld(scene(), { seed: 3 })
+    const id = w.spawn(Position({ x: 1, y: 2 }))
+    w.get(id, Position)!.x = Math.round(-0.4) // -0
+    expect(Object.is(w.get(id, Position)!.x, -0)).toBe(true)
+    const h = w.hash()
+    const snap = w.snapshot()
+    w.restore(snap)
+    expect(w.hash()).toBe(h)
+    const saved = w.save()
+    w.load(saved)
+    expect(w.hash()).toBe(h)
+  })
+
+  it('同一快照可以 restore 多次：组件数据必须克隆（曾引用快照里的对象 → 第二次分支拿到第一条分支改过的状态）', () => {
+    const w = createWorld(scene(), { seed: 3 })
+    w.step(3)
+    const snap = w.snapshot()
+    const h = w.hash()
+    const snapData = snap.stores['Position']![0]![1] as { x: number }
+    const x0 = snapData.x
+    // 第一条分支：走 20 tick 再回来
+    w.step(20)
+    w.restore(snap)
+    expect(w.hash()).toBe(h)
+    expect(snapData.x, '快照里的组件数据不被运行中的世界污染').toBe(x0)
+    // 第二条分支：也要从同一个快照出发（曾经：第一次 restore 后的 step 改了快照本身 → 第二次 restore 哈希不同）
+    w.step(7)
+    w.restore(snap)
+    expect(w.hash()).toBe(h)
+    const live = w.get(w.ids()[0]!, Position)!
+    expect(live).not.toBe(snapData) // 活对象与快照对象不是同一个引用
+    live.x += 100
+    expect(snapData.x).toBe(x0)
+  })
+
   it('restore 后继续跑与不中断的运行逐 tick 一致（分支调试的基础）', () => {
     const w = createWorld(scene(), { seed: 9 })
     const reference = createWorld(scene(), { seed: 9 })

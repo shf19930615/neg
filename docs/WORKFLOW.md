@@ -80,11 +80,11 @@ corepack pnpm neg validate --demo <id>
 
 `/ship` 清单：check / probe / coverage / visual-diff / validate / **stress** / **ship** / MCP 冒烟 / 文档同步 / 提交信息格式 / 不提交的产物。
 
-**T4 性能**：`neg stress --all`（demos 声明了 `stress` 标准参数的）/ `neg stress --games --demo <id>`：帧时间 p95 / p99、卡顿帧、soak（GC 后堆 + 场景树）必须在预算内。新游戏要在 `demo.stress` 写负载倍率与预算（SwiftShader 上界）。
+**T4 性能**：`neg stress --all`（demos 声明了 `stress` 标准参数的）/ `neg stress --games --demo <id>`：**每帧成本**（固定步进 + 同步 + 软件光栅化）p50 ≤ 8 / p95 ≤ 17 ms、成本 > 40 ms 的帧数、soak（GC 后堆 + 场景树）必须在预算内。输出的**帧节奏**（rAF 间隔）先对照同一行里的"环境基线"：无头软件合成下空画布也只有 30 fps，节奏不是游戏的问题，也不是 60 fps 的证据（真机帧率看 T5 的真机清单）。新游戏在 `demo.stress` 写负载倍率（预算通常用引擎默认，只在池化的场景树增长上放宽 `maxNodeGrowth`）。
 
 **T5 发布**：`neg ship --all` / `neg ship --games`：生产构建、每个入口首屏字节 ≤ 预算、构建产物在 Chromium 里 0 错误、与无头哈希对照；输出的**真机清单**（触屏 / 音频解锁 / 存档 / 横竖屏 / 真机帧率 / 弱网）只能由人在目标设备上确认 —— 这是"适合做游戏"的最后一关。
 
-**做游戏**：`pnpm new <name> "<title>"` → games/<name>（脚手架自带指南 / probes / constraints / forge / FRICTION.md）→ 按 design → build → playtest → balance → review → ship 走，**不改引擎源码**；每次不得不改 / 别扭记进 FRICTION.md —— 那是引擎适合度的真实分数（`docs/FITNESS.md`）。
+**做游戏**：`pnpm new <name> "<title>"` → games/<name>（脚手架自带指南 / probes / constraints / forge / FRICTION.md）→ 按 design → build → playtest → balance → review → ship 走，**不改引擎源码**；每次不得不改 / 别扭**当场**记进 FRICTION.md（不要留到最后写：climb-peak 的会话中断，记录全丢），README 在第一次可玩时就写 —— 那是引擎适合度的真实分数（`docs/FITNESS.md`）。
 
 ## 附：命令速查
 
@@ -100,7 +100,7 @@ corepack pnpm neg validate --demo <id>
 | 截图（含健康检查：JS 错误 / 空白 / 绘制预算） | `corepack pnpm neg screenshot --demo <id>` → `corepack pnpm neg visual-diff --demo <id> [--update]` |
 | 资产锻造 | `corepack pnpm neg assets gen --demo <id> --pretty`（探针 / 预算先于目检；目检图在 reports/assets/<id>/）→ `neg assets check --demo <id>` |
 | 换人做资源 | `corepack pnpm neg assets brief --demo <id>`（交付合同）→ `neg assets import raw/<key>.png --as <key> --license <许可>` → `neg assets gen` → `neg assets check` |
-| 性能门禁（T4） | `corepack pnpm neg stress --all` / `neg stress --games --demo <id> --soak 30`：p95 / p99 帧时间、卡顿帧、soak 内存与场景树 |
+| 性能门禁（T4） | `corepack pnpm neg stress --all` / `neg stress --games --demo <id> --soak 30`：每帧成本 p50 / p95 / p99、超预算帧、帧节奏（对照环境基线）、soak 内存与场景树 |
 | 发布门禁（T5） | `corepack pnpm neg ship --all` / `neg ship --games`：生产构建 + 首屏字节 + 构建产物冒烟 + 真机清单 |
 | 新建游戏 | `corepack pnpm new <name> "<标题>"` → `neg dev --games`（5174） |
 | 文本化调试器 | MCP：`neg_session_open → input → step → snapshot → step → restore → inspect` |

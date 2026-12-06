@@ -1,0 +1,81 @@
+# 资产规格（neg assets gen --game climb-peak）：像素图来自 forge.ts 的字符画生成器，音效走内置配方 + 自定义 jingle
+# 产物：assets/<file>（PNG / WAV，提交进仓库）+ assets/manifest.json（哈希清单）；联系表 / 波形图在 reports/assets/climb-peak/
+version: 1
+seed: 11
+sampleRate: 22050
+images:
+  - key: hero                 # 攀登者：idle 2 帧 + walk 4 帧 + jump 1 + fall 1（16×24，横排精灵表）
+    file: hero.png
+    generator: hero
+    w: 16
+    h: 24
+    frames: 8
+    labels: [idle, idle, walk, walk, walk, walk, jump, fall]
+    keepFrames: 2             # 延续门禁：idle 两帧锁定（给角色追加动作时旧帧不许动）
+    params: { hat: 0xdc2626, hatDark: 0x991b1b, skin: 0xfcd9a8, eye: 0x1f2937, jacket: 0x2563eb, jacketDark: 0x1e40af, pack: 0xd97706, packDark: 0xb45309, boots: 0x374151 }
+    budget: { paletteMax: 10 }
+  - key: enemy                # 巡行的甲虫：walk 2 帧 + 被踩扁 1 帧（16×12）
+    file: enemy.png
+    generator: enemy
+    w: 16
+    h: 12
+    frames: 3
+    labels: [walk, walk, squash]
+    budget: { paletteMax: 8 }
+  - key: coin                 # 金币 4 帧旋转（12×12）
+    file: coin.png
+    generator: coin
+    w: 12
+    h: 12
+    frames: 4
+    labels: [spin, spin, spin, spin]
+    budget: { paletteMax: 6 }
+  - key: flag                 # 终点旗帜 2 帧飘动（16×32）
+    file: flag.png
+    generator: flag
+    w: 16
+    h: 32
+    frames: 2
+    labels: [wave, wave]
+    budget: { paletteMax: 10 }
+  - key: deco                 # 装饰 6 帧：云 / 灌木 / 花 / 草丛 / 石头 / 木牌（16×16）
+    file: deco.png
+    generator: deco
+    w: 16
+    h: 16
+    frames: 6
+    labels: [cloud, bush, flower, tuft, rock, sign]
+    budget: { paletteMax: 16 }
+  - key: mountain             # 远山剪影（96×40，程序生成的双峰 + 雪顶）
+    file: mountain.png
+    generator: mountain
+    w: 96
+    h: 40
+    budget: { paletteMax: 8 }
+  - key: heart                # HUD 命图标（8×8）
+    file: heart.png
+    generator: heart
+    w: 8
+    h: 8
+    budget: { paletteMax: 4 }
+  - key: terrain              # 地形瓦片 5 帧：草顶 / 泥土 / 石头 / 雪顶 / 木板（16×16）—— 每个实心格一个精灵，不用 TileLayer（见 FRICTION.md）
+    file: terrain.png
+    generator: terrain
+    w: 16
+    h: 16
+    frames: 5
+    labels: [grass, dirt, stone, snow, plank]
+    budget: { alphaMin: 0, paletteMax: 16 }   # 铺满型瓦片：显式声明不要求透明
+audio:
+  - { key: jump, file: jump.wav, generator: jump, seconds: 0.15 }         # 内置：方波 300→900 Hz
+  - { key: pickup, file: pickup.wav, generator: pickup, seconds: 0.2 }    # 内置：正弦双音 880→1320（音效 key 不能与图片 coin 同名：forge 的 key 命名空间是共享的）
+  - { key: hurt, file: hurt.wav, generator: hurt, seconds: 0.25 }         # 内置：锯齿 200→80 Hz
+  - { key: stomp, file: stomp.wav, generator: stomp, seconds: 0.12 }     # 自定义：方波 500→120 Hz 短促
+  - { key: die, file: die.wav, generator: die, seconds: 0.5 }             # 自定义：下滑 jingle
+  - { key: win, file: win.wav, generator: win, seconds: 1.1 }             # 自定义：C E G C 上行号角
+  - key: theme
+    file: theme.wav
+    generator: bgm                                                        # 内置 chiptune，频率吸附 → 无缝循环
+    seconds: 4
+    loop: true
+    budget: { maxBytes: 200000 }

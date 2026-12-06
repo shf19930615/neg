@@ -175,8 +175,9 @@ export const demo: DemoDef = {
       },
     ],
   },
-  // T4 压力标准参数（neg stress）：×20 = 200 个球碰撞；SwiftShader 下 60 fps（圆改为共享纹理精灵后；曾 30 fps，2026-12-06）
-  stress: { level: 20, seconds: 10, soak: 30, budget: { maxP95Ms: 34, maxP99Ms: 50 } },
+  // T4 压力标准参数（neg stress）：×20 = 200 个球碰撞；每帧成本 p50 1.3 / p95 2.2 ms（固定步进 + 同步 + 软件光栅化，2026-12-06；机器被占用时 5.0 / 7.7）。
+  // 帧节奏（rAF 间隔）跟环境基线走（空画布 33 ms 的机器上这里也是 33 ms），门禁看的是每帧成本；预算用引擎默认
+  stress: { level: 20, seconds: 10, soak: 30 },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 180, seed: 1 },
 }

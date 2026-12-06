@@ -1,0 +1,44 @@
+# 资产规格（neg assets gen --game lights-out）：灯泡亮 / 灭、星星亮 / 灰 来自 forge.ts 的像素画生成器，颜色只在 params 里
+version: 1
+seed: 11
+sampleRate: 22050
+images:
+  - key: bulb_on
+    file: bulb_on.png
+    generator: bulb
+    w: 32
+    h: 32
+    params: { lit: true, glass: 0xfff3b0, highlight: 0xffffff, glow: 0xfbbf24, metal: 0x94a3b8, metalDark: 0x475569, tip: 0x64748b }
+    budget: { paletteMax: 8 }
+  - key: bulb_off
+    file: bulb_off.png
+    generator: bulb
+    w: 32
+    h: 32
+    params: { lit: false, glass: 0x64748b, highlight: 0x94a3b8, glow: 0x334155, metal: 0x94a3b8, metalDark: 0x475569, tip: 0x64748b }
+    budget: { paletteMax: 8 }
+  - key: star_on
+    file: star_on.png
+    generator: star
+    w: 16
+    h: 16
+    params: { fill: 0xfbbf24, shade: 0xd97706, edge: 0x78350f }
+    budget: { paletteMax: 6 }
+  - key: star_off
+    file: star_off.png
+    generator: star
+    w: 16
+    h: 16
+    params: { fill: 0x475569, shade: 0x334155, edge: 0x1e293b }
+    budget: { paletteMax: 6 }
+audio:
+  - { key: flip, file: flip.wav, generator: flip, seconds: 0.09 }     # 三角波 660 → 990 Hz 上滑
+  - { key: undo, file: undo.wav, generator: undo, seconds: 0.12 }     # 方波 520 → 260 Hz 下滑
+  - { key: win, file: win.wav, generator: win, seconds: 0.5 }         # C5-E5-G5-C6 琶音
+  - key: theme                                                        # chiptune BGM：频率吸附 → 无缝循环；bgm 预算
+    file: theme.wav
+    generator: bgm
+    seconds: 4
+    loop: true
+    params: { bpm: 60 }
+    budget: { maxBytes: 200000 }

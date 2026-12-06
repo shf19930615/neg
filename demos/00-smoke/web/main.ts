@@ -40,9 +40,11 @@ const shell: Shell = mountDemo(demo, view as VisualRegistry, {
     hudFrames.push((now - hudLast) / 1000)
     hudLast = now
     const gamePerf: PerfStatsLike = game.perf()
+    const gameWork: PerfStatsLike = game.work()
     const recent: PerfStats = hudFrames.stats()
     return [
       ['frame p50/p95', `${gamePerf.p50.toFixed(1)} / ${gamePerf.p95.toFixed(1)} ms · 掉帧 ${gamePerf.over16}（壳窗口 ${recent.samples} 帧 p95 ${recent.p95.toFixed(1)}）`],
+      ['work p50/p95', `${gameWork.p50.toFixed(2)} / ${gameWork.p95.toFixed(2)} ms · 超 17 ms ${gameWork.over16}（每帧主线程成本：与节奏分开看）`],
       ['rect.rotation', round3(rect?.rotation ?? 0)],
       ['rectX', Number(world.blackboard.get('rectX') ?? 0)],
       ['speed', `${t.rect.speed}${world.input.axes.x > 0 ? ' ×2' : ''}`],

@@ -98,7 +98,7 @@ export const probes: Probe<S>[] = [
     expect: (_s, t) => {
       t.eq(stableStringify({ b: 1, a: [2, 3] }), '{"a":[2,3],"b":1}', 'stableStringify 键排序')
       t.eq(stableStringify(NaN), 'NaN', 'NaN 保留')
-      t.eq(stableStringify(-0), '-0', '-0 保留')
+      t.eq(stableStringify(-0), '0', '-0 = 0（哈希域是 JSON 可往返的纯数据：快照走 JSON，restore 后 -0 会变 0）')
       t.eq(hashString64('abc'), hashString64('abc'), 'hashString64 稳定')
       t.truthy(hashString64('abc') !== hashString64('ABC'), 'hashString64 区分大小写')
       t.eq(new HashState().update(12).update(3).digest() !== new HashState().update(1).update(23).digest(), true, 'HashState 顺序敏感')

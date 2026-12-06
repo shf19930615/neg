@@ -50,6 +50,25 @@ describe('yaml', () => {
 })
 
 describe('negContent vite plugin', () => {
+  it('handleHotUpdate：广播带 project（文件所属的项目目录）—— 多页面共享 dev server 时壳才能只收自己的', () => {
+    const root = mkdtempSync(join(tmpdir(), 'neg-content-'))
+    for (const g of ['lights-out', 'swarm-arena']) {
+      mkdirSync(join(root, g, 'data'), { recursive: true })
+      writeFileSync(join(root, g, 'data', 'tuning.yaml'), 'speed: 3\nhp: 1\n')
+    }
+    const plugin = negContent({ schemas })
+    const hooks = plugin as unknown as { configResolved(c: unknown): void; handleHotUpdate(ctx: unknown): unknown }
+    hooks.configResolved({ root })
+    const sent: Array<{ event: string; data: Record<string, unknown> }> = []
+    const server = { ws: { send: (m: { event: string; data: Record<string, unknown> }) => sent.push(m) } }
+    expect(hooks.handleHotUpdate({ file: join(root, 'lights-out', 'data', 'tuning.yaml'), server })).toEqual([])
+    expect(sent).toEqual([{ type: 'custom', event: 'neg:content', data: { key: 'tuning', value: { speed: 3, hp: 1 }, project: 'lights-out' } }])
+    writeFileSync(join(root, 'swarm-arena', 'data', 'tuning.yaml'), 'speed: 0\nhp: 1\n')
+    hooks.handleHotUpdate({ file: join(root, 'swarm-arena', 'data', 'tuning.yaml'), server })
+    expect(sent[1]).toMatchObject({ event: 'neg:content-error', data: { key: 'tuning', project: 'swarm-arena' } }) // speed 必须 > 0
+    expect(hooks.handleHotUpdate({ file: join(root, 'x.ts'), server })).toBeUndefined()
+  })
+
   it('transform 把 yaml 编译为已校验的 JSON；校验失败抛错；非 yaml 原样放行', async () => {
     const plugin = negContent({ schemas, dataDir: 'data' })
     const config: Record<string, unknown> = { root: '/game/demo' }

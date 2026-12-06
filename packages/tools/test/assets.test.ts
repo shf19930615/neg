@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join as pjoin } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -21,11 +21,23 @@ const DEMO = join(ROOT, 'demos', '15-assets')
 const FIXTURE = join(HERE, 'fixtures', 'forge-fixture')
 const hasDist = existsSync(CLI)
 
-const cli = (args: string[]): { code: number; json: unknown; stderr: string } => {
-  const r = spawnSync(process.execPath, [CLI, '--root', ROOT, ...args], { encoding: 'utf8', cwd: ROOT })
+/**
+ * 跑 CLI。必须异步：spawnSync 会把 vitest worker 的事件循环卡住几十秒（CLI 冷启动 + forge），
+ * 期间 worker 收不到主进程对 onTaskUpdate 的回执 → vitest 报 "Timeout calling onTaskUpdate"（用例全绿却退出码 1）。
+ */
+const runCli = (args: string[]): Promise<{ code: number; stdout: string; stderr: string }> =>
+  new Promise((resolve) => {
+    execFile(process.execPath, [CLI, '--root', ROOT, ...args], { encoding: 'utf8', cwd: ROOT, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+      const code: unknown = err ? (err as { code?: unknown }).code : 0
+      resolve({ code: typeof code === 'number' ? code : 1, stdout: stdout ?? '', stderr: stderr ?? '' }) // 被信号杀死 / 起不来都按失败算
+    })
+  })
+
+const cli = async (args: string[]): Promise<{ code: number; json: unknown; stderr: string }> => {
+  const r = await runCli(args)
   if (process.env['NEG_CLI_DEBUG']) console.error(r.stderr)
-  const line = (r.stdout ?? '').split('\n').find((l) => l.trim().startsWith('{'))
-  return { code: r.status ?? -1, json: line ? JSON.parse(line) : null, stderr: r.stderr ?? '' }
+  const line = r.stdout.split('\n').find((l) => l.trim().startsWith('{'))
+  return { code: r.code, json: line ? JSON.parse(line) : null, stderr: r.stderr }
 }
 
 const FIXTURES = join(HERE, 'fixtures')
@@ -190,19 +202,19 @@ describe.skipIf(!hasDist)('neg assets', () => {
     try {
       const src = pjoin(dir, 'art.png')
       writeFileSync(src, encodePng(logoSource()))
-      const bad = cli(['assets', 'import', src, '--project', dir])
+      const bad = await cli(['assets', 'import', src, '--project', dir])
       expect([bad.code, bad.json]).toEqual([1, null])
-      const noLicense = cli(['assets', 'import', src, '--project', dir, '--as', 'art'])
+      const noLicense = await cli(['assets', 'import', src, '--project', dir, '--as', 'art'])
       expect(noLicense.code).toBe(1)
-      const ok = cli(['assets', 'import', src, '--project', dir, '--as', 'art', '--w', '4', '--h', '4', '--quantize', '4', '--key', '0xff00ff', '--trim', '--license', 'CC0', '--author', '某人'])
+      const ok = await cli(['assets', 'import', src, '--project', dir, '--as', 'art', '--w', '4', '--h', '4', '--quantize', '4', '--key', '0xff00ff', '--trim', '--license', 'CC0', '--author', '某人'])
       expect([ok.code, (ok.json as { replaced: boolean; kind: string }).replaced, (ok.json as { kind: string }).kind]).toEqual([0, false, 'image'])
       expect(existsSync(pjoin(dir, 'raw', 'art.png'))).toBe(true)
       expect(readFileSync(pjoin(dir, 'data', 'forge.yaml'), 'utf8')).toContain('外部文件')
       // art 没声明 budget：抠完底色后 alphaRatio 0 < 默认 0.1 → 合同照样写出但退出码 1（问题要在 gen 前解决）
-      const brief = cli(['assets', 'brief', '--project', dir, '--out', pjoin(dir, 'brief')])
+      const brief = await cli(['assets', 'brief', '--project', dir, '--out', pjoin(dir, 'brief')])
       expect([brief.code, (brief.json as { issues: string[] }).issues]).toEqual([1, ['art: alphaRatio 0.000 < 0.1（几乎铺满：瓦片 / 背景请声明 budget.alphaMin: 0）']])
       expect(readdirSync(pjoin(dir, 'brief')).sort()).toEqual(['README.md', 'art.md', 'art.reference.png', 'logo.md', 'logo.reference.png'])
-      const pretty = spawnSync(process.execPath, [CLI, '--root', ROOT, 'assets', 'brief', '--project', dir, '--out', pjoin(dir, 'brief2'), '--pretty'], { encoding: 'utf8', cwd: ROOT })
+      const pretty = await runCli(['assets', 'brief', '--project', dir, '--out', pjoin(dir, 'brief2'), '--pretty'])
       expect(pretty.stdout).toContain('→ ')
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -242,32 +254,32 @@ describe.skipIf(!hasDist)('neg assets', () => {
     const out = mkdtempSync(join(tmpdir(), 'neg-assets-cli-'))
     const outDir = join(out, 'a')
     const reviewDir = join(out, 'r')
-    const gen = cli(['assets', 'gen', '--demo', '15-assets', '--out', outDir, '--review-dir', reviewDir])
+    const gen = await cli(['assets', 'gen', '--demo', '15-assets', '--out', outDir, '--review-dir', reviewDir])
     expect(gen.code).toBe(0)
     const g = gen.json as { ok: boolean; written: string[]; review: string[]; assets: Array<{ key: string; issues: string[]; hash: string }> }
     expect([g.ok, g.written.length, g.review.length]).toEqual([true, 8, 7])
     expect(g.assets.map((a) => a.key)).toEqual(['hero', 'tiles', 'bg', 'jump', 'pickup', 'explosion', 'theme'])
     expect(g.assets.every((a) => a.issues.length === 0)).toBe(true)
-    const check = cli(['assets', 'check', '--demo', '15-assets', '--out', outDir])
+    const check = await cli(['assets', 'check', '--demo', '15-assets', '--out', outDir])
     expect([check.code, (check.json as { ok: boolean }).ok]).toEqual([0, true])
     // 篡改 → 退出码 1 + 问题
     const theme = readFileSync(join(outDir, 'theme.wav'))
     theme[100] = (theme[100]! + 1) & 0xff
     writeFileSync(join(outDir, 'theme.wav'), theme)
-    const bad = cli(['assets', 'check', '--demo', '15-assets', '--out', outDir])
+    const bad = await cli(['assets', 'check', '--demo', '15-assets', '--out', outDir])
     expect(bad.code).toBe(1)
     expect((bad.json as { issues: string[] }).issues.some((x) => x.startsWith('theme:'))).toBe(true)
     // 预算失败（夹具的 forge.yaml 故意不过）：gen 退出码 1、一个文件都不写；check 没清单也红
-    const fail = cli(['assets', 'gen', '--project', FIXTURE, '--out', join(out, 'never'), '--no-review'])
+    const fail = await cli(['assets', 'gen', '--project', FIXTURE, '--out', join(out, 'never'), '--no-review'])
     expect([fail.code, (fail.json as { written: unknown[] }).written]).toEqual([1, []])
     expect((fail.json as { issues: string[] }).issues).toEqual(['bad: paletteSize 4 > 2'])
-    const noManifest = cli(['assets', 'check', '--project', FIXTURE, '--out', join(out, 'never')])
+    const noManifest = await cli(['assets', 'check', '--project', FIXTURE, '--out', join(out, 'never')])
     expect([noManifest.code, (noManifest.json as { issues: string[] }).issues[0]]).toEqual([1, expect.stringContaining('先跑 neg assets gen')])
     expect(existsSync(join(out, 'never'))).toBe(false)
     // --pretty 人类可读；非法 action
-    const pretty = spawnSync(process.execPath, [CLI, '--root', ROOT, 'assets', 'check', '--demo', '15-assets', '--pretty'], { encoding: 'utf8', cwd: ROOT })
+    const pretty = await runCli(['assets', 'check', '--demo', '15-assets', '--pretty'])
     expect(pretty.stdout).toContain('7 个文件 ↔ 清单 一致')
-    expect(cli(['assets', 'nope', '--demo', '15-assets']).code).not.toBe(0)
+    expect((await cli(['assets', 'nope', '--demo', '15-assets'])).code).not.toBe(0)
     expect(existsSync(join(reviewDir, 'hero.contact.png'))).toBe(true)
   })
 })

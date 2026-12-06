@@ -246,7 +246,7 @@ import { z } from 'zod'
 import type { SchemaMap } from '@neg/content'
 
 const PosInt = z.number().int().positive()
-const Key = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/)
+const Key = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, '资产 key：小写字母 / 数字 / _ / -（例如 bulb_on）')
 
 export const Tuning = z.object({
   view: z.object({ w: z.number().positive(), h: z.number().positive() }),

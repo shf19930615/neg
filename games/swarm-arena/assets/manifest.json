@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "seed": 11,
+  "sampleRate": 22050,
+  "images": [
+    {
+      "key": "player",
+      "file": "player.png",
+      "generator": "player",
+      "source": "generated",
+      "hash": "2f6d571d",
+      "bytes": 229,
+      "w": 18,
+      "h": 18,
+      "frames": 1
+    },
+    {
+      "key": "grunt",
+      "file": "grunt.png",
+      "generator": "bug",
+      "source": "generated",
+      "hash": "29b0c2ec",
+      "bytes": 190,
+      "w": 14,
+      "h": 14,
+      "frames": 1
+    },
+    {
+      "key": "brute",
+      "file": "brute.png",
+      "generator": "bug",
+      "source": "generated",
+      "hash": "c9f09479",
+      "bytes": 261,
+      "w": 22,
+      "h": 22,
+      "frames": 1
+    },
+    {
+      "key": "dart",
+      "file": "dart.png",
+      "generator": "dart",
+      "source": "generated",
+      "hash": "563423b1",
+      "bytes": 177,
+      "w": 12,
+      "h": 12,
+      "frames": 1
+    },
+    {
+      "key": "bullet",
+      "file": "bullet.png",
+      "generator": "bullet",
+      "source": "generated",
+      "hash": "561b8edd",
+      "bytes": 112,
+      "w": 12,
+      "h": 6,
+      "frames": 1
+    },
+    {
+      "key": "pickup-heal",
+      "file": "pickup-heal.png",
+      "generator": "pickup",
+      "source": "generated",
+      "hash": "e0def0d5",
+      "bytes": 154,
+      "w": 12,
+      "h": 12,
+      "frames": 1
+    },
+    {
+      "key": "pickup-spread",
+      "file": "pickup-spread.png",
+      "generator": "pickup",
+      "source": "generated",
+      "hash": "ddfddb45",
+      "bytes": 154,
+      "w": 12,
+      "h": 12,
+      "frames": 1
+    },
+    {
+      "key": "pickup-rapid",
+      "file": "pickup-rapid.png",
+      "generator": "pickup",
+      "source": "generated",
+      "hash": "de49f515",
+      "bytes": 157,
+      "w": 12,
+      "h": 12,
+      "frames": 1
+    },
+    {
+      "key": "floor",
+      "file": "floor.png",
+      "generator": "floor",
+      "source": "generated",
+      "hash": "4553db90",
+      "bytes": 2328,
+      "w": 120,
+      "h": 120,
+      "frames": 1
+    }
+  ],
+  "audio": [
+    {
+      "key": "shoot",
+      "file": "shoot.wav",
+      "generator": "shoot",
+      "source": "generated",
+      "hash": "b241cf9f",
+      "bytes": 3132,
+      "seconds": 0.07,
+      "loop": false
+    },
+    {
+      "key": "hit",
+      "file": "hit.wav",
+      "generator": "hit",
+      "source": "generated",
+      "hash": "bbe98fc2",
+      "bytes": 2250,
+      "seconds": 0.05,
+      "loop": false
+    },
+    {
+      "key": "explode",
+      "file": "explode.wav",
+      "generator": "explosion",
+      "source": "generated",
+      "hash": "bd56cc2d",
+      "bytes": 13274,
+      "seconds": 0.3,
+      "loop": false
+    },
+    {
+      "key": "hurt",
+      "file": "hurt.wav",
+      "generator": "hurt",
+      "source": "generated",
+      "hash": "74792836",
+      "bytes": 11070,
+      "seconds": 0.25,
+      "loop": false
+    },
+    {
+      "key": "powerup",
+      "file": "powerup.wav",
+      "generator": "pickup",
+      "source": "generated",
+      "hash": "39eef3d1",
+      "bytes": 8864,
+      "seconds": 0.2,
+      "loop": false
+    },
+    {
+      "key": "gameover",
+      "file": "gameover.wav",
+      "generator": "gameover",
+      "source": "generated",
+      "hash": "205ecd31",
+      "bytes": 39734,
+      "seconds": 0.9,
+      "loop": false
+    },
+    {
+      "key": "theme",
+      "file": "theme.wav",
+      "generator": "bgm",
+      "source": "generated",
+      "hash": "0625f499",
+      "bytes": 264644,
+      "seconds": 6,
+      "loop": true
+    }
+  ]
+}

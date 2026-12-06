@@ -35,8 +35,13 @@ export class FrameTimes {
 
   /** 记录一帧（秒）。dt ≤ 0（首帧 / 时钟回拨）不计 */
   push(dtSeconds: number): void {
-    if (!(dtSeconds > 0)) return
-    this.buf[this.i] = dtSeconds * 1000
+    this.pushMs(dtSeconds * 1000)
+  }
+
+  /** 直接记毫秒（startGame 的每帧主线程耗时用 Platform.now() 量，单位本来就是 ms）；≤ 0 不计 */
+  pushMs(ms: number): void {
+    if (!(ms > 0)) return
+    this.buf[this.i] = ms
     this.i = (this.i + 1) % this.capacity
     if (this.n < this.capacity) this.n++
   }

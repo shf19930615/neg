@@ -1,0 +1,24 @@
+# Swarm Arena 数值（平衡只改这里；schema 在 content.ts）
+view: { w: 480, h: 360 }
+player: { x: 240, y: 180, speed: 170, radius: 7, hp: 3, invulnTicks: 60 }
+bullet: { speed: 420, radius: 3, cooldown: 8, spreadAngle: 0.22, spreadTicks: 600, rapidTicks: 600, rapidDivisor: 2, margin: 16, offset: 10 }
+aim: { defaultAngle: 0, autoAimRange: 2000, lead: 1 }   # 没有指针 / 鼠标：瞄准最近的敌人并按其速度预判提前量；都没有就朝 +x
+waves: { firstTick: 60, every: 600, countBase: 16, countPerWave: 6, maxAlive: 240, clusterSize: 4, clusterJitter: 0.08, edge: 16, speedPerWave: 3, stressMinEvery: 60 }
+enemies:
+  grunt: { hp: 1, speed: 62, radius: 7, score: 10, weight: 1.0, wobble: 16, wobbleFreq: 0.11, damage: 1, fromWave: 1 }
+  brute: { hp: 3, speed: 38, radius: 11, score: 30, weight: 0.35, wobble: 5, wobbleFreq: 0.05, damage: 1, fromWave: 3 }
+  dart:  { hp: 1, speed: 125, radius: 5, score: 20, weight: 0.4, wobble: 70, wobbleFreq: 0.21, damage: 1, fromWave: 2 }
+separation: { radius: 18, force: 110, every: 2 }      # 敌人互不碰撞：靠转向力推开（走引擎 SpatialHash；每 2 tick 重算一次推力 = 一半的查询 / 分配）
+pickups: { firstTick: 900, every: 900, lifetime: 600, radius: 8, maxAlive: 2, edge: 40, blinkTicks: 120, heal: 1, order: [heal, spread, rapid], bobAmp: 2, bobFreq: 0.1, blinkDivisor: 6 }
+combo: { window: 150, tiers: [10, 25, 50] }         # 2.5 s 内连杀：10 连 ×2、25 连 ×3、50 连 ×4
+fx: { flashTicks: 8, hitScaleTicks: 10, hitScale: 0.25, shakeAmount: 5, shakeSmall: 2, killParticles: 14, hurtParticles: 24, pulseAmp: 0.08, pulseFreq: 0.15, blinkDivisor: 4, blinkScale: 0.7 }
+stress: { invulnerable: true, maxAlive: 480, spread: true }   # neg stress（?stress=L）：玩家无敌撑满测量窗口；在场敌人封顶 480（稳态，soak 才能查泄漏）；子弹三向
+sfx: { explodeEvery: 6 }                            # 爆炸音效最短间隔
+floor: { tile: 120 }                                # 地板块边长（fallback；实际取 forge 的 floor 图宽）
+ui:
+  panel: { x: 140, y: 90, w: 200, h: 160 }          # 结算面板（居中）
+  button: { x: 190, y: 210, w: 100, h: 28 }         # 重开按钮
+  comboBar: { x: 12, y: 58, w: 100, h: 5, minScale: 0.02, gap: 14 }   # 连击计时条（左上 HUD 下方）
+  hud: { x: 10, y: 16, lineH: 14, size: 11, color: 0xcbd5e1, accent: 0xfbbf24 }
+  over: { lineH: 18, titleSize: 20, size: 11, titleOffset: 24, lineOffset: 52 }
+  musicVolume: 0.5

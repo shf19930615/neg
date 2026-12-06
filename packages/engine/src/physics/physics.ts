@@ -145,15 +145,30 @@ export class CharacterController2D {
     return false
   }
 
-  /** 写回 CharacterState 组件（如果实体有），让状态进哈希 */
+  /** 控制器内部状态的纯数据形态（与 CharacterState 同构；计时器不四舍五入 —— 回填必须逐位一致） */
+  state(): CharacterStateData {
+    return { grounded: this.grounded_, hittingWall: this.hittingWall_, hittingCeiling: this.hittingCeiling_, coyote: this.coyoteTimer, buffer: this.jumpBufferTimer }
+  }
+
+  /** 写回 CharacterState 组件（如果实体有），让状态进哈希。move() 的末尾自动调用 */
   mirror(): void {
     const s = this.world.get(this.entityId, CharacterState)
+    if (s) Object.assign(s, this.state())
+  }
+
+  /**
+   * world.restore() 之后调用：控制器对象不在快照里（闭包），用它自己镜像进 CharacterState（随快照恢复）的状态回填私有计时器，
+   * 回放才能逐 tick 一致。镜像在 move() 末尾刷新 —— 所以 queueJump / tryJump 要放在 move() 之前，否则镜像不反映它们。
+   * 曾没有这个 API：做游戏的只能 `as unknown as { grounded_ }` 写私有字段（T3 climb-peak）。
+   */
+  restore(): void {
+    const s = this.world.get(this.entityId, CharacterState)
     if (!s) return
-    s.grounded = this.grounded_
-    s.hittingWall = this.hittingWall_
-    s.hittingCeiling = this.hittingCeiling_
-    s.coyote = Math.round(this.coyoteTimer * 1e6) / 1e6
-    s.buffer = Math.round(this.jumpBufferTimer * 1e6) / 1e6
+    this.grounded_ = s.grounded
+    this.hittingWall_ = s.hittingWall
+    this.hittingCeiling_ = s.hittingCeiling
+    this.coyoteTimer = s.coyote
+    this.jumpBufferTimer = s.buffer
   }
 
   /** 轴分离扫掠移动；返回本 tick 结果 */

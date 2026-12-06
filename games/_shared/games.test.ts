@@ -22,9 +22,11 @@ function readGuide(dir: string): { shouldSee: string[]; try: Array<{ do: string;
 
 describe('games（用引擎做的游戏）', () => {
   const games = listGames(ROOT)
+  // 每个游戏一条用例、各自 180 s：四个游戏的 probes 合在一条里跑要 50 s+，机器被占用时撞 60 s 默认超时（用例其实全绿）
+  const GATE_TIMEOUT = 180_000
 
-  it('每个游戏都有 guide（≥ 2 应看到 / ≥ 1 试一试，不是占位）与 probes', async () => {
-    for (const g of games) {
+  for (const g of games) {
+    it(`${g.id}: 有 guide（≥ 2 应看到 / ≥ 1 试一试，不是占位）与 probes（两次哈希一致）`, async () => {
       const guide = readGuide(g.dir)
       expect(guide, `${g.id} 没有 demo.guide`).not.toBeNull()
       expect(guide!.shouldSee.length, `${g.id}.guide.shouldSee`).toBeGreaterThanOrEqual(2)
@@ -36,8 +38,8 @@ describe('games（用引擎做的游戏）', () => {
       expect((p.demo?.probes ?? []).length, `${g.id} 没有 probes`).toBeGreaterThan(0)
       const report = runDemoProbes(p.demo!, { data: p.content, components: p.components })
       expect(report.ok, JSON.stringify(report.probes.map((r) => ({ id: r.a.id, errors: r.a.errors, failed: r.a.assertions.filter((x) => !x.ok) })))).toBe(true)
-    }
-  })
+    }, GATE_TIMEOUT)
+  }
 
   for (const g of games.filter((x) => x.hasBots)) {
     it(`${g.id}: 有 bots → design/constraints.ts 存在且约束可证伪`, async () => {
@@ -49,6 +51,6 @@ describe('games（用引擎做的游戏）', () => {
       expect(v.unfalsifiable, `${g.id} 有不可证伪的阈值`).toEqual([])
       expect(v.results.length).toBeGreaterThan(0)
       for (const r of v.results) expect(r.actual, `${g.id}: ${r.metric}[${r.bot ?? '*'}] 在报告里不存在`).not.toBeNull()
-    })
+    }, GATE_TIMEOUT)
   }
 })

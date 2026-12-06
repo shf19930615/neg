@@ -1,0 +1,92 @@
+# 实体模板（spawnFrom）：组件名 = 注册名。层掩码：地形 1 / 玩家 2 / 敌人 4 / 金币 8 / 旗帜 16
+player:
+  components:
+    Position: { x: 0, y: 0 }
+    Velocity: { vx: 0, vy: 0 }
+    Visual: { key: hero_idle_0, z: 10 }
+    # 玩家碰撞体只与敌人 / 金币 / 旗帜配对（事件用）；地形的阻挡由 CharacterController2D 自己扫掠（mask = 地形层）
+    Collider: { shape: aabb, w: 12, h: 20, layer: 2, mask: 28 }
+    CharacterState: {}
+    Animator: { clip: hero_idle }
+    Tag: { value: player }
+enemy:
+  components:
+    Position: { x: 0, y: 0 }
+    Velocity: { vx: 0, vy: 0 }
+    Visual: { key: enemy_walk_0, z: 8 }
+    Collider: { shape: aabb, w: 14, h: 10, layer: 4, mask: 2 }
+    CharacterState: {}
+    Animator: { clip: enemy_walk }
+    Patrol: { dir: -1, dead: false, despawnAt: 0 }
+    Tag: { value: enemy }
+coin:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: coin_0, z: 6 }
+    Collider: { shape: circle, r: 6, layer: 8, mask: 2 }
+    Animator: { clip: coin_spin }
+    Tag: { value: coin }
+flag:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: flag_0, z: 5 }
+    Collider: { shape: aabb, w: 16, h: 32, layer: 16, mask: 2 }
+    Animator: { clip: flag_wave }
+    Tag: { value: flag }
+fx:
+  components:
+    Position: { x: 0, y: 0 }
+    Tag: { value: fx }
+tile:                      # 合并后的地形碰撞矩形（不画：瓦片层已经画了同样形状的方块）
+  components:
+    Position: { x: 0, y: 0 }
+    Collider: { shape: aabb, w: 16, h: 16, layer: 1, mask: 1, static: true }
+    Tag: { value: tile }
+terrain:                   # 地形瓦片精灵（每个实心格一个；碰撞由 tile 模板的合并矩形负责）
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: terrain_0, z: 1 }
+    Tag: { value: terrain }
+deco:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: deco_0, z: 2 }
+    Tag: { value: deco }
+camera:
+  components:
+    Camera: { x: 240, y: 185, zoom: 1, priority: 1, target: -1, smooth: 8, bounds: { x: 0, y: 0, w: 1920, h: 320 } }
+    Tag: { value: camera }
+panel:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: panel, z: 99, space: screen }
+    UiRect: { interactive: false, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 204, h: 30, disabled: false }
+    Tag: { value: panel }
+button:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: button, z: 102, space: screen }
+    UiRect: { interactive: true, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 56, h: 20, disabled: false }
+    Tag: { value: restart }
+heart:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: heart, z: 101, space: screen }
+    Tag: { value: heart }
+coinIcon:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: coin_0, z: 101, space: screen }
+    Tag: { value: coinIcon }
+hudText:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: label, z: 103, space: screen }
+    Text: { text: '', size: 10, color: 0xcbd5e1, dx: 0, dy: 0 }
+    Tag: { value: hudText }
+banner:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: banner, z: 104, space: screen }
+    Text: { text: '', size: 20, color: 0xfbbf24, dx: 0, dy: 0 }
+    Tag: { value: banner }

@@ -1,0 +1,83 @@
+# 资产规格（neg assets gen --game swarm-arena）：全部来自 forge.ts 的生成器 + 内置音频配方
+# 页面从 assets/ 上传纹理 / 加载 WAV 样本（游戏代码只认 key；换人做资源：neg assets import）
+version: 1
+seed: 11
+sampleRate: 22050
+images:
+  - key: player            # 灰阶飞船（view 用 tint 上色：正常蓝、受伤白）
+    file: player.png
+    generator: player
+    w: 18
+    h: 18
+    params: { hull: 0xd1d5db, dark: 0x4b5563, white: 0xffffff, engine: 0x9ca3af }
+    budget: { paletteMax: 8 }
+  - key: grunt             # 粉色虫子
+    file: grunt.png
+    generator: bug
+    w: 14
+    h: 14
+    params: { body: 0xf472b6, shell: 0x831843, eye: 0xffffff, legs: 6, radius: 5 }
+    budget: { paletteMax: 8 }
+  - key: brute             # 橙色甲虫（大、3 血）
+    file: brute.png
+    generator: bug
+    w: 22
+    h: 22
+    params: { body: 0xf59e0b, shell: 0x78350f, eye: 0xfef3c7, legs: 8, radius: 9 }
+    budget: { paletteMax: 8 }
+  - key: dart              # 紫色飞镖（逻辑层按航向旋转）
+    file: dart.png
+    generator: dart
+    w: 12
+    h: 12
+    params: { body: 0xa78bfa, dark: 0x4c1d95, white: 0xf5f3ff }
+    budget: { paletteMax: 8 }
+  - key: bullet            # 子弹：黄芯橙边胶囊（朝 +x，按射向旋转）
+    file: bullet.png
+    generator: bullet
+    w: 12
+    h: 6
+    params: { core: 0xfff7bf, edge: 0xf59e0b }
+    budget: { paletteMax: 4 }
+  - key: pickup-heal         # 道具：回血（绿十字）
+    file: pickup-heal.png
+    generator: pickup
+    w: 12
+    h: 12
+    params: { kind: heal, ink: 0x34d399, bg: 0x042f2e }
+    budget: { paletteMax: 4 }
+  - key: pickup-spread      # 道具：三向散射（黄三点扇）
+    file: pickup-spread.png
+    generator: pickup
+    w: 12
+    h: 12
+    params: { kind: spread, ink: 0xfbbf24, bg: 0x2f2a04 }
+    budget: { paletteMax: 4 }
+  - key: pickup-rapid        # 道具：连发（青双箭头）
+    file: pickup-rapid.png
+    generator: pickup
+    w: 12
+    h: 12
+    params: { kind: rapid, ink: 0x22d3ee, bg: 0x042f2e }
+    budget: { paletteMax: 4 }
+  - key: floor             # 地板：铺满的暗色方格（铺满型必须 alphaMin 0）
+    file: floor.png
+    generator: floor
+    w: 120
+    h: 120
+    params: { base: 0x0f1623, grid: 0x1b2638, bevel: 0x141d2c, speck: 0x223047, tile: 24 }
+    budget: { alphaMin: 0, paletteMax: 8 }
+audio:
+  - { key: shoot, file: shoot.wav, generator: shoot, seconds: 0.07 }
+  - { key: hit, file: hit.wav, generator: hit, seconds: 0.05 }
+  - { key: explode, file: explode.wav, generator: explosion, seconds: 0.3 }
+  - { key: hurt, file: hurt.wav, generator: hurt, seconds: 0.25 }
+  - { key: powerup, file: powerup.wav, generator: pickup, seconds: 0.2 }
+  - { key: gameover, file: gameover.wav, generator: gameover, seconds: 0.9 }
+  - key: theme             # chiptune BGM：频率吸附 → 无缝循环；bgm 预算
+    file: theme.wav
+    generator: bgm
+    seconds: 6
+    loop: true
+    params: { bpm: 160 }   # 6 s ÷ 4 和弦 = 1.5 s；bpm 160 → 1 拍 0.375 s 整除（琶音在循环点正好结束，无缝）
+    budget: { maxBytes: 300000 }

@@ -268,6 +268,14 @@ describe('audio forge', () => {
     expect(ta.loopSeamJump).toBeLessThan(0.02)
     expect(ta.peak).toBeCloseTo(0.7, 6)
     expect(hashBytes(AUDIO_GENERATORS['bgm']!({ spec: spec('bgm', 4, true), rng: new Rng(1), sampleRate: sr }))).toBe(hashBytes(theme)) // 噪声鼓点走 rng
+    // bpm 吸附到每和弦整数拍：96 / 137 / 60 这些"拍长除不尽循环"的 bpm 也无缝（曾 bpm 96 → loopSeamJump 0.35，报错只说"循环有咔哒声"）
+    for (const bpm of [96, 137, 60, 240, 71]) {
+      const s = AUDIO_GENERATORS['bgm']!({ spec: { ...spec('bgm', 4, true), params: { bpm } }, rng: new Rng(1), sampleRate: sr })
+      const a = analyzeAudio(s, sr)
+      expect(a.loopSeamJump, `bpm ${bpm}`).toBeLessThan(0.02)
+      expect(a.seconds, `bpm ${bpm}`).toBeCloseTo(4, 3)
+      expect(checkAudioBudget(a, { ...AUDIO_BUDGETS.bgm, seconds: 4 }), `bpm ${bpm}`).toEqual([])
+    }
     const jump = analyzeAudio(AUDIO_GENERATORS['jump']!({ spec: spec('jump', 0.15), rng: new Rng(1), sampleRate: sr }), sr)
     expect(checkAudioBudget(jump, AUDIO_BUDGETS.sfx)).toEqual([])
     expect(checkAudioBudget(jump, { ...AUDIO_BUDGETS.sfx, silenceMax: 0 })).toEqual([expect.stringContaining('silenceRatio')])

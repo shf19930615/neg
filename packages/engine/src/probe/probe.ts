@@ -21,8 +21,8 @@ export interface Probe<S> {
   ticks: number
   /** 世界已 createWorld（含 scene.setup）；返回 expect 要用的状态句柄 */
   setup: (world: World) => S
-  /** f = 注入发生在第几步之前（f=1 → 第一次 step 之前） */
-  inputs?: readonly ScriptedInput[]
+  /** f = 注入发生在第几步之前（f=1 → 第一次 step 之前）。给函数 = setup 之后按世界求值（坐标要从 tuning / 关卡算时用） */
+  inputs?: readonly ScriptedInput[] | ((world: World) => readonly ScriptedInput[])
   expect: (state: S, t: AssertTools) => void
 }
 
@@ -160,11 +160,13 @@ export function runProbe<S>(probe: Probe<S>, ctx: ProbeContext): ProbeResult {
   let state: S | undefined
   let stoppedEarly = false
   const driver = new ScriptDriver()
-  const inputs = [...(probe.inputs ?? [])].sort((a, b) => a.f - b.f)
+  let inputs: ScriptedInput[] = []
   const stopWhen = ctx.stopWhen ?? ctx.scene.isOver
 
   try {
     state = probe.setup(world)
+    // 延迟求值的 inputs：世界已 setup（tuning / 关卡可用）；曾是静态数组 → 格子中心要靠 tuning 算的探针没法用 ScriptedInput（适合度测试 lights-out 会话）
+    inputs = [...(typeof probe.inputs === 'function' ? probe.inputs(world) : (probe.inputs ?? []))].sort((a, b) => a.f - b.f)
   } catch (err) {
     errors.push(`setup: ${errMsg(err)}`)
   }

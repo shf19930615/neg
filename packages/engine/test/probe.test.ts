@@ -104,6 +104,34 @@ describe('runProbe', () => {
     expect(r.stoppedEarly).toBe(true)
   })
 
+  it('inputs 可以是函数：setup 之后按世界（tuning / 关卡）求值；setup 抛错也被记录', () => {
+    const sc = defineScene({
+      name: 'late',
+      systems: [],
+      setup: (world) => {
+        world.data.replace({ ...world.data.toJSON(), target: { buttonX: 123 } })
+      },
+    })
+    const probe = defineProbe({
+      id: 'late',
+      ticks: 3,
+      // 坐标来自 world.data（setup 之前拿不到）：曾是静态数组 → 这类探针没法用 ScriptedInput（三游戏适合度测试抓到）
+      inputs: (world) => [{ f: 2, type: 'pointer', id: 1, phase: 'down', x: (world.data.get<{ buttonX: number }>('target')).buttonX, y: 0 }],
+      setup: () => null,
+      expect: (_s, t) => {
+        const p = t.world.input.pointers[0]
+        t.eq([p?.x, p?.down], [123, true], '指针位置来自 setup 之后的世界数据')
+        t.truthy(true, 'ok')
+      },
+    })
+    const r = runProbe(probe, { scene: sc, data: { target: { buttonX: 0 } } })
+    expect(r.ok, JSON.stringify(r.assertions)).toBe(true)
+    const twice = runProbeTwice(probe, { scene: sc, data: { target: { buttonX: 0 } } })
+    expect([twice.a.ok, twice.deterministic]).toEqual([true, true])
+    const broken = runProbe({ ...probe, inputs: () => { throw new Error('算不出坐标') } }, { scene: sc, data: { target: { buttonX: 0 } } })
+    expect([broken.ok, broken.errors[0]]).toEqual([false, 'setup: 算不出坐标'])
+  })
+
   it('eventCount / countAtLeast / collisionPairCount', () => {
     const sc = defineScene({
       name: 'ev',

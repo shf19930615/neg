@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyGestureState, gestureSystem, recognizeGestures, GESTURE_EVENT, pointersIn, DEFAULT_GESTURE_CONFIG, type Gesture } from '../src/input/gesture'
 import { zeroInput, type InputState, type PointerState } from '../src/input/input'
 import { canvasToDesign, computeScreen, contentRect, designToCanvas, safeAreaToDesign, SCREEN_MODES } from '../src/screen/screen'
-import { UI_CANCEL, UI_DOWN, UI_TAP, UI_UP, UiRect, buttonApply, dispatchUi, hitTest, layoutRect, layoutUi, sliderValueAt, toggleApply, uiSystem } from '../src/ui/ui'
+import { UI_CANCEL, UI_DOWN, UI_TAP, UI_UP, UiRect, buttonApply, dispatchUi, hitTest, layoutRect, layoutUi, sliderValueAt, toggleApply, uiEvents, uiSystem } from '../src/ui/ui'
 import { Position, Visual, Tag, createWorld, defineScene } from '../src/world'
 
 function ptr(id: number, x: number, y: number, down: boolean, pressed = false, released = false): PointerState {
@@ -132,6 +132,56 @@ describe('ui', () => {
     const t = { checked: false }
     expect(toggleApply(t)).toBe(true)
     expect(toggleApply(t)).toBe(false)
+  })
+
+  it('uiSystem 的 root 可以来自数据（(world) => Rect）：视口尺寸只写在 tuning 里一处', () => {
+    const scene = defineScene({
+      name: 'ui-root-fn',
+      systems: [uiSystem((w) => { const v = w.data.get<{ view: { w: number; h: number } }>('tuning').view; return { x: 0, y: 0, w: v.w, h: v.h } })],
+      setup: (w) => w.spawn(Position({ x: 0, y: 0 }), Visual({ key: 'hud', space: 'screen' }), UiRect({ ax: 1, ay: 1, ox: -4, oy: -4, w: 10, h: 10 })),
+    })
+    const w = createWorld(scene, { data: { tuning: { view: { w: 320, h: 200 } } } })
+    w.step()
+    expect(w.get(w.ids()[0]!, Position)).toMatchObject({ x: 316, y: 196 }) // 右下角 = root（来自 tuning）× 锚点 + 偏移
+    w.data.replace({ tuning: { view: { w: 400, h: 300 } } })
+    w.step()
+    expect(w.get(w.ids()[0]!, Position)).toMatchObject({ x: 396, y: 296 }) // 数据变了布局跟着变（曾是模块加载时就固定的常量）
+  })
+
+  it('dispatchUi：一帧内按下并抬起（快速点击）→ 同一 tick down + up + tap，捕获不残留（曾只有 down：ButtonState 永远按着）', () => {
+    const events: string[] = []
+    const scene = defineScene({
+      name: 'ui-quick',
+      systems: [uiSystem(root)],
+      setup: (w) => {
+        w.spawn(Position({ x: 200, y: 150 }), Visual({ key: 'btn', space: 'screen', z: 2 }), UiRect({ ax: 0.5, ay: 0.5, w: 100, h: 40 }), Tag({ value: 'btn' }))
+        for (const ev of [UI_DOWN, UI_UP, UI_TAP, UI_CANCEL]) w.events.on(ev, (e) => events.push(`${ev}:${(e.payload as { id: number }).id}`))
+      },
+    })
+    const w = createWorld(scene)
+    w.step()
+    const btn = w.ids()[0]!
+    events.length = 0
+    // 同一帧内 down + up（平台采样一次就只看到一次 quickTap：pressed + released 同 tick）
+    w.setInput({ pointers: [{ id: 1, x: 200, y: 150, down: true }] })
+    w.setInput({ pointers: [{ id: 1, x: 200, y: 150, down: false }] })
+    w.step()
+    expect([w.input.pointers[0]!.pressed, w.input.pointers[0]!.released]).toEqual([true, true])
+    expect(events).toEqual([`ui:down:${btn}`, `ui:up:${btn}`, `ui:tap:${btn}`])
+    expect(uiEvents(w).map((e) => e.type)).toEqual(['down', 'up', 'tap'])
+    // 按钮状态机按事件驱动：down → up 之后是"点了一下"，而不是卡在按住
+    const state = { pressed: false }
+    for (const e of uiEvents(w)) buttonApply(state, e.type === 'down' ? 'down' : e.type === 'up' ? 'up' : 'cancel')
+    expect(state.pressed).toBe(false)
+    events.length = 0
+    w.step()
+    expect(events).toEqual([]) // 捕获已清理：下一 tick 没有补发 / 残留
+    // 对照：分两帧的普通点击仍是 down（帧 1）→ up + tap（帧 2）
+    w.setInput({ pointers: [{ id: 2, x: 200, y: 150, down: true }] })
+    w.step()
+    w.setInput({ pointers: [{ id: 2, x: 200, y: 150, down: false }] })
+    w.step()
+    expect(events).toEqual([`ui:down:${btn}`, `ui:up:${btn}`, `ui:tap:${btn}`])
   })
 
   it('dispatchUi：捕获、阻挡、tap/cancel、逆 z 命中、布局写回', () => {

@@ -46,17 +46,30 @@ export class SpatialHash {
     }
   }
 
-  /** 与矩形相交的 cell 里的全部实体（去重，首次出现顺序） */
+  /** 查询去重用的暂存 Set（每次 query 清空；不重入：调用方在遍历结果时再 query 是安全的，扫描已结束） */
+  private readonly seen = new Set<EntityId>()
+
+  /** 与矩形相交的 cell 里的全部实体（去重，首次出现顺序）。不分配：几百实体的邻居查询每 tick 上千次，
+   * 曾每次 new Set + cellsOf 的元组数组 → GC 压力（T3 swarm-arena 会话：p99 帧时间 50 ms，靠降频绕过） */
   query(minX: number, minY: number, maxX: number, maxY: number, out: EntityId[] = []): EntityId[] {
     out.length = 0
-    const seen = new Set<EntityId>()
-    for (const [cx, cy] of this.cellsOf(minX, minY, maxX, maxY)) {
-      const list = this.cells.get(this.key(cx, cy))
-      if (!list) continue
-      for (const id of list) {
-        if (!seen.has(id)) {
-          seen.add(id)
-          out.push(id)
+    const seen = this.seen
+    seen.clear()
+    const cs = this.cellSize
+    const x0 = Math.max(0, Math.min(65535, Math.floor(minX / cs)))
+    const y0 = Math.max(0, Math.min(65535, Math.floor(minY / cs)))
+    const x1 = Math.max(0, Math.min(65535, Math.floor(maxX / cs)))
+    const y1 = Math.max(0, Math.min(65535, Math.floor(maxY / cs)))
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        const list = this.cells.get(this.key(cx, cy))
+        if (!list) continue
+        for (let i = 0; i < list.length; i++) {
+          const id = list[i]!
+          if (!seen.has(id)) {
+            seen.add(id)
+            out.push(id)
+          }
         }
       }
     }

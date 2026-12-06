@@ -267,8 +267,6 @@ export const FORGE_GENERATORS: Record<string, ImageGen> = {
 function chiptune(spec: AudioAssetSpec, sampleRate: number, rng: Rng): Float32Array {
   const loop = spec.seconds
   const bpm = param(spec, 'bpm', 120)
-  const beat = 60 / bpm
-  const eighth = beat / 2
   const chords = param<[number, number, number][]>(spec, 'chords', [
     [261.63, 329.63, 392.0], // I  C
     [196.0, 246.94, 293.66], // V  G
@@ -276,6 +274,11 @@ function chiptune(spec: AudioAssetSpec, sampleRate: number, rng: Rng): Float32Ar
     [174.61, 220.0, 261.63], // IV F
   ])
   const perChord = loop / chords.length
+  // bpm 吸附到"每和弦整数拍"：否则最后一个音在循环点被截断（bpm 96 → loopSeamJump 0.35，曾只报"循环有咔哒声"看不出原因）
+  const targetBeat = 60 / bpm
+  const beatsPerChord = Math.max(1, Math.round(perChord / targetBeat))
+  const beat = loop / chords.length / beatsPerChord
+  const eighth = beat / 2
   const arp: NoteSpec[] = []
   const bass: NoteSpec[] = []
   const drums: NoteSpec[] = []
@@ -287,7 +290,7 @@ function chiptune(spec: AudioAssetSpec, sampleRate: number, rng: Rng): Float32Ar
       arp.push({ freq: tone, seconds: eighth * 0.9, kind: 'square', volume: 0.22 })
       arp.push({ freq: tone, seconds: eighth * 0.1, kind: 'sine', volume: 0 })
     }
-    const beats = Math.max(1, Math.round(perChord / beat))
+    const beats = beatsPerChord
     for (let k = 0; k < beats; k++) {
       bass.push({ freq: chord[0]! / 2, seconds: beat * 0.97, kind: 'triangle', volume: 0.36 })
       bass.push({ freq: chord[0]! / 2, seconds: beat * 0.03, kind: 'sine', volume: 0 })

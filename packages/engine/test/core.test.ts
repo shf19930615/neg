@@ -84,11 +84,13 @@ describe('hash', () => {
     expect(hashString('')).toBe(0x811c9dc5)
   })
 
-  it('stableStringify 键序无关、保留 NaN/-0、函数→fn', () => {
+  it('stableStringify 键序无关、保留 NaN/Infinity、-0 = 0（JSON 可往返）、函数→fn', () => {
     expect(stableStringify({ b: 1, a: [2, 3] })).toBe(stableStringify({ a: [2, 3], b: 1 }))
     expect(stableStringify({ a: [2, 3], b: 1 })).toBe('{"a":[2,3],"b":1}')
     expect(stableStringify(NaN)).toBe('NaN')
-    expect(stableStringify(-0)).toBe('-0')
+    expect(stableStringify(-Infinity)).toBe('-Infinity')
+    expect(stableStringify(-0)).toBe('0') // 曾是 '-0'：快照走 JSON，restore 后 -0 变 0 → 哈希对不上（climb-peak 到处写 `+ 0`）
+    expect(stableStringify({ oy: -0 })).toBe(stableStringify({ oy: 0 }))
     expect(stableStringify({ f: () => 1 })).toBe('{"f":fn}')
     expect(stableStringify({ u: undefined, a: 1 })).toBe('{"a":1}')
   })

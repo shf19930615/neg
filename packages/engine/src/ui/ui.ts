@@ -150,6 +150,18 @@ export function dispatchUi(world: World): UiEvent[] {
     const ev: UiEvent = { type: 'down', id: hit.id, pointerId: ptr.id, x: ptr.x, y: ptr.y }
     events.push(ev)
     world.events.emit(UI_DOWN, ev)
+    if (ptr.released) {
+      // 一帧内按下并抬起（InputManager 的 quickTap）：同一 tick 补 up + tap。
+      // 曾只发 down：捕获在下一 tick 被静默丢弃，ButtonState 永远按着（三游戏适合度测试 lights-out 会话抓到）
+      const base = { id: hit.id, pointerId: ptr.id, x: ptr.x, y: ptr.y }
+      const up: UiEvent = { type: 'up', ...base }
+      events.push(up)
+      world.events.emit(UI_UP, up)
+      const verdict: UiEvent = { type: 'tap', ...base } // 按下即命中控件；抬起位置就是按下位置
+      events.push(verdict)
+      world.events.emit(UI_TAP, verdict)
+      capture.delete(ptr.id)
+    }
   }
   for (const [pid] of capture) if (!world.input.pointers.some((p) => p.id === pid)) capture.delete(pid)
   return events
@@ -164,9 +176,10 @@ export function uiEvents(world: World): UiEvent[] {
 }
 
 /** 完整 UI 系统：布局 + 分发（pre 阶段，先于游戏系统）。事件同时发到总线并写入 uiEvents(world) 供游戏系统消费。 */
-export function uiSystem(root: Rect): System {
+export function uiSystem(root: Rect | ((world: World) => Rect)): System {
   return defineSystem('pre', 'ui', (world) => {
-    layoutUi(world, root)
+    // root 可以来自数据（(world) => tuning.view）：曾是模块加载时就固定的常量，改视口尺寸要改两处（适合度测试 lights-out 会话）
+    layoutUi(world, typeof root === 'function' ? root(world) : root)
     world.blackboard.set(UI_EVENTS_KEY, dispatchUi(world))
   })
 }

@@ -20,6 +20,13 @@ export interface ShellOptions {
   textures?: TextureStore
   /** 瓦片调色板（TileLayer 实体） */
   tiles?: TilePalette
+  /** 首帧渲染之前执行（renderer.init 之后）：在这里上传 forge 像素纹理，首帧不会是品红占位 */
+  beforeFirstFrame?: (world: World) => void
+  /**
+   * 页面异步就绪（ready 之后）：fetch assets/ 换入文件纹理这类事放在这里 —— `window.__neg.isReady` 会等它完成。
+   * 曾不等：截图工具看到 isReady 就 stepTo，而文件 fetch 是否已经换入取决于机器快慢 → 同一张基线一天是占位符、一天是美术稿（15-assets）
+   */
+  settle?: () => Promise<void> | void
 }
 
 export type { HudRow, ApiInfo }
@@ -66,13 +73,15 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   const textures = opts.textures ?? new TextureStore()
   const renderer = new PixiRenderer({ visuals: view, width: viewSize.w, height: viewSize.h, background: demo.background, enableFx: !deterministic, textures, tiles: opts.tiles })
   const bot = botKey ? (demo.bots?.[botKey] ?? null) : null
-  const game: Game = startGame({ platform, scene: demo.scene, renderer, canvas, data: stressLevel > 0 ? { ...opts.data, stress: stressLevel } : opts.data, seed, bot, deterministic })
+  const game: Game = startGame({ platform, scene: demo.scene, renderer, canvas, data: stressLevel > 0 ? { ...opts.data, stress: stressLevel } : opts.data, seed, bot, deterministic, beforeFirstRender: opts.beforeFirstFrame })
 
   // stats()：neg screenshot 的绘制预算检查读它（Pixi 实测 batches / visible）
   // renderer 也挂在句柄上：页面内调试 / 健康检查可读场景树
   const handle: Window['__neg'] = Object.assign(game, { isReady: false, version: '0.1.0', stats: () => renderer.stats(), renderer })
   window.__neg = handle
-  void game.ready.then(() => {
+  // isReady = 首帧已渲染 + 页面异步部分（settle）已完成：截图 / 压力测试从这一刻开始观测
+  const settled = game.ready.then(() => opts.settle?.())
+  void settled.then(() => {
     handle.isReady = true
     document.title = `${demo.id} ✓ ${demo.title}`
   })
@@ -82,27 +91,43 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   renderGuide(document.getElementById('guide'), demo, { data: opts.data ?? {}, components: demo.components ?? [] })
 
   const hudEl = document.getElementById('hud')
-  // HUD 用独立的 FixedStepLoop 节流（每渲染帧一次，但不进模拟）
-  const hudLoop = new FixedStepLoop(platform, () => {
-    if (!opts.hud || !hudEl) return
-    renderHud(hudEl, [
-      ['tick', game.world.tick],
-      ['hash', game.world.hash().slice(0, 8)],
-      ['frames', game.frames],
-      ['driven by', bot ? `bot ${botKey}` : '你：键盘 / 鼠标'],
-      ...(stressLevel > 0 ? [(['stress', `×${stressLevel}`] as HudRow)] : []),
-      ['keys', 'a=空格/Z/Enter · b=X · x=C · y=V · start=Esc/P · 方向=WASD/箭头'],
-      ['batches', renderer.stats().batches],
-      ...opts.hud(game.world, game, renderer.stats()),
-    ])
-  })
+  let hashShown = '--------'
+  let hashTickAt = -30
+  // HUD 用独立的 FixedStepLoop 节流到 10 Hz（不进模拟）。曾每渲染帧一次：world.hash() 是 O(实体数) 的调试工具，
+  // 几百实体的游戏每帧哈希 + 重建 DOM 就吃掉一半帧预算（T3 climb-peak：p50 33 ms → 修后 60 fps）
+  const hudLoop = new FixedStepLoop(
+    platform,
+    () => {
+      if (!opts.hud || !hudEl) return
+      // 哈希再降频：每 30 tick 采样一次（HUD 只需要"变了没有"的观感；探针 / 回放才要精确）
+      if (game.world.tick - hashTickAt >= 30 || game.world.tick < hashTickAt) {
+        hashTickAt = game.world.tick
+        hashShown = game.world.hash().slice(0, 8)
+      }
+      renderHud(hudEl, [
+        ['tick', game.world.tick],
+        ['hash', hashShown],
+        ['frames', game.frames],
+        ['driven by', bot ? `bot ${botKey}` : '你：键盘 / 鼠标'],
+        ...(stressLevel > 0 ? [(['stress', `×${stressLevel}`] as HudRow)] : []),
+        ['keys', 'a=空格/Z/Enter · b=X · x=C · y=V · start=Esc/P · 方向=WASD/箭头'],
+        ['batches', renderer.stats().batches],
+        ...opts.hud(game.world, game, renderer.stats()),
+      ])
+    },
+    0.1,
+  )
   if (opts.hud && hudEl) void game.ready.then(() => hudLoop.start())
 
-  import.meta.hot?.on('neg:content', (payload: { key: string; value: unknown }) => {
+  // 只应用本项目的数据：多个页面共享一个 dev server，别的 demo / 游戏改 yaml 也会广播（曾把别人的 tuning 灌进本页）
+  const own = (payload: { project?: string }): boolean => payload.project === undefined || payload.project === demo.id
+  import.meta.hot?.on('neg:content', (payload: { key: string; value: unknown; project?: string }) => {
+    if (!own(payload)) return
     game.reloadKey(payload.key, payload.value)
     console.info('[neg:content] reloaded', payload.key)
   })
-  import.meta.hot?.on('neg:content-error', (payload: { key: string; message: string }) => {
+  import.meta.hot?.on('neg:content-error', (payload: { key: string; message: string; project?: string }) => {
+    if (!own(payload)) return
     console.error('[neg:content] invalid (old data kept):', payload.message)
   })
 

@@ -21,15 +21,17 @@ description: 按设计实现系统 / 场景 / 视图：L0 逻辑进 demo.ts 的 
 1. **probe 的 `f` 是 1 起的步序号**：`f: 1` 的输入在第一步之前注入，系统在第一步看到 `world.tick === 0`。切换 clip / 状态发生在系统里 → 第一次"推进"在下一步。
 2. **`pressed` / `released` 是单 tick 边沿**；`buttons` 是按住态。连发用 `buttons`，触发动作用 `pressed`。同一 `f` 先 down 再 up 等于没按。**`PartialInput` 是合并语义**：`set` 只覆盖给出的字段，省略 axes / 某个按钮 = 保持上一次的值（不是归零）—— bot 要松开就显式给 0 / false（99-showcase 的 random bot 曾因省略 axes 把 1 tick 的随机方向变成了持续 12 tick，random 中位寿命从 59 s 掉到 28 s，validate 抓到）。**给了 false / 0 就一定会被应用**：`isEmptyInput` 只判断有没有提供字段（曾把"没按住"当空输入吞掉 bot 的松开 → 按钮一直按住、只有一次 pressed；`isIdleInput` 才是"没有按住"）。
 3. **Rect 的 x/y 是左上角，实体的 Position 是中心**；`buildTileColliders` 给的是左上角矩形 → spawn 在 `(x + w/2, y + h/2)`。
-4. **Visual 尺寸优先级**：`spec.w/h → UiRect.w/h → Collider → 默认 32`。动态宽度的条（血条 / 音量条）用 `UiRect.w`，并把 Position 挪到 `left + w/2`（渲染以中心画）。
+4. **Visual 尺寸优先级**：rect / circle = `spec → UiRect → Collider → 默认`；**sprite = `spec.w/h → UiRect → 纹理原尺寸`（不看 Collider）**，最终 × `Visual.scale`。动态宽度的条（血条 / 音量条）用 `UiRect.w`，并把 Position 挪到 `left + w/2`（渲染以中心画）。文字内容变化只改 `Text.text`（不重建视图）。
 5. **UiRect 布局 = root 的 (ax, ay) 锚点 + (ox, oy) 偏移**，与 Position 无关：`ox = 控件中心 x - root.w·ax`。UI 事件经 `uiEvents(world)` 消费（`uiSystem` 已分发，不要再 dispatch）。
 6. **`world.query` 回调里不 spawn / despawn / 增删组件**：先收集，循环外执行。碰撞在 post 之后求解，处理伤害放在下一 tick 的 `pre` 系统，队列用**公开键**（进哈希 / 快照）。
 7. **进哈希的必须可还原**：逻辑状态放组件或公开 blackboard 键；`_` 前缀 = 私有（不进哈希 / 快照）。凡是会**消耗 rng 的相位**（如粒子发射累计器）必须是公开键，否则 restore 后随机流分叉。表现态总数（如粒子数）放私有键。
-8. **restore 不含闭包**：TweenManager / 控制器放 `_` 私有键并把状态镜像进组件；由 tween 驱动的**哈希状态**无法精确还原 → 哈希相关的视觉用 tick 的纯函数（`flashUntil` / `zoomUntil`），tween 只驱动不进哈希的表现（壳里的震屏）。
+8. **restore 不含闭包**：TweenManager / 控制器放 `_` 私有键并把状态镜像进组件；`world.restore()` 之后调 **`ctrl.restore()`**（从 `CharacterState` 回填土狼 / 缓冲 / grounded；`queueJump` / `tryJump` 放在 `move()` 之前）。由 tween 驱动的**哈希状态**无法精确还原 → 哈希相关的视觉用 tick 的纯函数（`flashUntil` / `zoomUntil`），tween 只驱动不进哈希的表现（壳里的震屏）。哈希域 = JSON 可往返的纯数据：`-0` 当 `0`（不用写 `+ 0`），`NaN` / `undefined` 字段不要进组件。
 9. **随机只经 `world.rng.stream(name)`**；表现层随机必须 `eslint-disable-next-line` 并写理由（截图 / deterministic 模式下 fx 关闭）。
 10. **浏览器包不能含 core-api**：demo 逻辑层只 `import type` `DemoDef`；`design/constraints.ts` 由 `loadProject` 按约定读取，不要在 demo.ts import。
-11. **首帧之后才就位的纹理要 `renderer.refresh()`**（`fromPixels` 在 `game.ready` 后上传 → 已缓存的视图永远不换）。加色粒子用 `BLEND_MODES.ADD`（Pixi v7 里是 1，不是 2）。上传纹理后如果还要异步 fetch 文件，`refresh()` 要放在 fetch 之前（确定性截图只渲染一帧）。
-11c. **几百个会动的东西必须是精灵，不是 Graphics**：circle 视觉与粒子都走共享圆形纹理的 Sprite（tint + 缩放）；每个 Graphics 自带一份几何体，200 个球在压力测试里掉到 30 fps、粒子每帧 clear + drawCircle 重建几何体是 CPU 工作。新 demo / 游戏：写 `demo.stress`（负载倍率 + 预算），用 `neg stress` 看帧时间；`neg ship` 看生产构建与首屏字节。
+11. **首帧之后才就位的纹理要 `renderer.refresh()`**（`fromPixels` 在 `game.ready` 后上传 → 已缓存的视图永远不换）。加色粒子用 `BLEND_MODES.ADD`（Pixi v7 里是 1，不是 2）。页面里**异步**才就位的东西（fetch `assets/` 换入文件纹理）放进 `mountDemo({ settle })`：`isReady` 等它做完，截图 / 压力测试才不会拍到半成品（曾是竞速：同一张基线一天是占位符、一天是美术稿）。
+11d. **同一个快照可以 restore 多次**（组件数据已克隆）；**一帧内的快速点击**会得到 down → up → tap（同 tick）；**热重载只应用本项目的数据**；**精灵按 `VisualSpec.w/h` 缩放**（规格 ÷ 纹理）—— 这四条是三游戏适合度测试抓到的，不要再用"快照一次性"、"tap 触发"之类的方式绕。纹理上传放 `mountDemo({ beforeFirstFrame })`（首帧前），不要等 `ready`。
+11c. **几百个会动的东西必须是精灵，不是 Graphics**：circle 视觉与粒子都走共享圆形纹理的 Sprite（tint + 缩放）；每个 Graphics 自带一份几何体，200 个球在压力测试里掉到 30 fps、粒子每帧 clear + drawCircle 重建几何体是 CPU 工作。新 demo / 游戏：写 `demo.stress`（负载倍率，预算通常用默认），用 `neg stress` 看**每帧成本**（p50 ≤ 8 / p95 ≤ 17 ms）—— 帧节奏（rAF）在无头软件合成下连空画布都只有 30 fps，先对照输出里的"环境基线"，不要把 33 ms 当成自己游戏的 bug 去查渲染器（climb-peak 为此查了半天）；`neg ship` 看生产构建与首屏字节。
+11e. **做游戏（`pnpm new`）**：不改 `packages/` 与 `demos/`；每次"不得不改 / 别扭"**当场**追加到该游戏的 FRICTION.md（留到最后写 = 会话一断全丢），README 在第一次可玩时就写；渲染方式 / 资产数这类架构变化之后重跑 probe + simulate，把探针和约束注释里的数字更新（资产数 14→15、实体数 136→737 这种过期数字会一直红）。平台跳跃：角色控制器 + `CharacterState` 镜像 + 回滚后 `ctrl.restore()`；地形碰撞用 `buildTileColliders`（Position = 左上角 + 半宽高），地形画面每个实心格一个精灵（`TileLayer` 视图暂不支持贴图）。
 11b. **`WebAudio.load(key, samples, sampleRate)` 必须给样本的真实采样率**（L0 合成 / WAV 默认 22050，AudioContext 通常 48000；不传就快 2.18 倍）。WAV 文件用 `decodeWav(bytes).info.sampleRate`。
 12. **组件以名字为身份**：demo.ts 导出 `components = [...]`（内置的 Position/Velocity/Collider/Visual/Tag/Text/UiRect/TileLayer 不用导出）；内置名不可重复定义。
 13. **计划书是合同**：新导出先写进 `docs/api.plan.json`；改名写 `renamed`、取舍写 `notes`。沉默偏差 = 门禁红。

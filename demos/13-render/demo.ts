@@ -130,8 +130,8 @@ export const demo: DemoDef = {
       },
     ],
   },
-  // T4 压力标准参数（neg stress）：×8 ≈ 950 个精灵；SwiftShader 下 60 fps / 2 批次（2026-12-06）。帧时间是真机上界，不是 60 fps 证据
-  stress: { level: 8, seconds: 10, soak: 30, bot: 'runner', budget: { maxP95Ms: 34, maxP99Ms: 50 } },
+  // T4 压力标准参数（neg stress）：×8 ≈ 950 个精灵；每帧成本 p50 2.0 / p95 2.8 ms、1 批次（2026-12-06；机器被占用时 5.3 / 6.3）。软件光栅化下的成本是真机上界
+  stress: { level: 8, seconds: 10, soak: 30, bot: 'runner' },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 90, bot: 'runner', seed: 1, budget: { maxBatches: 4, minVisible: 20 } },
 }

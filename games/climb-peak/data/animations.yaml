@@ -1,0 +1,10 @@
+# 帧动画 clip 表（animationSystem 读 world.data.get('animations')）：
+# sheet = forge.yaml 的精灵表 key；offset = 该 clip 首帧在表里的下标；Visual.key = `${sheet}_${offset + frame}`
+hero_idle: { sheet: hero, offset: 0, frames: 2, fps: 3, loop: true }      # 呼吸起伏
+hero_walk: { sheet: hero, offset: 2, frames: 4, fps: 10, loop: true }     # 腿交替 + 起伏
+hero_jump: { sheet: hero, offset: 6, frames: 1, fps: 1, loop: true }      # 上升
+hero_fall: { sheet: hero, offset: 7, frames: 1, fps: 1, loop: true }      # 下落
+enemy_walk: { sheet: enemy, offset: 0, frames: 2, fps: 6, loop: true }
+enemy_squash: { sheet: enemy, offset: 2, frames: 1, fps: 1, loop: true }  # 被踩扁
+coin_spin: { sheet: coin, offset: 0, frames: 4, fps: 8, loop: true }
+flag_wave: { sheet: flag, offset: 0, frames: 2, fps: 3, loop: true }

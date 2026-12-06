@@ -20,11 +20,32 @@ class FakePlatform implements Platform {
   cancelAnimationFrame(h: number): void {
     if (h === this.h) this.cb = null
   }
+  /** 假时钟 = 最近一次 rAF 时间戳；渲染器"花时间"= 把它往前拨 */
+  clock = 0
+  now(): number {
+    return this.clock
+  }
   frame(ts: number): void {
+    this.clock = ts
     const cb = this.cb
     this.cb = null
     cb?.(ts)
   }
+}
+
+/** sync 花 costMs（拨快假时钟）：第 i 帧的成本由 costs[i] 给 */
+class CostlyRenderer implements Renderer {
+  frame = 0
+  constructor(
+    private readonly platform: FakePlatform,
+    private readonly costs: number[],
+  ) {}
+  init(): void {}
+  sync(): void {
+    this.platform.clock += this.costs[this.frame++] ?? 0
+  }
+  resize(): void {}
+  destroy(): void {}
 }
 
 class FakeRenderer implements Renderer {
@@ -79,6 +100,26 @@ describe('FrameTimes / Game.perf', () => {
     game.perfReset()
     expect(game.perf().samples).toBe(0)
     expect(game.world.hash()).toBe(h) // 帧时间是表现层度量，不影响逻辑哈希
+    game.stop()
+  })
+
+  it('Game.work：每帧主线程耗时（Platform.now 在 rAF 回调首尾各读一次）与帧节奏分开记；perfReset 一起清', async () => {
+    const platform = new FakePlatform()
+    const scene = defineScene({ name: 'work', systems: [], setup(world) { world.spawn(Position({ x: 0, y: 0 })) } })
+    const renderer = new CostlyRenderer(platform, [0, 0.5, 3, 12, 45, 2.5]) // 第 0 次是 ready 时的首帧 render(0)：不在循环里，不计数
+    const game: Game = startGame({ platform, scene, renderer, canvas: null as never, data: {}, seed: 1, deterministic: true })
+    await game.ready
+    expect(game.work().samples).toBe(0) // 首帧 render(0) 不是 rAF 帧
+    game.start()
+    let ts = 1000
+    for (let i = 0; i < 5; i++) platform.frame(ts += 33.4) // 节奏全是 33.4 ms（模拟合成器节流到 30 fps）
+    const w = game.work()
+    // 成本与节奏无关：[0.5, 3, 12, 45, 2.5] → p50 3、p95 45；超 17 ms（45）1 帧、超 40 ms（45）1 帧
+    expect(w).toMatchObject({ samples: 5, p50: 3, p95: 45, max: 45, over16: 1, over33: 1 })
+    expect(game.perf()).toMatchObject({ samples: 4, over16: 4, over33: 0 }) // 节奏 33.4：掉帧 4，但没有 > 40 ms 的卡顿
+    expect(game.perf().p50).toBeCloseTo(33.4, 6)
+    game.perfReset()
+    expect([game.perf().samples, game.work().samples]).toEqual([0, 0])
     game.stop()
   })
 })

@@ -24,6 +24,8 @@ export interface WindowLike extends ListenerTarget {
   devicePixelRatio?: number
   innerWidth?: number
   innerHeight?: number
+  /** 单调时钟；非 DOM 环境（fallbackWindow）没有 → now() 返回 0 */
+  performance?: { now(): number }
 }
 
 export interface StorageLike {
@@ -286,6 +288,10 @@ export class WebPlatform implements Platform {
 
   cancelAnimationFrame(handle: number): void {
     this.win.cancelAnimationFrame(handle)
+  }
+
+  now(): number {
+    return this.win.performance?.now() ?? 0
   }
 
   destroy(): void {

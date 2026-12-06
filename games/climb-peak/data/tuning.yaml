@@ -1,0 +1,81 @@
+# climb-peak 数值表（系统里不出现可调魔法数字，一律 world.data.get('tuning')）
+view: { w: 480, h: 270 }
+tile: 16                                   # 瓦片边长（= 地图 JSON 的 tilewidth）
+level:
+  key: levels/peak01
+  layers: { deco: deco, ground: ground, items: items }
+  gids: { coin: 30, enemy: 31, flag: 32, spawn: 33, decoBase: 20, tileBase: 1 }   # decoBase + 偏移 → deco 帧号；tileBase + 偏移 → terrain 帧号（草 / 泥 / 石 / 雪 / 木板）
+  decoKinds: { c: 0, b: 1, f: 2, g: 3, r: 4, t: 5 }   # 云 / 灌木 / 花 / 草丛 / 石头 / 木牌 → deco 精灵表帧号
+
+# 角色控制器（CharacterController2D）：满跳高度 = jump² / 2g = 56 px = 3.5 格；水平满跳射程 ≈ 82 px
+physics:
+  gravity: 1500
+  move: 150
+  jump: 410
+  maxFall: 520
+  feel: { coyoteTime: 0.1, jumpBufferTime: 0.12, jumpCutMultiplier: 0.45, width: 12, height: 20 }
+
+# 碰撞层位掩码：地形(1) 玩家(2) 敌人(4) 金币(8) 旗帜(16)；tileZ = 瓦片层的绘制 z
+layers: { terrain: 1, player: 2, hazard: 4, pickup: 8, goal: 16, tileZ: 1 }
+
+player:
+  hp: 3                   # 每条命的血量（碰到敌人 -1）
+  lives: 3                # 命归零 → game over
+  invulnTicks: 60         # 受伤后的无敌时间
+  respawnInvulnTicks: 90  # 重生后的无敌时间
+  flashTicks: 8
+  knockbackTicks: 12      # 受伤击退：忽略输入水平移动的 tick 数
+  knockbackX: 110
+  knockbackY: 200
+  stompBounce: 0.55       # 踩到敌人后的反弹 = jump × 0.55
+  stompTolerance: 6       # 玩家脚底 ≤ 敌人顶面 + 6 且正在下落 = 踩到
+  deathDelayTicks: 36     # 死亡到重生的时间
+  cameraLookUp: 24        # 相机目标在玩家中心上方 24 px（看得见落脚点）
+
+enemy: { speed: 40, corpseTicks: 24, ledgeLook: 6, ledgeBox: 4 }   # 前方 (半宽 + ledgeLook) 处脚下 ledgeBox px 内没地 = 悬崖 → 掉头
+pit: { margin: 32 }       # 玩家中心 > 地图高度 + margin → 掉坑死亡
+coin: { radius: 6, bobPx: 2, bobTicks: 40 }
+flag: { w: 16, h: 32 }
+camera: { smooth: 8, zoom: 1 }
+
+fx:
+  dust:      { rate: 0, life: [0.25, 0.45], speed: [20, 60],  angle: [-160, -20], gravity: { x: 0, y: 160 }, size: [3, 1], color: [0xd6d3d1, 0x78716c], additive: false, max: 64 }
+  spark:     { rate: 0, life: [0.3, 0.55],  speed: [40, 110], angle: [0, 360],    gravity: { x: 0, y: 200 }, size: [3, 1], color: [0xfde68a, 0xf59e0b], additive: true,  max: 64 }
+  confetti:  { rate: 0, life: [0.8, 1.4],   speed: [60, 160], angle: [-150, -30], gravity: { x: 0, y: 240 }, size: [3, 2], color: [0xf472b6, 0x60a5fa], additive: false, max: 128 }
+  counts: { land: 8, jump: 4, coin: 12, stomp: 10, hurt: 8, death: 24, win: 48 }
+  shake: { hit: 3, stomp: 2, death: 6, win: 2 }   # 震屏幅度（px；壳用 tween 衰减）
+  cloudDriftPx: 24        # 云的来回漂移幅度
+  cloudDriftTicks: 600    # 漂移周期
+  blinkTicks: 3           # 无敌闪烁间隔
+  blinkScale: 0.7         # 无敌闪烁时的缩放
+  flashScale: 1.15        # 受击瞬间的放大
+
+deco:
+  mountains: [120, 520, 920, 1320, 1720]
+  mountainZ: -5
+  cloudZ: -3
+  plantZ: 2
+
+ui:                        # 屏幕层（480×270）
+  panel: { x: 4, y: 4, w: 204, h: 30 }
+  button: { x: 420, y: 8, w: 56, h: 20 }
+  heart: { x: 16, y: 19, gap: 11, lostScale: 0.5 }
+  coinIcon: { x: 98, y: 18 }
+  hpText: { x: 54, y: 23 }
+  coinText: { x: 108, y: 23 }
+  timeText: { x: 152, y: 23 }
+  banner: { x: 240, y: 118, size: 20 }
+  hudSize: 10
+
+texts: { win: 'PEAK REACHED!', lose: 'GAME OVER', restart: 'RESTART', hp: 'HP', time: 'TIME', coins: 'x' }
+
+bots:
+  # runner 落地时探地形：前方 lookAhead px 处脚下没地 = 坑；再探坑对岸 gapProbe px 宽 —— 与脚下同高 / 更高 → 满跳；更低 → 走下去；
+  # 往下 dropProbe px 都没地 = 无底坑 → 满跳。有墙（脚底以上）/ 70 px 内有敌人也满跳。holdTicks 28 ≥ 上升期 16 tick = 满跳
+  runner: { lookAhead: 14, holdTicks: 28, enemyRange: 70, enemyHeight: 28, gapProbe: 40, dropProbe: 100 }
+  jumper: { decideTicksMin: 12, decideTicksMax: 45, holdTicksMin: 3, holdTicksMax: 30, jumpChance: 0.6, restChance: 0.25 }
+
+debug: { traceCap: 600 }   # 玩家轨迹采样（私有键，探针量跳跃高度用；有界，不随帧数增长）
+
+# neg stress（?stress=L）：每级多放 30 个装饰精灵 + 2 个敌人 + 10 枚金币
+stress: { decoPerLevel: 30, enemiesPerLevel: 2, coinsPerLevel: 10, enemySpots: [[12, 16], [30, 16], [44, 12], [51, 10], [84, 14], [92, 14], [98, 12], [114, 4]], coinSpots: [[6, 13], [12, 14], [16, 14], [22, 14], [28, 14], [33, 14], [37, 14], [44, 10], [50, 8], [55, 11], [60, 10], [65, 8], [70, 10], [75, 8], [84, 12], [92, 12], [98, 10], [102, 8], [106, 6], [110, 4]] }

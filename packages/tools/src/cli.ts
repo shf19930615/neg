@@ -184,7 +184,7 @@ async function main(): Promise<void> {
   // ── simulate / validate ──────────────────────────────────────────────────
   program
     .command('simulate')
-    .description('Run N games per bot and aggregate blackboard metrics → reports/*.simulate.{json,md}')
+    .description('Run N games per bot and aggregate blackboard metrics → reports/*.simulate.{json,md} (--all respects --games)')
     .option('--scene <name>')
     .option('--bots <a,b>', 'bot keys', (v) => v.split(',').map((s) => s.trim()).filter(Boolean))
     .option('--runs <n>', 'runs per bot (default: demo.simulate.runs or 20)', intArg)
@@ -195,7 +195,7 @@ async function main(): Promise<void> {
       const o = opts()
       if (local.all) {
         const out = []
-        for (const d of listDemos(o.root)) {
+        for (const d of (o.games ? listGames(o.root) : listDemos(o.root))) {
           const p = await loadProject(d.dir)
           const sim = p.demo?.simulate
           const names = local.bots ?? sim?.bots ?? Object.keys(p.bots)
@@ -228,7 +228,7 @@ async function main(): Promise<void> {
       if (local.all) {
         const results = []
         let ok = true
-        for (const d of listDemos(o.root).filter((x) => x.hasConstraints)) {
+        for (const d of (o.games ? listGames(o.root) : listDemos(o.root)).filter((x) => x.hasConstraints)) {
           const p = await loadProject(d.dir)
           const file = latestReport(o.root, d.id)
           if (!file) {
@@ -286,7 +286,7 @@ async function main(): Promise<void> {
     .option('--all', 'every demo (uses demo.screenshot defaults)')
     .action(async (local: { tick?: number; bot?: string; seed?: number; out?: string; all?: boolean }) => {
       const o = opts()
-      const targets = local.all ? (o.games ? listGames(o.root) : listDemos(o.root)).map((d) => d.id) : [o.demo ?? (() => { throw new Error('--demo <id> or --all') })()]
+      const targets = local.all ? (o.games ? listGames(o.root) : listDemos(o.root)).map((d) => d.id) : [o.demo ?? o.game ?? (() => { throw new Error('--demo <id> / --game <id> or --all') })()]
       const results = []
       for (const id of targets) {
         const p = await loadProject(demoDir(o, id))
@@ -311,19 +311,19 @@ async function main(): Promise<void> {
     .option('--update', 'write current shot as the new baseline')
     .action(async (local: { tick?: number; bot?: string; seed?: number; update?: boolean }) => {
       const o = opts()
-      if (!o.demo) throw new Error('--demo <id> is required')
-      const p = await loadProject(demoDir(o, o.demo))
+      if (!o.demo && !o.game) throw new Error('--demo <id> or --game <id> is required')
+      const p = await loadProject(demoDir(o, o.demo ?? o.game!))
       const tick = local.tick ?? p.demo?.screenshot?.tick ?? 300
       const bot = local.bot ?? p.demo?.screenshot?.bot ?? null
       const seed = local.seed ?? p.demo?.screenshot?.seed ?? 0
-      const shot = await takeScreenshot({ root: o.root, project: projectRoot(o), demo: o.demo, tick, bot, seed, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: p.demo?.screenshot?.budget })
+      const shot = await takeScreenshot({ root: o.root, project: projectRoot(o), demo: o.demo ?? o.game!, tick, bot, seed, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: p.demo?.screenshot?.budget })
       if (o.pretty) console.log(formatHealth(shot))
       if (!shot.ok) {
         emit({ ok: false, health: shot.problems, current: shot.path, hash: shot.hash })
         process.exitCode = 1
         return
       }
-      const name = shotName(o.demo, tick, bot, seed)
+      const name = shotName(o.demo ?? o.game!, tick, bot, seed)
       const baseline = baselinePath(o.root, name)
       if (local.update || !existsSync(baseline)) {
         mkdirSync(resolve(baseline, '..'), { recursive: true })
@@ -350,7 +350,7 @@ async function main(): Promise<void> {
     .option('--bot <name>', 'bot driving the page (default demo.stress.bot / screenshot.bot)')
     .action(async (local: { all?: boolean; level?: number; seconds?: number; soak?: number; bot?: string }) => {
       const o = opts()
-      const targets = local.all ? await stressTargets(o.root, projectRoot(o)) : [o.demo ?? (() => { throw new Error('--demo <id> or --all') })()]
+      const targets = local.all ? await stressTargets(o.root, projectRoot(o)) : [o.demo ?? o.game ?? (() => { throw new Error('--demo <id> / --game <id> or --all') })()]
       const dev = await startDevServer(resolve(o.root, projectRoot(o)), { logLevel: 'silent' })
       const browser = await launchChromium(['--enable-precise-memory-info'])
       const results = []

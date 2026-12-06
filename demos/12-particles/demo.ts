@@ -164,8 +164,9 @@ export const demo: DemoDef = {
       },
     ],
   },
-  // T4 压力标准参数（neg stress）：×10 = 30 个发射器；SwiftShader 下 p95 33 ms（粒子改为精灵池后曾 57 fps；2026-12-06）
-  stress: { level: 10, seconds: 10, soak: 30, bot: 'fireworks', budget: { maxP95Ms: 34, maxP99Ms: 50, maxNodeGrowth: 400 } },
+  // T4 压力标准参数（neg stress）：×10 = 30 个发射器；每帧成本 p50 3.0 / p95 4.2 ms（粒子是共享纹理的精灵池；2026-12-06；机器被占用时 5.8 / 6.9）。
+  // 场景树允许 +400：粒子精灵池按最大粒子数填满后不再增长（池填满 = 前半段涨、后半段趋平）
+  stress: { level: 10, seconds: 10, soak: 30, bot: 'fireworks', budget: { maxNodeGrowth: 400 } },
   simulate: { ticks: 600, runs: 5 },
   screenshot: { tick: 62, bot: 'fireworks', seed: 1 },
 }

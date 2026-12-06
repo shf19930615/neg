@@ -1,0 +1,90 @@
+# 实体模板（spawnFrom）：组件名 = 注册名；层掩码：玩家 1 · 子弹 2 · 敌人 4 · 道具 8
+player:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: player, z: 10 }
+    Collider: { shape: circle, r: 7, layer: 1, mask: 12, static: false }      # 12 = 敌人(4) | 道具(8)
+    Tag: { value: player }
+bullet:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: bullet, z: 5 }
+    Collider: { shape: circle, r: 3, layer: 2, mask: 4, static: false }       # 只打敌人
+    Velocity: { vx: 0, vy: 0 }
+    Tag: { value: bullet }
+grunt:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: grunt, z: 6 }
+    Collider: { shape: circle, r: 7, layer: 4, mask: 3, static: false }       # 撞玩家(1) 与子弹(2)；敌人互不碰撞
+    Health: { hp: 1 }
+    Foe: { kind: grunt, speed: 0, phase: 0, flashUntil: 0 }
+    Tag: { value: enemy }
+brute:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: brute, z: 6 }
+    Collider: { shape: circle, r: 11, layer: 4, mask: 3, static: false }
+    Health: { hp: 3 }
+    Foe: { kind: brute, speed: 0, phase: 0, flashUntil: 0 }
+    Tag: { value: enemy }
+dart:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: dart, z: 6 }
+    Collider: { shape: circle, r: 5, layer: 4, mask: 3, static: false }
+    Health: { hp: 1 }
+    Foe: { kind: dart, speed: 0, phase: 0, flashUntil: 0 }
+    Tag: { value: enemy }
+pickup:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: pickup-heal, z: 7 }
+    Collider: { shape: circle, r: 8, layer: 8, mask: 1, static: false }       # 只撞玩家
+    Pickup: { kind: heal, expiresAt: 0 }
+    Tag: { value: pickup }
+fxKill:
+  components:
+    Position: { x: 0, y: 0 }
+    Emitter: { preset: burst, rate: 0 }                                       # 击杀爆炸（手动 emit）
+    Tag: { value: fx }
+fxHurt:
+  components:
+    Position: { x: 0, y: 0 }
+    Emitter: { preset: fire, rate: 0 }                                        # 受伤火花（手动 emit）
+    Tag: { value: fx }
+floor:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: floor, z: -10 }
+    Tag: { value: floor }
+label:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: label, z: 104, space: screen }
+    Text: { text: '', size: 11, color: 0xcbd5e1, dx: 0, dy: 0 }
+    Tag: { value: label }
+comboBar:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: comboBar, z: 103, space: screen }
+    UiRect: { interactive: false, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 100, h: 5, disabled: false }
+    Tag: { value: comboBar }
+overPanel:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: overPanel, z: 100, space: screen }
+    UiRect: { interactive: false, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 200, h: 160, disabled: false }
+    Tag: { value: overPanel }
+restart:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: button, z: 102, space: screen }
+    UiRect: { interactive: true, ax: 0.5, ay: 0.5, ox: 0, oy: 0, w: 100, h: 28, disabled: false }
+    Tag: { value: restart }
+overLabel:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: overLabel, z: 101, space: screen }
+    Text: { text: '', size: 11, color: 0xcbd5e1, dx: 0, dy: 0 }
+    Tag: { value: overLabel }

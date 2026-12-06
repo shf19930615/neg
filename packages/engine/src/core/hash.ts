@@ -4,7 +4,11 @@
  * 注意：跨运行时（Node ↔ Chromium）Math.sin/cos 可能差 1 ulp，哈希不保证互换。
  */
 
-/** 键排序、NaN/Infinity/-0 保留、函数 → 'fn' 的确定性序列化。 */
+/**
+ * 键排序、NaN/Infinity 保留、函数 → 'fn' 的确定性序列化。
+ * -0 当作 0：哈希的域是"JSON 可往返的纯数据"（快照 / 存档都走 JSON，-0 过不去 → restore 后哈希会变）。
+ * 曾区分 -0：`Math.round(-0.4)` 写进组件 → snapshot → restore → 哈希对不上，游戏只能到处写 `+ 0`（T3 climb-peak）。
+ */
 export function stableStringify(value: unknown): string {
   if (value === null) return 'null'
   const t = typeof value
@@ -13,8 +17,7 @@ export function stableStringify(value: unknown): string {
     if (Number.isNaN(n)) return 'NaN'
     if (n === Infinity) return 'Infinity'
     if (n === -Infinity) return '-Infinity'
-    if (Object.is(n, -0)) return '-0'
-    return String(n)
+    return n === 0 ? '0' : String(n) // -0 === 0
   }
   if (t === 'string') return JSON.stringify(value)
   if (t === 'boolean') return value ? 'true' : 'false'

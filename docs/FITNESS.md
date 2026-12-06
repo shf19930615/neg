@@ -1,0 +1,111 @@
+# 引擎适合度报告（T1–T7）
+
+**结论（2026-12-06）**：neg 已经适合"**无头优先的确定性 2D 游戏**"从原型到 Web 发布：三个没有先验上下文的会话各做出一个完整游戏（解谜 / 竞技场射击 / 平台跳跃），**做游戏期间引擎源码改动 0 次**，全部门禁绿。
+**还没有证明的**：真机 60 fps、真人的手感评价、非 Web 平台（T7）—— 这三件事只能由人在目标设备上做。
+
+适合度 = 能不能用这个引擎做出游戏，**不由 demo 数量证明**。证据只有三种：门禁的输出、三个游戏的 `FRICTION.md`、按记录修进引擎的回归测试。
+
+环境：Ryzen 7 4800U（8 核，测试时 1.4 GHz）· Windows 11 · Node 24 · Playwright 1.65 自带 Chromium 159（无头 + SwiftShader 软件光栅化）。
+
+## 1. T1–T7 判定
+
+| T | 问题 | 判定 | 证据 |
+|---|---|---|---|
+| T1 | 引擎的每个能力都被真实用过 | **✓** | 21 个模块 API 覆盖 100% + `docs/api.plan.json` 合同无缺项（`neg coverage`）；17 个 demo 每个认领自己的模块 |
+| T2 | 结果可信（确定性 / 回放 / 快照） | **✓** | 17 个 demo 的全部 probe 与 3 个游戏的 37 个 probe（10 + 10 + 17）全部两次哈希一致；`snapshot → 改 → restore → 回放` 逐 tick 同哈希有引擎级回归（含 `-0`）与游戏探针（lights-out `snapshot_rollback`、climb-peak 的快照回放）。T3 抓到并修掉 2 个破坏它的 bug：restore 别名、`-0` 哈希 |
+| T3 | 能做出游戏（不改引擎） | **✓** | 见 §2：三种类型、每个 1.7–1.9 k 行、首次可玩 ≈ 14–45 个工具轮次、引擎改动 0 次；别扭 47 条全部有绕过方式（§3） |
+| T4 | 性能有门禁 | **✓（有保留）** | `neg stress`：6 个压力负载的每帧成本（含软件光栅化）p50 0.8–6.4 ms / p95 1.3–14.7 ms（同一台机器空闲时 / 被占用时相差 3–4 倍），都在 8 / 17 ms 预算内（只有刻意顶到封顶的 swarm-arena ×5 把 p95 放宽到两帧 34 ms：它的 p50 仍 ≤ 8）；soak 内存与场景树不增长。保留：软件光栅化是真机上界，**真机 60 fps 未证**；帧节奏在无头软件合成下连空画布都会在 30 / 60 fps 之间随机器状态翻转（T3 曾为此误查渲染器）→ 门禁已改为看成本 |
+| T5 | 能发布 | **✓ / ☐** | `neg ship`：demos 17 页 + games 4 页生产构建成功、构建产物在 Chromium 里 0 错误、首屏 580–700 KB（Pixi 未压缩，无 gzip）。☐ 真机清单（触屏 / 音频解锁 / 存档 / 横竖屏 / 帧率 / 弱网）**没有人跑过** |
+| T6 | 别扭能变好（记录 → 修复 → 回归） | **✓** | §3：47 条摩擦归并成 35 个问题，其中 **17 个已修进引擎 / 工具**并各有回归测试，18 个排进待办（15 个引擎 / 工具缺口 + 测试口径 / 流程 / 并发环境各 1） |
+| T7 | 真人与真机 | **✗ 未做** | 三个游戏里只有 lights-out 与 swarm-arena 跑过脚本驱动的直播试玩（真鼠标 / 键盘事件），climb-peak 只有 1 条脚本键盘回归；**10 分钟真人试玩 0 次**，真机 0 台。平台跳跃的"手感"目前只有探针证据 |
+
+## 2. 三个游戏（`games/`）
+
+每个游戏由一个**没有先验上下文**的会话按 CLAUDE.md + 文档 + 技能做出：只允许读文档与跑门禁，不许改 `packages/`、`demos/`、`tools/`。
+
+| | lights-out | swarm-arena | climb-peak |
+|---|---|---|---|
+| 类型 | 翻灯解谜（12 关、星级、撤销、存档、过关动画） | 俯视竞技场射击（波次、连击、道具、鼠标瞄准、结算重开） | 横向卷轴平台跳跃（土狼 / 缓冲 / 可变跳、敌人、金币、3 条命、120 格关卡） |
+| 规模 | 1.7 k 行 TS + 183 行 yaml · 8 资产 | 1.8 k 行 + 197 行 yaml · 16 资产 | 1.9 k 行 + 264 行 yaml + 51 KB 关卡 JSON · 15 资产 |
+| probe / 约束 | 10 / 18 | 10 / 21 | 17 / 16 |
+| 首次可玩 | ≈ 45 轮（全部门禁绿 ≈ 75 轮） | 无头 ≈ 14 轮、页面 ≈ 22 轮 | 未记录（会话中断） |
+| 引擎改动 | 0 | 0 | 0 |
+| 摩擦条目 | 14 | 19 | 14（重建） |
+| 门禁（收尾复跑） | probe 10/10 · validate 18/18 · visual-diff 0 · ship ✓ | 10/10 · 21/21 · 0 · ✓ | 17/17 · 16/16 · 0 · ✓ |
+| 每帧成本（压力负载） | p50 0.8 / p95 1.3 ms（被占用时 1.4 / 2.3；×8：205 可见） | 3.2 / 14.6 ms（×5：391–484 可见，1 批次；p95 是 GC 尾部） | 1.3 / 2.0 ms（被占用时 3.4 / 5.2；×2：165 可见，710 实体） |
+| 直播试玩 | 脚本驱动真鼠标键盘：游戏 bug 0、引擎 2（均已修） | 脚本驱动：引擎 1（已修）、游戏 1 | 只有 1 条脚本键盘回归；**没有真人** |
+
+过程说明：lights-out 与 swarm-arena 的会话跑完了全部门禁并自己写了 FRICTION / README；climb-peak 的两个会话先后因 API 用量中断（400 / 429），游戏代码 / 探针 / 约束完整，FRICTION.md 与 README 由编排者按源码注释重建，并补跑门禁。
+
+demo 侧的压力负载（每帧成本 p50 / p95，含软件光栅化）：06-collision ×20（200 个球）1.3 / 2.2 ms · 12-particles ×10（30 个发射器）3.0 / 4.2 ms · 13-render ×8（≈ 950 个精灵）2.0 / 2.8 ms（机器被占用时 5.0 / 7.7 · 5.8 / 6.9 · 5.3 / 6.3），全部 1 个批次。
+
+## 3. 摩擦 → 修复
+
+来源：三个 `games/*/FRICTION.md`（L = lights-out，S = swarm-arena，C = climb-peak）。"命中"= 多少个游戏独立撞到。
+
+### 已修进引擎 / 工具（每条都有回归测试）
+
+| 问题 | 命中 | 修法 |
+|---|---|---|
+| `World.restore()` 不克隆快照数据：同一快照 restore 第二次拿到被污染的状态 | L#1 S#1 | restore 时逐条 `clonePlain`（engine/test/world.test.ts） |
+| 一帧内的快速点击永远没有 up / tap，ButtonState 卡住 | L#2 S#2 | `dispatchUi` 同 tick 连发 down → up → tap（modules.test.ts） |
+| 共用 dev server 的热重载没有项目标识：别的游戏改 yaml 把它的 tuning 灌进本页 | L#3 | payload 带 `project`，壳只应用自己的 |
+| `VisualSpec.sprite.w/h` 被忽略；修的时候又走过头：带碰撞盒、没写 w/h 的精灵被按 Collider 放大 | L#5 S#16 C · 收尾回归 | baseScale = 规格 ÷ 纹理；精灵尺寸只认 `spec.w/h` 与 UiRect，不看 Collider（human-input.test.ts） |
+| `stableStringify` 区分 `-0`，快照走 JSON → restore 后哈希对不上 | C#2 | 哈希域 = JSON 可往返的纯数据，`-0` 当 `0`（core.test / world.test） |
+| 控制器对象不在快照里，没有 API 从镜像回填 → 只能 cast 写私有字段 | C#1 | `CharacterController2D.state()`（逐位一致）+ `restore()`（physics.test.ts） |
+| `uiSystem(root)` 的 root 在模块加载时固定，不能来自 tuning | L#6 S#18 C#13 | `uiSystem(root | (world) => Rect)` |
+| `defineProbe({ inputs })` 是静态数组，setup 之前拿不到坐标 | L#10 | `inputs` 可为 `(world) => ScriptedInput[]` |
+| 首帧必是品红占位（纹理在 ready 之后才上传） | L#11 S | `ShellOptions.beforeFirstFrame` |
+| 截图与页面的异步换入竞速：同一张基线一天是占位符、一天是美术稿 | 收尾（15-assets） | `ShellOptions.settle`：`isReady` 等页面的异步部分做完 |
+| 瓦片层是一个 Graphics 每帧重画几百个矩形（软件渲染 50–66 ms/帧） | C#3 | 瓦片视图改成精灵池（08-tilemap 差异 0） |
+| 文字一变就销毁重建 PIXI.Text | S#5 C#4 | 重建键不含文字，原地改 `Text.text` |
+| `SpatialHash.query` 每次调用分配 Set + 数组 | S#15 | 复用 `seen`，不分配 |
+| forge 的 key 正则错误信息不显示规则 | L#9 S#12 | zod 错误信息带规则 |
+| BGM 的 bpm 不整除循环 → 最后一个音被截断，报错看不出原因 | L#8 S#13 | `chiptune` 按循环长度吸附 bpm（assets-forge.test.ts） |
+| `screenshot / visual-diff / stress` 不认 `--game`；`simulate / validate --all` 不认 `--games` | S#9 L#13 | 全部认（cli） |
+| 帧节奏被当成性能证据：环境底噪 33 ms 写成了"预算 34 ms 通过" | C#5 S#11 | `neg stress` 看每帧成本（`Game.work()` + `Platform.now()` + `gl.finish()`）+ 环境基线；`stressProblems` 纯函数可单测 |
+
+### 还没做（按命中次数与阻塞程度排序）
+
+| 问题 | 命中 | 游戏现在怎么绕 | 建议 |
+|---|---|---|---|
+| 输入层没有**悬停鼠标位置**；非按下指针喂进去会被当成每 tick 一次点击 | S#3 S#4 | 壳监听 pointermove 写私有键 `_mouse` | `InputState.hover?: {x,y}`（L0 语义：没有按下时的指针位置，不产生边沿） |
+| `TileLayer` 视图只支持调色板纯色，**不支持 tileset 贴图** | C#14 | 每个实心格一个精灵（~670 个实体） | 视图按 `tileSourceRect` 切 tileset 纹理的 frame |
+| `Visual` 没有逐实体的 `tint` / `alpha` | S#16 C#6 | 受击 / 无敌用缩放或换 key（换 key 重建视图） | `Visual.tint?`、`Visual.alpha?` |
+| 切 `Visual.key`（帧动画）仍会重建视图 | S#5 | 尽量用 scale / rotation | 同类型 spec 之间复用显示对象（只换纹理 / 文字） |
+| `Emitter` 只有 3 个写死的预设，`configOf` 不读 data | S#6 | 自己 new ParticleSim 塞进私有键 `_particles`（依赖内部实现） | `Emitter.config` 或 `data/particles.yaml` |
+| `neg simulate` 把每个公开数值键聚合成 6 列（180+ 列不可读） | S#7 | 读 .json 自己挑 | `demo.simulate.metrics` 白名单 |
+| tween 不可寻址 / 不可快照：由 tween 驱动的哈希状态无法还原 | L#4 | 重建 TweenManager + 逐步 update 寻址 | `Tween.seek()` / 数据化 tween |
+| 画布内文字只能 ASCII（无头 Chromium 没有中文字体） | L#7 C#9 | 画布内英文，中文放 DOM HUD | 位图字体 / 字模资产 |
+| `negContent` 只校验 / 热重载 yaml，JSON 地图走另一条路 | C#7 | 手动 `safeParse` | 插件接受 `*.json` |
+| 壳没有每帧表现回调：震屏要自己开第三个 rAF 循环 | C#8（99-showcase 同） | 自己开 FixedStepLoop | `ShellOptions.onFrame` 或 `shakeSystem` |
+| soak 检查假设静态负载：波次游戏的敌人在 soak 期间本来就在涨 | S#10 | 压力负载封顶成稳态 | 文档写明 + `demo.stress.steadyAfter` |
+| `world.query` 回调里给外层变量赋值，TS 收窄成 never | S#14 | 单元素数组 | 文档给"取最近实体"范式 / `queryFirst` |
+| games 闸门用正则从源码抠 `demo.guide`，必须是 2 空格缩进的字面量 | S#17 | 按字面量写 | 闸门用 `loadProject` 读；技能写明 |
+| forge 的图片与音频共用 key 命名空间；`assets check` 的"清单里没有"不带命令 | C#10 C#11 | 换名；查文档 | 分命名空间；错误信息带 `neg assets gen` |
+| 闸门测试用 2 局现场 simulate 验证约束（局间方差大） | S#8 | 阈值同时核对 2 局样本 | 闸门读最新报告，或局数与 `demo.simulate` 一致 |
+| 流程：FRICTION / README 留到最后写，会话中断即全丢；架构变化后探针 / 约束里的数字过期 | C#12 | 编排者重建 | `/build`：当场追加；架构变化后重跑 probe + simulate |
+| 并发噪声：多个会话同时 build / 跑门禁会让 dist 写一半、帧率抖动 | L#14 S#19 | 重跑 | 性能门禁串行跑；不要在别的会话跑门禁时重建 dist |
+
+## 4. 适合与不适合（现在）
+
+**适合**（有游戏与门禁证据）
+- 回合 / 网格 / 解谜：状态全在组件与 blackboard，撤销 = 快照回滚，存档 = `save/load`（lights-out）
+- 实体密集的实时游戏：几百个精灵 1 个批次，每帧成本个位数毫秒（swarm-arena ×5：391–484 可见，p50 3.2–6.4 ms、p95 14.6 ms 含软件光栅化）
+- 平台跳跃：角色控制器（土狼 / 缓冲 / 可变跳）+ 瓦片碰撞 + 可回滚（climb-peak）
+- 平衡闭环：bot × 多局 simulate → 可证伪约束（三个游戏 55 条约束全部来自真实报告）
+
+**不适合 / 会别扭**（现在）
+- 依赖鼠标悬停的游戏（瞄准 / 提示）：没有 L0 悬停输入
+- 需要逐实体变色 / 淡出的表现（受击闪白、幽灵 / 隐身）
+- 带贴图的大地图卷轴：TileLayer 没有贴图，只能每格一个精灵
+- 画布内中文 UI、长文本
+- 对真机 60 fps 有硬要求的项目：只能证明软件光栅化下的成本上限，真机要人测
+- 微信 / Steam：没有任何平台适配代码
+
+## 5. 下一步（按性价比）
+
+1. **T7**：找人在真机上按 `neg ship` 的真机清单测一轮，并试玩 climb-peak 10 分钟 —— 这是现在唯一没有证据的一层
+2. 输入层悬停鼠标 + `Visual.tint / alpha` + TileLayer 贴图（三个游戏各命中 1–2 次，都是通用需求）
+3. simulate 指标白名单 + 壳的 `onFrame`（让平衡闭环与震屏不再别扭）
+4. 之后才轮到微信适配（`Platform.target` 已预留，但渲染层依赖 canvas / WebGL）

@@ -44,6 +44,8 @@ interface View {
   /** 规格尺寸 / 纹理尺寸（圆形共享纹理按直径缩放）；精灵 / 文字 / 图形 = 1 */
   baseScaleX: number
   baseScaleY: number
+  /** 当前显示的文字（变更时原地改 PixiText.text，不重建视图） */
+  text: string
 }
 
 function sizeOf(spec: VisualSpec, collider: { w: number; h: number; r: number } | undefined, ui: { w: number; h: number } | undefined, r0: number, w0: number, h0: number): { w: number; h: number; r: number } {
@@ -51,7 +53,8 @@ function sizeOf(spec: VisualSpec, collider: { w: number; h: number; r: number } 
     const r = spec.radius ?? (collider && collider.r > 0 ? collider.r : r0)
     return { w: r * 2, h: r * 2, r }
   }
-  // 控件（UiRect）按布局尺寸画；其次 spec 尺寸；再次 Collider；最后默认
+  // 矩形视图：spec 尺寸 → 控件矩形（UiRect，面板 / 按钮按布局画）→ Collider（调试画碰撞盒）→ 默认。
+  // 精灵不走这里（见 sync：不看 Collider）
   const w = spec.w ?? ui?.w ?? (collider && collider.w > 0 ? collider.w : w0)
   const h = spec.h ?? ui?.h ?? (collider && collider.h > 0 ? collider.h : h0)
   return { w, h, r: 0 }
@@ -138,13 +141,23 @@ export class PixiRenderer implements Renderer {
       const collider = world.get(item.id, Collider)
       const ui = world.get(item.id, UiRect)
       const text = item.text ?? ''
-      const size = sizeOf(spec, collider, ui, 16, 32, 32)
-      const sizeKey = `${size.w}x${size.h}|${item.textSize}|${item.textColor}|${text}`
+      // 精灵的画法尺寸只认 spec.w/h 与控件矩形（UiRect），不看 Collider：碰撞盒常常比美术大 / 小。
+      // 曾对精灵也走 Collider 回退：带 32×32 碰撞盒、没写 w/h 的 16×16 装饰星被画成 2 倍大（三游戏适合度回归抓到）
+      const spriteW = spec.type === 'sprite' ? (spec.w ?? ui?.w) : undefined
+      const spriteH = spec.type === 'sprite' ? (spec.h ?? ui?.h) : undefined
+      const size = spec.type === 'sprite' ? { w: spriteW ?? 0, h: spriteH ?? 0, r: 0 } : sizeOf(spec, collider, ui, 16, 32, 32)
+      // 重建键不含文字内容：文字变了只改 PixiText.text（Pixi 只在字符串真的变了时重新栅格化）。
+      // 曾把 text 放进键 → HUD 文字每 tick 变一次就销毁 + 新建一个 Text（canvas 栅格化 + 纹理上传 + GC）：
+      // 几百实体的游戏里 HUD 一行就吃掉一半帧预算（T3 swarm-arena / climb-peak）
+      const sizeKey = `${spriteW ?? size.w}x${spriteH ?? size.h}|${item.textSize}|${item.textColor}`
       let view = this.views.get(item.id)
       if (!view || view.key !== item.key || view.spec !== spec || view.sizeKey !== sizeKey) {
         if (view) view.display.destroy()
-        view = this.makeView(item.key, spec, size, text, item.textSize, item.textColor)
+        view = this.makeView(item.key, spec, size, sizeKey, text, item.textSize, item.textColor)
         this.views.set(item.id, view)
+      } else if (view.text !== text) {
+        view.text = text
+        if (view.display instanceof PixiText) view.display.text = text
       }
       const layer = item.space === 'screen' ? this.screenLayer : this.worldLayer
       if (view.display.parent !== layer) layer.addChild(view.display)
@@ -180,9 +193,10 @@ export class PixiRenderer implements Renderer {
     this.lastStats = { views: this.views.size, visible: fs.visible, batches: this.batches, culled: fs.culled, texts: fs.texts }
   }
 
-  private makeView(key: string, spec: VisualSpec, size: { w: number; h: number; r: number }, text: string, textSize: number, textColor: number): View {
+  private makeView(key: string, spec: VisualSpec, size: { w: number; h: number; r: number }, sizeKey: string, text: string, textSize: number, textColor: number): View {
     let display: Container
-    let baseScale = 1
+    let baseScaleX = 1
+    let baseScaleY = 1
     if (spec.type === 'text') {
       const t = new PixiText(text, { fontFamily: spec.font ?? 'monospace', fontSize: spec.size ?? textSize, fill: spec.color ?? textColor })
       t.anchor.set(spec.anchor ?? 0.5)
@@ -190,9 +204,15 @@ export class PixiRenderer implements Renderer {
     } else if (spec.type === 'sprite') {
       const sprite = new Sprite(this.textures.get(spec.texture ?? key))
       sprite.anchor.set(0.5)
-      sprite.width = size.w
-      sprite.height = size.h
       sprite.tint = spec.tint ?? 0xffffff
+      // 规格给了 w/h（或控件矩形）才缩放；没给 = 纹理原尺寸。baseScale = 目标尺寸 ÷ 纹理尺寸，sync 每 tick 按它重设 scale
+      // （曾漏 → sprite 的 w/h 被忽略，永远画纹理原尺寸；三游戏适合度测试抓到）
+      if (size.w > 0 && size.h > 0) {
+        sprite.width = size.w
+        sprite.height = size.h
+      }
+      baseScaleX = sprite.scale.x
+      baseScaleY = sprite.scale.y
       display = sprite
     } else if (spec.type === 'circle') {
       // 圆：共享圆形纹理的 Sprite（tint 着色、按直径缩放；描边 = 底下一个更大的同色圆）—— 几百个运动的圆进一个批次。
@@ -212,7 +232,7 @@ export class PixiRenderer implements Renderer {
         stroke.scale.set(k, k)
         display.addChild(stroke, fill)
       }
-      baseScale = (size.r * 2) / tex.width
+      baseScaleX = baseScaleY = (size.r * 2) / tex.width
     } else {
       const g = new Graphics()
       g.beginFill(spec.color)
@@ -224,7 +244,7 @@ export class PixiRenderer implements Renderer {
       }
       display = g
     }
-    return { display, key, spec, sizeKey: `${size.w}x${size.h}|${textSize}|${textColor}|${text}`, baseScaleX: baseScale, baseScaleY: baseScale }
+    return { display, key, spec, sizeKey, baseScaleX, baseScaleY, text }
   }
 
   /** 纹理 / 视觉注册表在首帧之后才就位时调用：销毁全部缓存视图，下一帧按新纹理重建 */

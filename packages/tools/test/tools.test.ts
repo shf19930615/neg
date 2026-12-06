@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -71,52 +71,52 @@ describe('reports', () => {
 })
 
 describe.skipIf(!hasDist)('neg CLI (dist)', () => {
-  const run = (args: string[], root: string): unknown => JSON.parse(execFileSync(process.execPath, [CLI, '--root', root, '--project', FIXTURE, ...args], { encoding: 'utf8', cwd: ROOT }))
+  /** 异步跑 CLI：execFileSync / spawnSync 会卡住 vitest worker 的事件循环几十秒 → onTaskUpdate RPC 超时（用例全绿却退出码 1） */
+  const exec = (args: string[]): Promise<{ code: number; stdout: string; stderr: string }> =>
+    new Promise((resolve) => {
+      execFile(process.execPath, [CLI, ...args], { encoding: 'utf8', cwd: ROOT, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+        const code: unknown = err ? (err as { code?: unknown }).code : 0
+        resolve({ code: typeof code === 'number' ? code : 1, stdout: stdout ?? '', stderr: stderr ?? '' })
+      })
+    })
+  const run = async (args: string[], root: string): Promise<unknown> => JSON.parse((await exec(['--root', root, '--project', FIXTURE, ...args])).stdout)
 
-  it('list / run / inspect / probe / simulate / validate', () => {
+  it('list / run / inspect / probe / simulate / validate', async () => {
     const root = mkdtempSync(join(tmpdir(), 'neg-cli-'))
-    const scenes = run(['list', 'scenes'], root) as Array<{ key: string }>
+    const scenes = (await run(['list', 'scenes'], root)) as Array<{ key: string }>
     expect(scenes[0]?.key).toBe('fixture')
-    const bots = run(['list', 'bots'], root) as Array<{ name: string }>
+    const bots = (await run(['list', 'bots'], root)) as Array<{ name: string }>
     expect(bots.map((b) => b.name)).toEqual(['runner', 'lazy'])
-    const r = run(['run', '--ticks', '30', '--seed', '1', '--bot', 'runner'], root) as { ticks: number; hash: string; bot: string }
+    const r = (await run(['run', '--ticks', '30', '--seed', '1', '--bot', 'runner'], root)) as { ticks: number; hash: string; bot: string }
     expect(r.ticks).toBe(30)
     expect(r.bot).toBe('runner')
     expect(r.hash).toHaveLength(16)
-    const insp = run(['inspect', '--tick', '10', '--query', 'Position & Tag', '--limit', '2'], root) as { rows: unknown[]; tick: number }
+    const insp = (await run(['inspect', '--tick', '10', '--query', 'Position & Tag', '--limit', '2'], root)) as { rows: unknown[]; tick: number }
     expect(insp.tick).toBe(10)
     expect(insp.rows).toHaveLength(1)
-    const pr = run(['probe'], root) as { ok: boolean; demos: Array<{ ok: boolean }> }
+    const pr = (await run(['probe'], root)) as { ok: boolean; demos: Array<{ ok: boolean }> }
     expect(pr.ok).toBe(true)
-    const sm = run(['simulate', '--bots', 'runner', '--runs', '2', '--ticks', '300'], root) as { bots: Array<{ stats: Record<string, number> }>; report: string }
+    const sm = (await run(['simulate', '--bots', 'runner', '--runs', '2', '--ticks', '300'], root)) as { bots: Array<{ stats: Record<string, number> }>; report: string }
     expect(sm.bots[0]?.stats.ticks_p50).toBe(101)
     expect(existsSync(sm.report)).toBe(true)
-    const v = run(['validate'], root) as { pass: boolean; unfalsifiable: string[] }
+    const v = (await run(['validate'], root)) as { pass: boolean; unfalsifiable: string[] }
     expect(v.pass).toBe(true)
     expect(v.unfalsifiable).toHaveLength(1)
   })
 
-  it('出错：stderr JSON + 退出码 1', () => {
+  it('出错：stderr JSON + 退出码 1', async () => {
     const root = mkdtempSync(join(tmpdir(), 'neg-cli-'))
-    let stderr = ''
-    let code = 0
-    try {
-      execFileSync(process.execPath, [CLI, '--root', root, '--project', FIXTURE, 'run', '--bot', 'nope'], { encoding: 'utf8', cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] })
-    } catch (err) {
-      const e = err as { stderr: string; status: number }
-      stderr = e.stderr
-      code = e.status
-    }
-    expect(code).toBe(1)
-    expect(JSON.parse(stderr.trim().split('\n').pop()!)).toEqual({ error: expect.stringContaining('unknown bot') })
+    const r = await exec(['--root', root, '--project', FIXTURE, 'run', '--bot', 'nope'])
+    expect(r.code).toBe(1)
+    expect(JSON.parse(r.stderr.trim().split('\n').pop()!)).toEqual({ error: expect.stringContaining('unknown bot') })
   })
 
-  it('coverage --root 指向仓库：结构正确（未达标时退出码 1 但仍输出 JSON）', () => {
-    const r = spawnSync(process.execPath, [CLI, '--root', ROOT, 'coverage'], { encoding: 'utf8', cwd: ROOT })
+  it('coverage --root 指向仓库：结构正确（未达标时退出码 1 但仍输出 JSON）', async () => {
+    const r = await exec(['--root', ROOT, 'coverage'])
     const cov = JSON.parse(r.stdout) as { modules: Array<{ module: string; total: number }>; ok: boolean }
     expect(cov.modules.map((m) => m.module)).toEqual(expect.arrayContaining(['core', 'input', 'world', 'probe', '@neg/platform', '@neg/render-pixi', '@neg/content']))
     expect(cov.modules.find((m) => m.module === 'core')!.total).toBeGreaterThan(10)
-    expect(r.status).toBe(cov.ok ? 0 : 1)
+    expect(r.code).toBe(cov.ok ? 0 : 1)
   })
 })
 

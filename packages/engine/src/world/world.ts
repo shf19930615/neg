@@ -452,7 +452,9 @@ export class World {
     this.tick = s.tick
     this.nextId = s.nextId
     this.stores.clear()
-    for (const [name, entries] of Object.entries(s.stores)) this.stores.set(name, new Map(entries))
+    // 每条组件数据都克隆：曾直接引用快照里的对象 → restore 后系统改组件等于改快照，同一快照第二次 restore 拿到被污染的状态
+    // （分支调试 / MCP 会话的 snapshot → 试两条分支 只对第一条分支正确；三游戏适合度测试 lights-out 会话抓到）
+    for (const [name, entries] of Object.entries(s.stores)) this.stores.set(name, new Map(entries.map(([id, d]) => [id, clonePlain(d)])))
     this.members.clear()
     for (const [id, names] of s.members) this.members.set(id, new Set(names))
     // blackboard：公开的纯数据键从快照恢复；`_` 私有键与不可序列化的对象（控制器、缓存、快照句柄）保留当前值

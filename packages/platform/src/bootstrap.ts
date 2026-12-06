@@ -16,6 +16,9 @@ export function startGame(opts: GameOptions): Game {
   let over = false
   let frames = 0
   const frameTimes = new FrameTimes()
+  // 每帧主线程耗时（模拟 + 渲染器 sync）。帧节奏（rAF 间隔）由浏览器合成器决定 —— 无头软件合成下连一张 2D 画布 fillRect
+  // 都只有 30 fps（T3 适合度测试时误当成游戏的问题查了半天）；每帧成本才是引擎 / 游戏能负责的数字
+  const workTimes = new FrameTimes()
 
   const findSelf = (tag: string): EntityId | null => {
     let found: EntityId | null = null
@@ -41,6 +44,7 @@ export function startGame(opts: GameOptions): Game {
     opts.platform,
     (steps, alpha, dt) => {
       frameTimes.push(dt)
+      const t0 = opts.platform.now()
       if (steps > 0) {
         // 人类输入：没有 bot 驱动时，每个渲染帧采样一次平台输入（released 指针是一次性的，不能在 steps=0 的帧采样）
         // 曾漏掉这一步：WebInput 监听了键盘 / 指针却没人读 —— 所有 demo 对真人都没反应，而 bot / 脚本输入的检查全部绿
@@ -50,6 +54,7 @@ export function startGame(opts: GameOptions): Game {
       render(alpha)
       frames++
       opts.onFrame?.(game)
+      workTimes.pushMs(opts.platform.now() - t0)
     },
     world.fixedDt,
     opts.maxCatchUp ?? 5,
@@ -57,6 +62,8 @@ export function startGame(opts: GameOptions): Game {
 
   const ready = (async (): Promise<void> => {
     await opts.renderer.init(opts.canvas)
+    // 首帧前让项目上传纹理：曾在 ready 之后才上传 → 每次加载首帧必是品红占位 + texture missing 警告（适合度测试 lights-out 会话）
+    opts.beforeFirstRender?.(world)
     render(0)
   })()
 
@@ -96,7 +103,11 @@ export function startGame(opts: GameOptions): Game {
       return world.data.toJSON()
     },
     perf: () => frameTimes.stats(),
-    perfReset: () => frameTimes.reset(),
+    work: () => workTimes.stats(),
+    perfReset: () => {
+      frameTimes.reset()
+      workTimes.reset()
+    },
   }
 
   if (!opts.deterministic) void ready.then(() => loop.start())

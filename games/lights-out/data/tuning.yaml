@@ -1,0 +1,29 @@
+view: { w: 400, h: 300 }
+# 棋盘区域（屏幕坐标）：格子边长 = min(maxCell, (min(w, h) + gap) / N − gap)，棋盘在区域内居中
+grid: { x: 16, y: 44, w: 236, h: 248, gap: 4, maxCell: 60 }
+ui:
+  panel: { x: 258, y: 40, w: 134, h: 252 }          # 右侧面板（不拦截指针）
+  levels: { x: 262, y: 56, w: 38, h: 22, cols: 3, gapX: 6, gapY: 6 }   # 12 个关卡按钮：3 列 × 4 行
+  undo: { x: 262, y: 170, w: 60, h: 24 }
+  reset: { x: 328, y: 170, w: 60, h: 24 }
+  sound: { x: 262, y: 200, w: 126, h: 22 }
+  stars: { y: 236, xs: [296, 318, 340] }            # 三颗评价星的精灵中心
+  flashTicks: 8                                       # 按钮高亮时长（快速点击收不到 up，靠它复位）
+stars: { twoMult: 2 }                                 # 步数 ≤ par 三星；≤ par × 2 两星；否则一星
+win:
+  autoNextTicks: 150                                  # 过关 2.5 s 后自动进入下一关
+  waveTicks: 12                                       # 光波：每层亮 12 tick
+  waveStep: 4                                         # 曼哈顿距离每 +1 晚 4 tick
+  burst: 10                                           # 过关时每格 10 颗粒子
+  banner: { x: 134, y: 166 }                          # CLEAR! 横幅中心（棋盘上方居中）
+  tween: { bannerSeconds: 0.35, starSeconds: 0.3, starGap: 0.25 }   # 横幅弹出 / 每颗星弹出 / 星与星的间隔
+fx:
+  popTicks: 8            # 按格子的弹跳时长（tick）
+  popScale: 0.12         # 弹跳幅度（比例）
+  texture: 32            # 灯泡纹理边长（= forge.yaml 的 w）
+  starScale: 1.25        # 评价星精灵缩放（16×16 纹理）
+  decoCount: 14          # 背景装饰星数
+  deco: { base: 0.75, amp: 0.25, period: 19, phase: 1.7 }   # 装饰星闪烁：scale = base + amp × sin(tick / period + i × phase)
+storage: { prefix: 'lights-out:' }
+audio: { flip: flip, undo: undo, win: win, bgm: theme }
+stress: { decoPerLevel: 20, burstPerLevel: 6 }        # ?stress=L：装饰星 + (L−1)×20，粒子 ×(L−1)×6

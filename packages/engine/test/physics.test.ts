@@ -234,6 +234,39 @@ describe('CharacterController2D（eg 手感常量）', () => {
     s.grounded = false
     expect(w.hash()).not.toBe(h1)
   })
+
+  it('state() 与镜像逐位一致；restore() 用 CharacterState 回填控制器 → 回滚后回放逐 tick 同哈希（曾只能写私有字段）', () => {
+    const L = level({ x: 200, y: 400, w: 200, h: 30 })
+    const w = createWorld(L.scene)
+    const ctrl = L.ctrl()
+    const stepWith = (input: { right: boolean; jump: boolean }): void => {
+      w.setInput({ axes: { x: input.right ? 1 : 0 }, buttons: { a: input.jump } })
+      w.step()
+    }
+    for (let i = 0; i < 40; i++) stepWith({ right: false, jump: false }) // 落在平台上
+    expect(ctrl.grounded).toBe(true)
+    let guard = 0
+    while (ctrl.grounded && guard++ < 200) stepWith({ right: true, jump: false }) // 走到平台边缘掉下去
+    expect(ctrl.grounded).toBe(false)
+    expect(ctrl.state()).toEqual(w.get(L.player(), CharacterState)) // 镜像不四舍五入：逐位一致
+    expect(ctrl.coyoteTimeLeft).toBeGreaterThan(0) // 土狼窗口内
+    const snap = w.snapshot()
+    const run = (): string[] => {
+      const out: string[] = []
+      for (let i = 0; i < 40; i++) {
+        stepWith({ right: true, jump: i === 1 }) // 掉下去 1 tick 后按跳：土狼时间起跳
+        out.push(w.hash())
+      }
+      return out
+    }
+    const first = run()
+    expect(ctrl.state().coyote + ctrl.state().buffer).toBe(0) // 分支跑完：控制器里是分支末尾的状态
+    w.restore(snap)
+    expect(ctrl.state()).not.toEqual(w.get(L.player(), CharacterState)) // 世界回滚了，控制器对象还是旧的（它不在快照里）
+    ctrl.restore()
+    expect(ctrl.state()).toEqual({ grounded: false, hittingWall: false, hittingCeiling: false, coyote: ctrl.coyoteTimeLeft, buffer: 0 })
+    expect(run()).toEqual(first)
+  })
 })
 
 describe('TopDownController2D', () => {

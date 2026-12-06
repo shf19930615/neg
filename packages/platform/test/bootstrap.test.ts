@@ -20,8 +20,13 @@ class FakePlatform implements Platform {
   cancelAnimationFrame(h: number): void {
     this.queue.delete(h)
   }
+  clock = 0
+  now(): number {
+    return this.clock
+  }
   /** 用时间戳触发全部挂起的 rAF（模拟一帧） */
   frame(ts: number): void {
+    this.clock = ts
     const cbs = [...this.queue.values()]
     this.queue.clear()
     for (const cb of cbs) cb(ts)

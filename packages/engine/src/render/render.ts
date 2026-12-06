@@ -20,7 +20,10 @@ export interface TextData {
 
 export const Text = defineBuiltin<TextData>('Text', (i) => ({ text: '', size: 12, color: 0xffffff, dx: 0, dy: 0, ...i }))
 
-/** 视觉规格（纯数据；表现层按它建视图）。rect / sprite 尺寸优先级：spec.w/h → UiRect → Collider → 默认 */
+/**
+ * 视觉规格（纯数据；表现层按它建视图）。尺寸优先级 —— rect：spec.w/h → UiRect（控件按布局画）→ Collider（调试画碰撞盒）→ 默认；
+ * sprite：spec.w/h → UiRect → **纹理原尺寸**（不看 Collider：碰撞盒常常比美术大 / 小）；没写 w/h 的精灵 = 纹理尺寸 × Visual.scale
+ */
 export type VisualSpec =
   | { type: 'circle'; color: number; radius?: number; stroke?: number; strokeWidth?: number }
   | { type: 'rect'; color: number; w?: number; h?: number; stroke?: number; strokeWidth?: number }

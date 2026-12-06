@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "seed": 11,
+  "sampleRate": 22050,
+  "images": [
+    {
+      "key": "hero",
+      "file": "hero.png",
+      "generator": "hero",
+      "source": "generated",
+      "hash": "53505ec8",
+      "bytes": 896,
+      "w": 128,
+      "h": 24,
+      "frames": 8,
+      "labels": [
+        "idle",
+        "idle",
+        "walk",
+        "walk",
+        "walk",
+        "walk",
+        "jump",
+        "fall"
+      ]
+    },
+    {
+      "key": "enemy",
+      "file": "enemy.png",
+      "generator": "enemy",
+      "source": "generated",
+      "hash": "8ec777d9",
+      "bytes": 258,
+      "w": 48,
+      "h": 12,
+      "frames": 3,
+      "labels": [
+        "walk",
+        "walk",
+        "squash"
+      ]
+    },
+    {
+      "key": "coin",
+      "file": "coin.png",
+      "generator": "coin",
+      "source": "generated",
+      "hash": "9371e9e5",
+      "bytes": 262,
+      "w": 48,
+      "h": 12,
+      "frames": 4,
+      "labels": [
+        "spin",
+        "spin",
+        "spin",
+        "spin"
+      ]
+    },
+    {
+      "key": "flag",
+      "file": "flag.png",
+      "generator": "flag",
+      "source": "generated",
+      "hash": "abfdb53c",
+      "bytes": 295,
+      "w": 32,
+      "h": 32,
+      "frames": 2,
+      "labels": [
+        "wave",
+        "wave"
+      ]
+    },
+    {
+      "key": "deco",
+      "file": "deco.png",
+      "generator": "deco",
+      "source": "generated",
+      "hash": "490a249d",
+      "bytes": 505,
+      "w": 96,
+      "h": 16,
+      "frames": 6,
+      "labels": [
+        "cloud",
+        "bush",
+        "flower",
+        "tuft",
+        "rock",
+        "sign"
+      ]
+    },
+    {
+      "key": "mountain",
+      "file": "mountain.png",
+      "generator": "mountain",
+      "source": "generated",
+      "hash": "82cf7721",
+      "bytes": 519,
+      "w": 96,
+      "h": 40,
+      "frames": 1
+    },
+    {
+      "key": "heart",
+      "file": "heart.png",
+      "generator": "heart",
+      "source": "generated",
+      "hash": "9492320c",
+      "bytes": 122,
+      "w": 8,
+      "h": 8,
+      "frames": 1
+    },
+    {
+      "key": "terrain",
+      "file": "terrain.png",
+      "generator": "terrain",
+      "source": "generated",
+      "hash": "b9c9a464",
+      "bytes": 954,
+      "w": 80,
+      "h": 16,
+      "frames": 5,
+      "labels": [
+        "grass",
+        "dirt",
+        "stone",
+        "snow",
+        "plank"
+      ]
+    }
+  ],
+  "audio": [
+    {
+      "key": "jump",
+      "file": "jump.wav",
+      "generator": "jump",
+      "source": "generated",
+      "hash": "4f1d0645",
+      "bytes": 6660,
+      "seconds": 0.15,
+      "loop": false
+    },
+    {
+      "key": "pickup",
+      "file": "pickup.wav",
+      "generator": "pickup",
+      "source": "generated",
+      "hash": "39eef3d1",
+      "bytes": 8864,
+      "seconds": 0.2,
+      "loop": false
+    },
+    {
+      "key": "hurt",
+      "file": "hurt.wav",
+      "generator": "hurt",
+      "source": "generated",
+      "hash": "74792836",
+      "bytes": 11070,
+      "seconds": 0.25,
+      "loop": false
+    },
+    {
+      "key": "stomp",
+      "file": "stomp.wav",
+      "generator": "stomp",
+      "source": "generated",
+      "hash": "a26bc03e",
+      "bytes": 5336,
+      "seconds": 0.12,
+      "loop": false
+    },
+    {
+      "key": "die",
+      "file": "die.wav",
+      "generator": "die",
+      "source": "generated",
+      "hash": "99b2cb37",
+      "bytes": 22094,
+      "seconds": 0.5,
+      "loop": false
+    },
+    {
+      "key": "win",
+      "file": "win.wav",
+      "generator": "win",
+      "source": "generated",
+      "hash": "ed691bd8",
+      "bytes": 48554,
+      "seconds": 1.1,
+      "loop": false
+    },
+    {
+      "key": "theme",
+      "file": "theme.wav",
+      "generator": "bgm",
+      "source": "generated",
+      "hash": "6ca85eb3",
+      "bytes": 176444,
+      "seconds": 4,
+      "loop": true
+    }
+  ]
+}

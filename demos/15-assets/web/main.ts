@@ -19,6 +19,7 @@ let files: { match: number; total: number; bad: string[] } | null = null
 const shell: Shell = mountDemo(demo, view, {
   data: { tuning: tuningJson, sounds: soundsJson, entities: entitiesJson, files: filesJson, assets: assetsJson, 'assets.fixed': assetsFixedJson, forge: forgeJson },
   api,
+  settle,
   hud: (world): HudRow[] => [
     ['forge', `${String(world.blackboard.get('forgeAssets'))} assets（${String(world.blackboard.get('forgeFiles'))} 个外部文件）· ${String(world.blackboard.get('forgeIssues'))} issues`],
     ['files', files ? `${files.match}/${files.total} match${files.bad.length ? ` (${files.bad.join(', ')})` : ''}` : 'loading assets/…'],
@@ -35,8 +36,10 @@ const shell: Shell = mountDemo(demo, view, {
 
 const fetchBytes = async (rel: string): Promise<Uint8Array> => new Uint8Array(await (await fetch(new URL(rel, import.meta.url).href)).arrayBuffer())
 
-// 浏览器：持久化存储 + 上传像素纹理 + 把 neg assets gen 落盘的文件读回来核对哈希、出声
-void shell.game.ready.then(async () => {
+// 浏览器：持久化存储 + 上传像素纹理 + 把 neg assets gen 落盘的文件读回来核对哈希、出声。
+// 整段是壳的 settle：isReady 等它做完 → 确定性截图拍到的一定是换入文件之后的那一帧
+// （曾是 ready.then 里的异步竞速：机器快时截图是占位符、慢时是美术稿，基线一天一个样）
+async function settle(): Promise<void> {
   const world = shell.game.world
   world.blackboard.set('_storage', new PrefixStorage(shell.platform.storage, (tuningJson as TuningData).storage.prefix))
   touchStorage(world)
@@ -88,5 +91,5 @@ void shell.game.ready.then(async () => {
   }
   files = { match, total, bad }
   setAudioBridge(world, shell.platform.audio)
-  if (needsRefresh.length) shell.renderer.refresh() // 换入文件像素后重建视图（直播页面；确定性截图不走到这里）
-})
+  if (needsRefresh.length) shell.renderer.refresh() // 换入文件像素后重建视图：下一次渲染（截图的 stepTo）用的就是美术稿
+}
