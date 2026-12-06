@@ -42,6 +42,8 @@ export const scene = defineScene({
       world.blackboard.set('camXY', [Math.round(cam?.x ?? 0), Math.round(cam?.y ?? 0)])
       const label = world.get(findTagged(world, 'heroLabel'), Text)
       if (label) label.text = `hero ${Math.round(p.x)},${Math.round(p.y)}`
+      const bitmapLabel = world.get(findTagged(world, 'bitmapLabel'), Text)
+      if (bitmapLabel) bitmapLabel.text = `TICK ${world.tick}`
       // HUD 文字（屏幕层）：显示本帧剔除统计
       let i = 0
       world.query(Text, (id, td) => {
@@ -67,6 +69,13 @@ export const scene = defineScene({
         })
       }
     }
+    // 逐实体着色 / 透明度（Visual.tint / Visual.alpha）：三个红色半透明的"幽灵"精灵 ——
+    // 受击闪白、无敌变色、淡出不再靠换 key（视图重建）与缩放凑（T3 swarm-arena / climb-peak）
+    for (let i = 0; i < 3; i++) {
+      world.spawnFrom('orb', { Position: { x: 200 + i * 44, y: 290 }, Visual: { key: 'orb', z: 5, tint: 0xff0000, alpha: 0.5 } })
+    }
+    // 位图文字：字形来自 L0 的 3×5 字模（FONT_3X5）—— 无头 Chromium 没有中文字体也能画，内容每 tick 变也不重新栅格化
+    world.spawnFrom('label', { Position: { x: 330, y: 432 }, Visual: { key: 'bitmap', z: 90 }, Text: { text: 'TICK 0', size: 0, color: 0x4ade80, dx: 0, dy: 0 }, Tag: { value: 'bitmapLabel' } })
     for (let i = 0; i < t.labels; i++) {
       world.spawnFrom('label', {
         Position: { x: 40 + i * 76, y: 30 + i * 56 },
@@ -114,7 +123,7 @@ export const demo: DemoDef = {
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
   // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
   guide: {
-    shouldSee: ['120 个棋盘精灵铺满 800×600 + 文字标签 + 左上三行 HUD + 带火焰尾迹的 hero', 'HUD：buildFrame 的 visible / culled / texts 与渲染器的 visible / batches'],
+    shouldSee: ['120 个棋盘精灵铺满 800×600 + 文字标签 + 左上三行 HUD + 带火焰尾迹的 hero + 下方三个红色半透明精灵（Visual.tint / alpha）', 'HUD：buildFrame 的 visible / culled / texts 与渲染器的 visible / batches'],
     try: [
       {
         do: '方向键移动',

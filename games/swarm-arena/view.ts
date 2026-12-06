@@ -4,8 +4,8 @@ import type { VisualRegistry, VisualSpec } from '@neg/render-pixi'
  * 纹理全部来自 forge（neg assets gen → assets/），壳用 TextureStore.fromPixels 上传；texture 名 = forge.yaml 的 key。
  * 几百个敌人 / 子弹都是共享纹理的 Sprite（tint / 旋转 / 缩放在已有视图上改，不重建几何体）。
  */
+/** 受击闪白 = Visual.tint = 0xffffff（逐实体着色覆盖规格的 tint），不再需要第二张同纹理的 key */
 const player: VisualSpec = { type: 'sprite', texture: 'player', w: 18, h: 18, tint: 0x60a5fa }
-const playerFlash: VisualSpec = { type: 'sprite', texture: 'player', w: 18, h: 18, tint: 0xffffff }
 const grunt: VisualSpec = { type: 'sprite', texture: 'grunt', w: 14, h: 14 }
 const brute: VisualSpec = { type: 'sprite', texture: 'brute', w: 22, h: 22 }
 const dart: VisualSpec = { type: 'sprite', texture: 'dart', w: 12, h: 12 }
@@ -24,7 +24,6 @@ const comboBar: VisualSpec = { type: 'rect', color: 0xfbbf24, w: 100, h: 5 } // 
 
 export const view: VisualRegistry = {
   player,
-  playerFlash,
   grunt,
   brute,
   dart,

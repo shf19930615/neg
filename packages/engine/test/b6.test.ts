@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { Rng } from '../src/core/rng'
 import { ANIM_END_EVENT, Animator, advanceAnimator, animationSystem, clipDuration, playAnimator, type AnimatorData, type Clip } from '../src/animation/animation'
-import { Emitter, ParticleSim, PRESETS, configOf, particleCount, particlesOf, particleSystem } from '../src/particles/particles'
+import { Emitter, ParticleSim, PRESETS, configOf, particleCount, particlesOf, particleSystem, type ParticleConfig } from '../src/particles/particles'
 import { Text, buildFrame, compareItems, sortKey, type FrameItem } from '../src/render/render'
+import { FONT_3X5, bitmapTextPixels, bitmapTextSize, glyphRows, hasGlyph } from '../src/render/font'
 import { Position, Visual, createWorld, defineScene } from '../src/world'
 import { Camera, activeCamera } from '../src/camera/camera'
 
@@ -225,5 +226,50 @@ describe('render', () => {
     })
     expect(buildFrame(w, cam, 400, 300, 1, 0).items.some((i) => i.key === 'a')).toBe(false)
     expect(buildFrame(w, cam, 400, 300, 1, 1).items.some((i) => i.key === 'a')).toBe(true) // margin 1 捞回来
+  })
+
+  it('Visual.tint / alpha 是可选键：没写不进哈希，写了随快照还原并进 buildFrame 条目', () => {
+    const w = createWorld(defineScene({ name: 'tint', systems: [], setup(world) { world.spawn(Position({ x: 1, y: 1 }), Visual({ key: 'k' })) } }))
+    const id = w.ids()[0]!
+    const h0 = w.hash()
+    expect(w.get(id, Visual)).not.toHaveProperty('tint')
+    expect(buildFrame(w, null, 100, 100).items[0]).toMatchObject({ tint: undefined, alpha: undefined })
+    w.get(id, Visual)!.tint = 0xff0000
+    w.get(id, Visual)!.alpha = 0.5
+    expect(w.hash()).not.toBe(h0)
+    const snap = w.snapshot()
+    w.get(id, Visual)!.alpha = 1
+    w.restore(snap)
+    expect(buildFrame(w, null, 100, 100).items[0]).toMatchObject({ tint: 0xff0000, alpha: 0.5 })
+  })
+})
+
+describe('Emitter.config（逐字段覆盖预设）', () => {
+  const custom: Partial<ParticleConfig> = { color: [1, 2], gravity: { x: 0, y: 0 } }
+  it('覆盖写的字段、保持没写的字段；按 config 对象身份 + (preset, rate) 记忆化；不写 config 的老路径不变', () => {
+    const e = { preset: 'fire', rate: -1, active: true, config: custom }
+    const cfg = configOf(e)
+    expect(cfg).toEqual({ ...PRESETS.fire, ...custom })
+    expect(configOf(e)).toBe(cfg) // 同一个对象 → 同一份配置（系统据此判断"配置没变"）
+    expect(configOf({ ...e, config: { ...custom } })).not.toBe(cfg) // 内容相同但对象不同 → 另一份
+    expect(configOf({ ...e, config: custom, rate: 7 }).rate).toBe(7)
+    expect(configOf({ preset: 'fire', rate: -1, active: true })).toBe(PRESETS.fire) // 老路径：预设对象本身
+    expect(JSON.parse(JSON.stringify(Emitter({ preset: 'fire', rate: -1, config: custom }).data)).config).toEqual(custom) // 进哈希 / 快照的是纯数据
+    expect(JSON.stringify(Emitter({ preset: 'fire', rate: -1 }).data)).not.toContain('config') // 不写就不进哈希
+  })
+})
+
+describe('3×5 像素字模（bitmapText 的 L0 数据）', () => {
+  it('字模表合法、小写映射大写、缺字符框、尺寸与像素铺排', () => {
+    for (const [ch, rows] of Object.entries(FONT_3X5)) {
+      expect(rows, ch).toHaveLength(5)
+      for (const r of rows) expect(r, ch).toBeGreaterThanOrEqual(0)
+      for (const r of rows) expect(r, ch).toBeLessThanOrEqual(7)
+    }
+    expect(Object.keys(FONT_3X5)).toEqual(expect.arrayContaining([...'0123456789', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']))
+    expect(bitmapTextSize('SCORE 00:12\nX')).toEqual({ w: 43, h: 12, lines: 2 }) // 11 字符：11 × 4 − 1
+    expect(bitmapTextPixels('1.')).toEqual([[1, 0], [0, 1], [1, 1], [1, 2], [1, 3], [0, 4], [1, 4], [2, 4], [5, 4]])
+    expect([hasGlyph('a'), hasGlyph('中'), glyphRows('a') === glyphRows('A'), glyphRows('中'), glyphRows('\n')]).toEqual([true, false, true, null, null])
+    expect(bitmapTextPixels('中')).toHaveLength(12) // 缺字符框 7,5,5,5,7
   })
 })

@@ -47,4 +47,18 @@ describe('WebInput：真人的快速输入不丢失', () => {
     expect(input.sample().pointers).toEqual([{ id: 2, x: 10, y: 20, down: true }])
     expect(input.sample().pointers).toEqual([{ id: 2, x: 10, y: 20, down: true }])
   })
+
+  it('没有按下的鼠标移动也算输入：sample().mouse = 设计坐标（只在变过时带上）；离开画布 → null；按下时指针与悬停同位置', () => {
+    const input = new WebInput({ w: 400, h: 300 })
+    input.attach(fakeTarget(), canvas)
+    expect(input.sample().mouse).toBeUndefined() // 鼠标没来过：不带字段（省略 = 保持）
+    input.pointerMove({ pointerId: 7, clientX: 200, clientY: 150 }, canvas) // 曾直接 return：悬停位置拿不到
+    expect(input.sample()).toEqual({ axes: { x: 0, y: 0 }, buttons: expect.anything(), pointers: [], mouse: { x: 200, y: 150 } })
+    expect(input.sample().mouse).toBeUndefined() // 没再动：不再带
+    input.pointerDown({ pointerId: 7, clientX: 210, clientY: 150 }, canvas)
+    const s = input.sample()
+    expect([s.pointers, s.mouse]).toEqual([[{ id: 7, x: 210, y: 150, down: true }], { x: 210, y: 150 }])
+    ;(canvas as unknown as ReturnType<typeof fakeTarget>).fire('pointerleave', {})
+    expect(input.sample().mouse).toBeNull()
+  })
 })

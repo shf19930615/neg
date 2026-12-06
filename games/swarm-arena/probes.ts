@@ -76,7 +76,7 @@ export const probes: Probe<S>[] = [
     ticks: 60,
     setup: (world) => {
       noWaves(world)
-      world.blackboard.set('_mouse', { x: 440, y: 180 })
+      world.setInput({ mouse: { x: 440, y: 180 } }) // 悬停鼠标走 L0 输入（曾是私有键 _mouse）
       return { save: world.save() }
     },
     expect: (s, t) => {
@@ -156,7 +156,7 @@ export const probes: Probe<S>[] = [
     ticks: 120,
     setup: (world) => {
       noWaves(world)
-      world.blackboard.set('_mouse', { x: 440, y: 180 })
+      world.setInput({ mouse: { x: 440, y: 180 } }) // 悬停鼠标走 L0 输入（曾是私有键 _mouse）
       world.blackboard.set('combo', 9)
       world.blackboard.set('comboTimer', 150)
       for (const x of [300, 340, 380]) world.spawnFrom('grunt', { Position: { x, y: 180 }, Foe: { kind: 'grunt', speed: 0, phase: 0, flashUntil: 0 } })
@@ -253,7 +253,7 @@ export const probes: Probe<S>[] = [
     setup: (world) => {
       noWaves(world)
       world.blackboard.set('hp', 1)
-      world.blackboard.set('_mouse', { x: 440, y: 180 })
+      world.setInput({ mouse: { x: 440, y: 180 } }) // 悬停鼠标走 L0 输入（曾是私有键 _mouse）
       world.spawnFrom('pickup', { Position: { x: 240, y: 180 }, Visual: { key: 'pickup-heal' }, Pickup: { kind: 'heal', expiresAt: 1000 } })
       world.spawnFrom('pickup', { Position: { x: 244, y: 180 }, Visual: { key: 'pickup-spread' }, Pickup: { kind: 'spread', expiresAt: 1000 } })
       world.spawnFrom('pickup', { Position: { x: 60, y: 60 }, Visual: { key: 'pickup-rapid' }, Pickup: { kind: 'rapid', expiresAt: 50 } })

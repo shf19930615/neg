@@ -74,8 +74,33 @@ export interface TweenSpec {
   onComplete?: () => void
 }
 
+/** 一个 tween 的内部状态（纯数据，JSON 可往返）：from 起点值、是否已捕获起点、已推进时间、完成 / 暂停 */
+export interface TweenState {
+  id: number
+  from: Record<string, number>
+  started: boolean
+  elapsed: number
+  done: boolean
+  paused: boolean
+  finishedTick: number
+}
+
+/**
+ * TweenManager 的快照：管理器 tick + 当时活动（含已完成但本 tick 还没清掉）的 tween 状态，按创建顺序。
+ * 只在**同一个 TweenManager 实例**里有意义（tween 的 spec / 目标对象 / 回调是闭包，不在这里）：world.restore() 之后
+ * 调 manager.restore(snapshot) 就能回到那个时刻，不必"重建 + 逐步 update 寻址"（lights-out 的绕法）。
+ */
+export interface TweenSnapshot {
+  tick: number
+  tweens: TweenState[]
+}
+
+let tweenSeq = 0
+
 export class Tween {
   readonly spec: TweenSpec
+  /** 管理器内的编号（快照用它找回同一个 Tween 对象；不进哈希） */
+  readonly id: number = ++tweenSeq
   private from: Record<string, number> = {}
   private started = false
   private elapsed = 0
@@ -134,8 +159,18 @@ export class Tween {
     const delay = this.spec.delay ?? 0
     if (this.elapsed < delay) return
     if (!this.started) this.capture()
+    if (this.applyAt()) {
+      this.done_ = true
+      this.finishedTick = this.managerTick()
+      this.spec.onComplete?.()
+    }
+  }
+
+  /** 按当前 elapsed 把目标值写到位；返回 true = 这一帧走完全部遍数 */
+  private applyAt(): boolean {
+    const delay = this.spec.delay ?? 0
     const dur = Math.max(this.spec.duration, 1e-9)
-    const local = this.elapsed - delay
+    const local = Math.max(0, this.elapsed - delay)
     const traversals = (this.spec.repeat ?? 0) + 1 // 总遍数（repeat=0 → 1 遍）
     let cycle = Math.floor(local / dur)
     let t = (local - cycle * dur) / dur
@@ -147,11 +182,23 @@ export class Tween {
     }
     const reverse = this.spec.yoyo === true && cycle % 2 === 1
     this.apply(reverse ? 1 - t : t)
-    if (finished) {
-      this.done_ = true
-      this.finishedTick = this.managerTick()
-      this.spec.onComplete?.()
-    }
+    return finished
+  }
+
+  /** 内部状态的纯数据形态（给 TweenManager.snapshot；不含 spec / 目标对象 / 回调） */
+  state(): TweenState {
+    return { id: this.id, from: { ...this.from }, started: this.started, elapsed: this.elapsed, done: this.done_, paused: this.paused, finishedTick: this.finishedTick }
+  }
+
+  /** 回填内部状态并把目标值写回对应时刻（不触发 onComplete；已经完成的保持完成） */
+  setState(s: TweenState): void {
+    this.from = { ...s.from }
+    this.started = s.started
+    this.elapsed = s.elapsed
+    this.done_ = s.done
+    this.paused = s.paused
+    this.finishedTick = s.finishedTick
+    if (this.started && this.elapsed >= (this.spec.delay ?? 0)) this.applyAt()
   }
 
   /** 由管理器注入：当前 tick（用于 sequence 的同 tick 保护） */
@@ -160,6 +207,8 @@ export class Tween {
 
 export class TweenManager {
   private readonly tweens: Tween[] = []
+  /** 本管理器创建过的全部 tween（按 id）：完成的会从活动列表移除，但快照回滚时要能找回来 */
+  private readonly all = new Map<number, Tween>()
   private tick = 0
 
   get active(): number {
@@ -169,8 +218,31 @@ export class TweenManager {
   to(spec: TweenSpec): Tween {
     const tw = new Tween(spec)
     tw.managerTick = () => this.tick
+    this.all.set(tw.id, tw)
+    // 回滚能力只保留最近 256 个 tween（每个都抓着目标对象与回调；不封顶就是长跑会话的泄漏）
+    if (this.all.size > 256) this.all.delete(this.all.keys().next().value as number)
     this.tweens.push(tw)
     return tw
+  }
+
+  /** 当前时刻的纯数据快照（可与 world.snapshot() 存在一起；tween 本身不进世界快照） */
+  snapshot(): TweenSnapshot {
+    return { tick: this.tick, tweens: this.tweens.map((t) => t.state()) }
+  }
+
+  /**
+   * 回到快照时刻：活动列表 = 快照里的那些 tween（已完成被移除的重新挂回来），每个的内部状态与目标值写回。
+   * 找不到的 id（管理器被重建过）跳过 —— 跨存档的动画请用 tick 的纯函数或重建后寻址
+   */
+  restore(s: TweenSnapshot): void {
+    this.tick = s.tick
+    this.tweens.length = 0
+    for (const st of s.tweens) {
+      const tw = this.all.get(st.id)
+      if (!tw) continue
+      tw.setState(st)
+      this.tweens.push(tw)
+    }
   }
 
   /** 顺序：前一个完成后的下一个 tick 才开始（不在同一 tick 里接续，否则会吞掉前者的 dt） */

@@ -27,6 +27,11 @@ export interface ShellOptions {
    * 曾不等：截图工具看到 isReady 就 stepTo，而文件 fetch 是否已经换入取决于机器快慢 → 同一张基线一天是占位符、一天是美术稿（15-assets）
    */
   settle?: () => Promise<void> | void
+  /**
+   * 每个渲染帧之后（startGame 的 onFrame）：震屏衰减、tween 驱动的表现……放这里，不必再自己开第三个 rAF 循环
+   * （T3：lights-out 之外的两个游戏与 99-showcase 都为震屏各开了一个 FixedStepLoop）。
+   */
+  onFrame?: (ctx: { world: World; game: Game; renderer: PixiRenderer; stats: RenderStats; dt: number }) => void
 }
 
 export type { HudRow, ApiInfo }
@@ -73,7 +78,19 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   const textures = opts.textures ?? new TextureStore()
   const renderer = new PixiRenderer({ visuals: view, width: viewSize.w, height: viewSize.h, background: demo.background, enableFx: !deterministic, textures, tiles: opts.tiles })
   const bot = botKey ? (demo.bots?.[botKey] ?? null) : null
-  const game: Game = startGame({ platform, scene: demo.scene, renderer, canvas, data: stressLevel > 0 ? { ...opts.data, stress: stressLevel } : opts.data, seed, bot, deterministic, beforeFirstRender: opts.beforeFirstFrame })
+  const game: Game = startGame({
+    platform,
+    scene: demo.scene,
+    renderer,
+    canvas,
+    data: stressLevel > 0 ? { ...opts.data, stress: stressLevel } : opts.data,
+    seed,
+    bot,
+    deterministic,
+    beforeFirstRender: opts.beforeFirstFrame,
+    // 每帧表现回调：首帧（ready 里的 render(0)）不走循环，所以 onFrame 只在循环里触发
+    onFrame: opts.onFrame ? (g, dt) => opts.onFrame!({ world: g.world, game: g, renderer, stats: renderer.stats(), dt }) : undefined,
+  })
 
   // stats()：neg screenshot 的绘制预算检查读它（Pixi 实测 batches / visible）
   // renderer 也挂在句柄上：页面内调试 / 健康检查可读场景树

@@ -24,6 +24,15 @@ export interface PointerState {
   blockedBy: number | null
 }
 
+/**
+ * 悬停位置（设计坐标）：没有按下时的指针位置。鼠标瞄准 / 悬停提示这类逻辑的 L0 输入源 ——
+ * 曾只能靠壳监听 pointermove 往私有键里写（T3 swarm-arena）。触屏没有悬停 → null；不进边沿（移动不产生 pressed / released）。
+ */
+export interface HoverState {
+  x: number
+  y: number
+}
+
 export interface InputState {
   axes: Axes
   /** 按住 */
@@ -33,13 +42,16 @@ export interface InputState {
   /** 本 tick 松开沿 */
   released: Record<ButtonName, boolean>
   pointers: PointerState[]
+  /** 悬停位置（没有按下时也在）；没有鼠标 / 离开画布 = null */
+  mouse: HoverState | null
 }
 
-/** 输入源提交的增量：只写变化的轴/按钮；pointers 若给出则整体替换当前指针集合。 */
+/** 输入源提交的增量：只写变化的轴/按钮；pointers 若给出则整体替换当前指针集合；mouse = 悬停位置（null = 没有悬停）。 */
 export interface PartialInput {
   axes?: Partial<Axes>
   buttons?: Partial<Record<ButtonName, boolean>>
   pointers?: PointerInput[]
+  mouse?: HoverState | null
 }
 
 export interface PointerInput {
@@ -56,7 +68,7 @@ function zeroButtons(): Record<ButtonName, boolean> {
 }
 
 export function zeroInput(): InputState {
-  return { axes: { x: 0, y: 0 }, buttons: zeroButtons(), pressed: zeroButtons(), released: zeroButtons(), pointers: [] }
+  return { axes: { x: 0, y: 0 }, buttons: zeroButtons(), pressed: zeroButtons(), released: zeroButtons(), pointers: [], mouse: null }
 }
 
 /**
@@ -65,7 +77,7 @@ export function zeroInput(): InputState {
  * 提供了字段就必须应用：false / 0 是明确的状态，"省略"才是"保持上一 tick"。
  */
 export function isEmptyInput(p: PartialInput): boolean {
-  return p.axes === undefined && p.buttons === undefined && p.pointers === undefined
+  return p.axes === undefined && p.buttons === undefined && p.pointers === undefined && p.mouse === undefined
 }
 
 /** 没有任何"按住 / 活跃"的输入：轴全 0、没有按下的按钮、没有指针（WebInput.idle 之类状态判断用） */
@@ -80,6 +92,7 @@ export function clonePartial(p: PartialInput): PartialInput {
     axes: p.axes ? { x: p.axes.x, y: p.axes.y } : undefined,
     buttons: p.buttons ? { ...p.buttons } : undefined,
     pointers: p.pointers ? p.pointers.map((q) => ({ id: q.id, x: q.x, y: q.y, down: q.down })) : undefined,
+    mouse: p.mouse ? { x: p.mouse.x, y: p.mouse.y } : p.mouse === null ? null : undefined,
   }
 }
 
@@ -88,6 +101,8 @@ export interface InputSnapshot {
   pendingAxes: Axes
   pendingButtons: Record<ButtonName, boolean>
   pendingPointers: PointerInput[]
+  /** 待生效的悬停位置（旧快照没有这个字段 → null） */
+  pendingMouse: HoverState | null
 }
 
 export class InputManager {
@@ -95,6 +110,7 @@ export class InputManager {
   private pendingAxes: Axes = { x: 0, y: 0 }
   private pendingButtons: Record<ButtonName, boolean> = zeroButtons()
   private pendingPointers: PointerInput[] = []
+  private pendingMouse: HoverState | null = null
 
   get state(): InputState {
     return this.current
@@ -111,6 +127,7 @@ export class InputManager {
       if (v !== undefined) this.pendingButtons[b] = v
     }
     if (p.pointers) this.pendingPointers = p.pointers.map((q) => ({ id: q.id, x: q.x, y: q.y, down: q.down }))
+    if (p.mouse !== undefined) this.pendingMouse = p.mouse ? { x: p.mouse.x, y: p.mouse.y } : null
   }
 
   /** 固化本 tick：按住态 + 边沿。上一 tick 按下但本 tick 缺席的指针 → 在最后位置补一个 released。 */
@@ -148,7 +165,7 @@ export class InputManager {
     }
     // 已松开的指针只保留一个 tick，避免输入源忘记移除时一直残留
     this.pendingPointers = this.pendingPointers.filter((q) => q.down)
-    this.current = { axes: { x: this.pendingAxes.x, y: this.pendingAxes.y }, buttons, pressed, released, pointers }
+    this.current = { axes: { x: this.pendingAxes.x, y: this.pendingAxes.y }, buttons, pressed, released, pointers, mouse: this.pendingMouse ? { x: this.pendingMouse.x, y: this.pendingMouse.y } : null }
   }
 
   snapshot(): InputSnapshot {
@@ -157,13 +174,17 @@ export class InputManager {
       pendingAxes: { x: this.pendingAxes.x, y: this.pendingAxes.y },
       pendingButtons: { ...this.pendingButtons },
       pendingPointers: this.pendingPointers.map((q) => ({ ...q })),
+      pendingMouse: this.pendingMouse ? { x: this.pendingMouse.x, y: this.pendingMouse.y } : null,
     }
   }
 
   restore(s: InputSnapshot): void {
-    this.current = JSON.parse(JSON.stringify(s.current)) as InputState
+    const cur = s.current as InputState & { mouse?: HoverState | null }
+    // 旧快照（加悬停之前）没有 mouse 字段 → 当作没有悬停
+    this.current = { ...(JSON.parse(JSON.stringify(cur)) as InputState), mouse: cur.mouse ? { x: cur.mouse.x, y: cur.mouse.y } : null }
     this.pendingAxes = { x: s.pendingAxes.x, y: s.pendingAxes.y }
     this.pendingButtons = { ...s.pendingButtons }
     this.pendingPointers = s.pendingPointers.map((q) => ({ ...q }))
+    this.pendingMouse = s.pendingMouse ? { x: s.pendingMouse.x, y: s.pendingMouse.y } : null
   }
 }

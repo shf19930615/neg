@@ -53,7 +53,7 @@ export function startGame(opts: GameOptions): Game {
       }
       render(alpha)
       frames++
-      opts.onFrame?.(game)
+      opts.onFrame?.(game, dt)
       workTimes.pushMs(opts.platform.now() - t0)
     },
     world.fixedDt,

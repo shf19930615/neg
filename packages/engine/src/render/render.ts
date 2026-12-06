@@ -30,6 +30,13 @@ export type VisualSpec =
   | { type: 'sprite'; texture?: string; w?: number; h?: number; tint?: number }
   /** 文本视图：内容 / 字号 / 颜色来自 Text 组件；anchor 0.5 = 居中（默认），0 = 左上对齐（HUD） */
   | { type: 'text'; font?: string; color?: number; size?: number; w?: number; h?: number; anchor?: number }
+  /**
+   * 位图文字视图：内容来自 Text 组件，字形来自 L0 的 3×5 像素字模（FONT_3X5）—— 不依赖系统字体、改内容不重新栅格化。
+   * scale = 一个字模像素占几个设计像素（整数最清晰）；align 相对实体 Position：left（默认）/ center / right
+   */
+  | { type: 'bitmapText'; color?: number; scale?: number; align?: BitmapTextAlign }
+
+export type BitmapTextAlign = 'left' | 'center' | 'right'
 
 export type VisualRegistry = Record<string, VisualSpec>
 
@@ -51,6 +58,9 @@ export interface FrameItem {
   text?: string
   textSize: number
   textColor: number
+  /** 逐实体着色 / 透明度（Visual.tint / Visual.alpha；没写 = undefined → 表现层用规格的默认） */
+  tint?: number
+  alpha?: number
 }
 
 export interface FrameStats {
@@ -112,6 +122,8 @@ export function buildFrame(world: World, cam: CameraData | null, viewW: number, 
       text: t?.text,
       textSize: t?.size ?? 12,
       textColor: t?.color ?? 0xffffff,
+      tint: v.tint,
+      alpha: v.alpha,
     })
   })
   items.sort(compareItems)

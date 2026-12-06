@@ -11,9 +11,9 @@ import { defineConstraints } from '@neg/core-api'
  * 2026-12-06 报告（runner / jumper / idle；收尾时按当前引擎重跑，reports/climb-peak-20261206-204706）：
  *   ticks_p50 755 / 2415 / 3600 · won_rate 1 / 0 / 0 · gameOver_rate 0 / 0.6 / 0 · lives_mean 3 / 0.4 / 3
  *   coins_mean 25 / 4.4 / 0 · stomps_mean 2 / 1 / 0 · deaths_mean 0 / 2.6 / 0 · jumps_mean 18 / 40.4 / 0
- *   px_mean 1818.49 / 255.81 / 40 · entityCount_max 710 / 733 / 737 · particleCount_max 60 / 27 / 0
- *   （entityCount 从 109–136 变成 710–737 不是平衡变化：地形改成"每个实心格一个精灵"后多了 ≈670 个静态实体，见 FRICTION.md #3；
- *    玩法相关的实体仍然只减不增 / 到期移除 —— runner 吃掉 25 金币 + 踩 2 只 → 710，站桩的 idle 737）
+ *   px_mean 1818.49 / 255.81 / 40 · entityCount_max 109 / 132 / 136 · particleCount_max 60 / 27 / 0
+ *   （中间有一版地形是"每个实心格一个精灵"：entityCount 710–737。引擎的 TileLayer 支持贴图后换回一个实体，数字回到 109–136；
+ *    这期间玩法指标一个都没变 —— 渲染方式不是逻辑状态）
  *   runner 每局完全相同（脚本不看 rng：755 tick 通关、25 金币、踩 2 只、0 死）；jumper 的随机性来自 ctx.rng（seed 1–5：
  *   3 局掉光 3 条命 game over，2 局剩 1 条命耗满 60 s；死因全是起点高原的两道坑）。
  *
@@ -41,6 +41,6 @@ export const constraints = defineConstraints('climb-peak', (c) => {
   c('coins_mean', { bot: 'idle', note: '不吃金币（报告 0）' }).below(1)
 
   // 场景级（对所有 bot 序列成立）：实体 / 粒子有界
-  c('entityCount_max', { note: '任何玩法下实体数有界：≈670 个静态地形精灵 + 装饰，玩法实体只减不增（金币）/ 到期移除（敌人尸体）（报告 runner 710 / jumper 733 / idle 737）' }).below(800)
+  c('entityCount_max', { note: '任何玩法下实体数有界：地形是一个 TileLayer 实体，金币只减不增、敌人尸体到期移除（报告 runner 109 / jumper 132 / idle 136）' }).below(200)
   c('particleCount_max', { note: '粒子在池上限内：dust 64 / spark 64 / confetti 128（报告最大 60）' }).below(128)
 })

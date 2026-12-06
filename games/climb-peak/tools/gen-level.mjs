@@ -104,7 +104,9 @@ const map = {
   height: HEIGHT,
   tilewidth: TILE,
   tileheight: TILE,
-  tilesets: [{ firstgid: 1, name: 'peak', tilewidth: TILE, tileheight: TILE, tilecount: 32, columns: 8 }],
+  // tileset.image = forge 的 terrain 精灵表（5 帧横排：草顶 / 泥土 / 石头 / 雪顶 / 木板，每帧 16×16）：
+  // render-pixi 的 TileLayer 按矩形切子纹理画贴图瓦片。items / deco 层的 gid（金币 30 等）只是标记、不画：图里只有 gid 1–5
+  tilesets: [{ firstgid: 1, name: 'terrain', tilewidth: TILE, tileheight: TILE, tilecount: 5, columns: 5, image: 'terrain.png', imagewidth: TILE * 5, imageheight: TILE, margin: 0, spacing: 0 }],
   layers: [layer('ground', ground), layer('deco', deco), layer('items', items)],
 }
 const out = resolve(import.meta.dirname, '..', 'data', 'levels', 'peak01.json')

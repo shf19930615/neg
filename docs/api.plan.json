@@ -46,7 +46,8 @@
         "GestureConfig",
         "recognizeGestures",
         "GESTURE_EVENT",
-        "gestureTrackOf"
+        "gestureTrackOf",
+        "HoverState"
       ]
     },
     "screen": {
@@ -133,7 +134,9 @@
         "easings",
         "EASE_NAMES",
         "TweenManager",
-        "Tween"
+        "Tween",
+        "TweenState",
+        "TweenSnapshot"
       ]
     },
     "animation": {
@@ -159,7 +162,19 @@
         "VisualRegistry",
         "buildFrame",
         "sortKey",
-        "FrameItem"
+        "FrameItem",
+        "FONT_3X5",
+        "FONT_WIDTH",
+        "FONT_HEIGHT",
+        "FONT_GAP",
+        "FONT_LINE_GAP",
+        "MISSING_GLYPH",
+        "glyphRows",
+        "hasGlyph",
+        "bitmapTextSize",
+        "bitmapTextPixels",
+        "BitmapTextSize",
+        "BitmapTextAlign"
       ],
       "notes": "FrameStats 用 total/visible/culled/world/screen/texts，没有单独的 sprites 计数（L0 不知道 spec 类型）；VisualSpec / VisualRegistry 现在定义在 L0，render-pixi 重导出。"
     },

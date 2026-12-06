@@ -26,7 +26,11 @@ export interface DemoDef {
   /** 页面验收指南：应看到什么 / 怎么试（人对照）；功能验收 = probes 在页面里一键跑 */
   guide?: { shouldSee: string[]; try: Array<{ do: string; expect: string }>; notes?: string }
   /** 平衡闭环的标准参数（neg simulate / validate 默认值；design/constraints.ts 的区间以它为依据） */
-  simulate?: { ticks?: number; runs?: number; bots?: string[] }
+  /**
+   * 平衡闭环的标准参数。metrics = 报告的指标白名单（公开 blackboard 键；ticks 总是有）：不写 = 全部公开键都聚合成列
+   * （计时簿记会让 .md 表宽到 180+ 列）。约束用到的指标必须在白名单里，否则 validate 报 actual null
+   */
+  simulate?: { ticks?: number; runs?: number; bots?: string[]; metrics?: string[] }
   screenshot?: { tick: number; bot?: string; seed?: number; budget?: { maxBatches?: number; minVisible?: number; maxVisible?: number; minColors?: number } }
   /**
    * 压力测试标准参数（neg stress）：level = 负载倍率（页面 ?stress=），seconds = 测量窗口。

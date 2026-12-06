@@ -230,9 +230,9 @@ const playerSystem: System = defineSystem('sim', 'player', (world, dt) => {
   }
   p.x = clamp(p.x + ax * t.player.speed * dt, t.player.radius, t.view.w - t.player.radius)
   p.y = clamp(p.y + ay * t.player.speed * dt, t.player.radius, t.view.h - t.player.radius)
-  // 瞄准：按下的指针（触屏 / 鼠标拖）→ 悬停鼠标（壳写 _mouse）→ 最近敌人（无头 / bot）→ 默认方向
+  // 瞄准：按下的指针（触屏 / 鼠标拖）→ 悬停鼠标（InputState.mouse，L0 输入；曾由壳写私有键 _mouse）→ 最近敌人（无头 / bot）→ 默认方向
   const ptr = world.input.pointers.find((q) => q.blockedBy === null)
-  const mouse = world.blackboard.get('_mouse') as { x: number; y: number } | undefined
+  const mouse = world.input.mouse
   const near = ptr ?? mouse ?? autoAim(world, t, p.x, p.y)
   const angle = Math.atan2((near?.y ?? p.y) - p.y, (near?.x ?? p.x + 1) - p.x)
   set(world, 'aimAngle', angle)
@@ -541,7 +541,9 @@ const fxSystem: System = defineSystem('sim', 'fx', (world) => {
     const v = world.get(pid, Visual)!
     const flash = world.tick < num(world, 'flashUntil')
     const invuln = world.tick < num(world, 'invulnUntil')
-    v.key = flash ? 'playerFlash' : 'player'
+    // 受击闪白 = 逐实体着色（Visual.tint 覆盖规格的 tint）：不换 key → 视图不重建（曾靠第二张同纹理的 key 凑，FRICTION.md #16，已修）
+    if (flash) v.tint = 0xffffff
+    else delete v.tint
     v.scale = invuln && !flash && blink ? t.fx.blinkScale : 1
   }
   world.query(Foe, Visual, (_id, foe, v) => {
@@ -695,7 +697,8 @@ export const demo: DemoDef = {
     notes: '平衡区间来自 neg simulate 报告（design/constraints.ts）：站桩 < 乱按 < 会躲 < 绕圈（44 / 49 / 66 / 83 s）；最终都会被淹没。neg stress 用 ?stress=5 放大敌人（封顶 480）/ 子弹（玩家无敌以撑满测量窗口）。',
   },
   // 平衡闭环标准参数：design/constraints.ts 的区间以 12 局 × 18000 tick 的报告为依据
-  simulate: { ticks: 18_000, runs: 12, bots: ['random', 'dodge', 'kiter', 'camper'] },
+  // metrics 白名单：约束用到的 + 几个读得懂的；计时簿记（fireTimer / nextWaveTick / invulnUntil…）不进报告（曾 180+ 列不可读，FRICTION.md #7）
+  simulate: { ticks: 18_000, runs: 12, bots: ['random', 'dodge', 'kiter', 'camper'], metrics: ['score', 'wave', 'hits', 'maxCombo', 'pickups', 'gameOver', 'kills', 'hp', 'restarts'] },
   // 第 700 tick：第二波（660）刚涌进来 + 第一波残余 + 子弹 + 飞镖 → 41 个可见条目、1 个批次
   screenshot: { tick: 700, bot: 'kiter', seed: 1, budget: { maxBatches: 6, minVisible: 30 } },
   // T4 压力标准参数（neg stress）：?stress=5 → 每波敌人 ×5、波间隔 ÷5、在场敌人封顶 480（稳态）、子弹三向；玩家无敌撑满测量窗口。

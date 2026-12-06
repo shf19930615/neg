@@ -29,3 +29,18 @@
   1. 修 `World.restore()` 的别名问题（#1）并给 tween 一个可寻址 / 可快照的 API（#4）—— 这两个决定"无头确定性"能不能覆盖动画与分支调试
   2. 修 `dispatchUi` 对一帧内 down+up 的处理（#2）；共享 dev server 的热重载要带游戏标识（#3）
   3. 让 render-pixi 尊重 `VisualSpec.sprite.w/h`（#5）并在 ShellOptions 里给一个首帧前的纹理钩子（#11）；probe 的 `inputs` 允许延迟求值（#10）
+
+## 收尾备注（编排者，T6"摩擦清零"）
+
+上面每一条是做游戏当时的记录，保留原样。之后按这张表改了引擎（每条都有回归测试）：
+
+| # | 状态 | 现在怎么做 |
+|---|---|---|
+| 1 2 3 | 已修 | restore 克隆 / 快速点击补 up + tap / 热重载带 project（本文件的探针 `ui_button_hit_block` 已按修复后的行为改写） |
+| 4 | 已修 | `TweenManager.snapshot()` / `restore(s)`：活动 tween 的状态是纯数据，`world.restore()` 之后直接回滚，不必"重建 + 逐步寻址"（本游戏的 syncTweens 仍能用，新游戏不必再这么写） |
+| 5 | 已修 | 精灵按 `spec.w/h ÷ 纹理` 缩放；没写 w/h = 纹理原尺寸（不看 Collider） |
+| 6 13 | 已修 | `uiSystem((world) => root)`；`simulate / validate --all --games` |
+| 7 | 部分 | 画布内文字有了不依赖系统字体的 `bitmapText`（3×5 字模：数字 / 大写 / 标点）；中文仍需要字模资产 |
+| 8 9 12 | 已修 | bpm 吸附 / key 正则进错误信息 / README 注明 `pnpm --silent` |
+| 10 11 | 已修 | probe `inputs` 可为函数；`mountDemo({ beforeFirstFrame })` |
+| 14 | 说明 | 多个会话并发跑门禁的噪声：已写进 /ship 技能（性能门禁串行、别人跑门禁时不重建 dist） |

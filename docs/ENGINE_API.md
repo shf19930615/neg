@@ -71,10 +71,11 @@ masksMatch(a, b): boolean  // (a.mask & b.layer) && (b.mask & a.layer)
 
 ```ts
 BUTTONS = ['a','b','x','y','start','up','down','left','right']
-interface InputState { axes; buttons; pressed; released; pointers: PointerState[] }
+interface InputState { axes; buttons; pressed; released; pointers: PointerState[]; mouse: HoverState | null }
 interface PointerState { id; x; y; down; pressed; released; blockedBy: number | null }
-interface PartialInput { axes?: Partial<Axes>; buttons?: Partial<Record<ButtonName, boolean>>; pointers?: PointerInput[] }
-zeroInput()  isEmptyInput(p)  clonePartial(p)
+interface HoverState { x; y }                                              // 悬停位置（设计坐标）：没有按下的鼠标 / 离开画布 = null；不产生边沿
+interface PartialInput { axes?: Partial<Axes>; buttons?: Partial<Record<ButtonName, boolean>>; pointers?: PointerInput[]; mouse?: HoverState | null }
+zeroInput()  isEmptyInput(p)  clonePartial(p)                              // isEmptyInput：mouse 给了（含 null）也算指令
 class InputManager { set(p)  beginTick()  state  snapshot()  restore(s) }
 // set 累积到下一 tick；pointers 整体替换；按住但缺席的指针自动补 released；松开的只留一个 tick
 ```
@@ -192,9 +193,12 @@ cameraSystem(viewW, viewH): System   // pre：跟随 + 钳位
 ```ts
 easings: Record<string, (t) => number>   EASE_NAMES: string[]   // 31 种：linear + 10 族 × In/Out/InOut
 interface TweenSpec { target: Record<string, number>; to; duration; delay?; repeat?; yoyo?; ease?; onComplete? }
-class Tween { done  progress  pause()  resume()  kill()  gate: () => boolean }
+class Tween { done  progress  pause()  resume()  kill()  gate: () => boolean; state(): TweenState; setState(s) }
+interface TweenState { id; from: Record<string, number>; started; elapsed; done; paused; finishedTick }
+interface TweenSnapshot { tick; tweens: TweenState[] }                  // JSON 可往返的纯数据
 class TweenManager { active  to(spec): Tween  sequence(...tweens)   // 前者完成后下一 tick 才开始
-                    parallel(...tweens)  update(dt)  killAll() }
+                    parallel(...tweens)  update(dt)  killAll()
+                    snapshot(): TweenSnapshot  restore(s) }           // world.restore() 之后调 restore(s)：活动 tween 的内部状态与目标值回到那个时刻（同一管理器实例内；只保留最近 256 个 tween 的回滚能力）
 // 放 blackboard `_` 私有键（闭包不进哈希）；被插值对象每 tick 镜像进组件
 ```
 
@@ -217,9 +221,9 @@ animationSystem(): System                                                 // sim
 ```ts
 interface ParticleConfig { rate; life: [number, number]; speed: [number, number]; angle: [number, number]（度）; gravity: { x; y }; size: [number, number]; color: [number, number]（0xRRGGBB）; additive: boolean; max: number }
 PRESETS: { fire  fountain  burst }                                         // fire / burst 为加色
-interface EmitterData { preset: string; rate: number（<0 = 用预设）; active: boolean }
-const Emitter = defineComponent<EmitterData>('Emitter', …)
-configOf(e): ParticleConfig                                               // 按 (preset, rate) 记忆化：同参数返回同一对象
+interface EmitterData { preset: string; rate: number（<0 = 用预设）; active: boolean; config?: Partial<ParticleConfig> }
+const Emitter = defineComponent<EmitterData>('Emitter', …)              // config = 逐字段覆盖预设（绿色爆炸 / 向下火花…）：可选键，不写不进哈希；复用同一个对象
+configOf(e): ParticleConfig                                               // 记忆化：同参数 / 同一个 config 对象 → 同一个配置对象（系统据此判断"配置没变"）
 class ParticleSim {                                                       // SoA Float32Array；每个发射器一个
   x  y  vx  vy  life  maxLife  size0  count  maxParticles
   emit(px, py, n, rng)                                                    // 环形缓冲：满了覆盖最老的
@@ -238,7 +242,16 @@ particleSystem(): System                                                  // sim
 interface TextData { text: string; size: number; color: number; dx: number; dy: number }   // dx/dy 相对 Position 的偏移
 const Text = defineBuiltin<TextData>('Text', …)   // 内置组件；VisualSpec / VisualRegistry 也定义在这里（纯数据），render-pixi 重导出
 type ItemSpace = 'world' | 'screen'
-interface FrameItem { id; key; z; x; y（含插值、Visual 偏移、Text 偏移）; rotation; scaleX; scaleY; space; text?; textSize; textColor }
+interface FrameItem { id; key; z; x; y（含插值、Visual 偏移、Text 偏移）; rotation; scaleX; scaleY; space; text?; textSize; textColor; tint?; alpha? }
+//   Visual.tint / Visual.alpha：逐实体着色 / 透明度（可选键：不写不进哈希）—— 受击闪白、无敌变色、淡出不靠换 key 与缩放
+//   VisualSpec.sprite = { type:'sprite'; texture?; w?; h?; tint? }：尺寸 = spec.w/h → UiRect → 纹理原尺寸（不看 Collider）× Visual.scale
+//   VisualSpec.bitmapText = { type:'bitmapText'; color?; scale?; align?: 'left'|'center'|'right' }：内容来自 Text 组件，字形来自 3×5 像素字模（不依赖系统字体）
+FONT_WIDTH = 3  FONT_HEIGHT = 5  FONT_GAP = 1  FONT_LINE_GAP = 2
+FONT_3X5: Record<string, readonly number[]>                             // 数字 / 大写字母（小写映射上去）/ 常用标点；每字形 5 行 × 3 位（左 = 4）
+MISSING_GLYPH                                                              // 字模里没有的字符（中文…）画的空心框
+glyphRows(ch): readonly number[] | null   hasGlyph(ch): boolean
+bitmapTextSize(text): { w; h; lines }                                      // 字模像素（未乘 scale）；支持 \n
+bitmapTextPixels(text): Array<[x, y]>                                      // 铺成点亮像素（测试 / 自绘）
 interface FrameStats { total; visible; culled; world; screen; texts（可见条目里带 Text 的） }
 buildFrame(world, cam | null, viewW, viewH, alpha = 1, margin = 64): { items; stats }
 //   世界层：位置点不在 cullRect(cam) ± margin 内 → culled；屏幕层：全部保留；cam 为 null → 视口矩形 = 画布
@@ -304,7 +317,8 @@ interface ImageAssetSpec { key; file; generator; w; h; frames?; params?; budget?
 interface AudioAssetSpec { key; file; generator; seconds; loop?; role?: 'sfx' | 'bgm'; params?; budget? }
 type ImageGen = ({ spec, rng }) => PixelBuffer      type AudioGen = ({ spec, rng, sampleRate }) => Float32Array
 FORGE_GENERATORS { placeholder; frames; tileset }   AUDIO_GENERATORS { jump; pickup; explosion; hurt; bgm }   makeSheet(frames)   forgeRng(seed, key)
-validateForgeSpec(spec): string[]     runForge(spec, { imageGens?; audioGens?; review? }): ForgeResult   // 生成 → 探针 → 预算 → PNG / WAV 字节 → 哈希 → 清单 / 联系表 / 波形图
+validateForgeSpec(spec): string[]     // key 在 images / audio 各自内唯一（图片与音效可以同名）；key 非法时错误信息带规则
+runForge(spec, { imageGens?; audioGens?; review? }): ForgeResult   // 生成 → 探针 → 预算 → PNG / WAV 字节 → 哈希 → 清单 / 联系表 / 波形图
 //   ForgeResult { images: GeneratedImage[]; audio: GeneratedAudio[]; manifest: ForgeManifest; ok; issues }   任何问题都进 issues（不抛错）
 // ---- 外部文件资产（B10）：人 / 生图模型交付的源文件走同一条管线 ----
 ImageAssetSpec += labels?: string[]（帧序语义，长度 = frames）  author?  license?      AudioAssetSpec += author?  license?
@@ -373,15 +387,16 @@ Game.perf()   // 帧节奏：rAF 间隔的环形缓冲（FrameTimes）—— 由
 Game.work()   // 每帧成本：固定步进 + 渲染器 sync 的主线程耗时（Platform.now 在 rAF 回调首尾各读一次）—— 引擎 / 游戏能负责的数字；neg stress 的门禁看它
 Game.perfReset()   // 清空两个缓冲，开一个新测量窗口
 mountDemo(demo, view, { ..., settle?: () => Promise<void> | void })   // 页面异步就绪（fetch assets/ 换入文件纹理等）：window.__neg.isReady 等它做完 → 截图 / 压力测试不会观测到半成品
+mountDemo(demo, view, { ..., onFrame?: (ctx: { world; game; renderer; stats; dt }) => void })   // 每个渲染帧之后：震屏衰减、tween 驱动的表现放这里（不必再自己开第三个 rAF 循环）
 class WebAudio implements AudioBridge { constructor({ context?, volume?, muted? })  unlock(): Promise<boolean>（用户手势里调）  load(key, samples, sampleRate?)（与 ctx 不同就线性重采样）  play(key, bus)  bgm(key|null)  setVolume  mute  ready  state  played  keys()  destroy() }
   // 增益图 source → bus gain → master gain → destination；unlock 前 load 暂存；音量 0 / 静音 / 未解锁不建源。WebPlatform 在首次 keydown / pointerdown 自动 unlock
 interface AnalyticsBridge { event(name, params?) }   interface LifecycleBridge { onHide(cb)  onShow(cb) }
 interface Renderer { init(canvas)  sync(world, alpha)  resize(w, h)  destroy() }
 interface Game { world; over; ready; frames; running; step(n?)  stepTo(tick)  render(alpha?)  start  stop  reload(data)  reloadKey(k, v)  data() }
-startGame({ platform, scene, renderer, canvas, data?, seed?, bot?, deterministic?, maxCatchUp?, onFrame? }): Game
+startGame({ platform, scene, renderer, canvas, data?, seed?, bot?, deterministic?, maxCatchUp?, onFrame?(game, dt)?, beforeFirstRender? }): Game   // onFrame(game, dt)：dt = 本渲染帧间隔（秒）
 class FixedStepLoop { constructor(platform, onFrame(steps, alpha, dt), fixedDt?, maxCatchUp?)  start  stop  running  acc }
 class WebPlatform implements Platform { constructor(canvas, view, { win?, doc?, storage? })  input: WebInput  storage: WebStorage  destroy() }
-class WebInput { attach(win, canvas)  sample()  releaseAll()  keyDown/keyUp/pointerDown/pointerMove/pointerUp  toDesign }
+class WebInput { attach(win, canvas)  sample()  releaseAll()  keyDown/keyUp/pointerDown/pointerMove/pointerUp  toDesign }   // 没按下的 pointermove 也采样 → sample().mouse（悬停位置，设计坐标）；离开画布 → null
 class WebStorage { constructor(storage, prefix = 'neg:') }
 KEY_AXES  KEY_BUTTONS  silentAudio
 ```
@@ -395,14 +410,18 @@ type VisualSpec = { type:'circle'; color; radius?; stroke?; strokeWidth? } | { t
 // rect 的尺寸优先级：spec.w/h → UiRect.w/h（控件按布局尺寸画）→ Collider → 32×32 默认
 type VisualRegistry = Record<string, VisualSpec>
 class PixiRenderer implements Renderer { constructor({ visuals, width, height, background?, enableFx?, textures?, resolution?, tiles? })  sync(world, alpha)  shake(mag, frames)  stats(): RenderStats  resize  destroy
-                      cullMargin = 96（Infinity = 关闭剔除）  tiles: TileLayerViews  particleViews: ParticleViews }
+                      cullMargin = 96（Infinity = 关闭剔除）  tiles: TileLayerViews  particleViews: ParticleViews
+                      rebuilds: number }   // 视图被销毁重建的累计次数（首建不计）：帧动画 / 变色 / 改文字都不该让它增长 —— 同类型规格之间复用显示对象（精灵换纹理、矩形原地重画、文字原地改）
+// bitmapText 规格：每个字形一张 3×5 最近邻纹理（按字符缓存）+ tint；内容变了只重排精灵，不走 canvas 栅格化
 interface RenderStats { views; visible; culled; texts; batches }   // visible / culled / texts 来自 buildFrame；batches = batch 插件 flush 次数
 class ParticleViews { constructor(parent)  sync(world): drawn  size  destroy() }   // 每个发射器一个 Graphics；加色用 BLEND_MODES.ADD（v7 里是 1，不是 2）
 class TextureStore { solid(color)  checker(key, w, h, c1, c2, cell)  put(key, tex)  get(key)（缺→品红占位并警告一次）  keys()  destroy()
                     fromPixels(key, buf: PixelBuffer, scale = 1)（L0 像素 → 纹理；scale > 1 最近邻放大）
                     fromAtlas(key, buf, rects)（整张图集上传一次，按矩形切子纹理：key = rect.key） }
 PixiRenderer.refresh()   // 纹理在首帧后才就位（如 fromPixels 在 ready 之后）：销毁缓存视图，下一帧重建
-class TileLayerViews { sync(world, viewW, viewH): { layers; tiles } }   // TileLayer 实体 → 按相机范围画瓦片；DEFAULT_TILE_PALETTE / TilePalette
+class TileLayerViews { sync(world, viewW, viewH): { layers; tiles }  pooled  texturedTiles  reset() }   // TileLayer 实体 → 按相机范围画瓦片（精灵池）
+// tileset.image 指向的纹理已上传 → 贴图瓦片：键 = 文件名去扩展名（terrain.png → terrain，整张精灵表按 tileSourceRect 切）或 terrain_<本地 id>（sliceSheet 的帧）；
+// 都没有 → 调色板纯色（DEFAULT_TILE_PALETTE / TilePalette）。纹理晚到时 PixiRenderer.refresh() 会让它重新布局
 // PixiRenderer：活动相机的中心 / 缩放应用到世界层（屏幕层不动）；多相机视口合成未实现
 ```
 
@@ -414,6 +433,7 @@ parseYaml(text)  dataKey(filePath, dataDir)  formatZodError(key, err)  validateD
 loadDataFile(file, dataDir, schemas)（.json 直接解析）  loadYamlFile(...)  loadDataDir(dataDir, schemas)（递归读 yaml + json、排序；缺目录 → {}）
 // @neg/content/vite
 negContent({ schemas? | schemasFor?(file), dataDir? }): Plugin   // *.yaml → 已校验 JSON；热重载事件 neg:content / neg:content-error
+// data 下有 schema 的 *.json（如 levels/peak01.json）同样校验 + 热重载（改写成虚拟模块，绕开 vite:json 的二次解析）；没有 schema 的 JSON 交给 vite
 ```
 
 ## core-api 操作层 @neg/core-api
@@ -430,11 +450,12 @@ checkAssets(project, { outDir? }): CheckResult   // 读文件解码 → 对清�
 importAsset(project, { src; key; w?; h?; frames?; labels?; scale?; quantize?; keyColor?; trim?; seconds?; loop?; trimDb?; normalize?; fade?; author?; license }): ImportResult
 //   源文件 → raw/<key>.<ext> + data/forge.yaml 条目（新增或替换同 key；保留注释 / 旧 budget / keepFrames）；不碰 assets/（之后 gen）
 writeAssetBrief(project, { outDir }): BriefResult   // 给美术 / 音效师的交付合同：<key>.md + <key>.reference.png + README.md 索引
-simulate({ scene, bots, botNames, runs?, ticks?, seedStart?, data? }): SimulateResult   summarize(runs)
+simulate({ scene, bots, botNames, runs?, ticks?, seedStart?, data?, metrics? }): SimulateResult   summarize(runs, metrics?)
+// metrics = 公开 blackboard 键的白名单（ticks 总是有）：报告只聚合这些列（swarm-arena 180+ 列 → 56 列）；约束用到白名单外的指标 → validate 报 actual null
 defineConstraints(name, c => ...)   validateConstraints(constraints, result): ValidationResult（含 unfalsifiable）
 // 规则带 bot = 只看该序列；不带 bot = 对该指标的每个 bot 序列都必须成立（场景级不变量）；没有该指标的序列不参与
 Probe.inputs: readonly ScriptedInput[] | ((world) => readonly ScriptedInput[])   // 函数 = setup 之后按世界求值（格子中心要从 tuning / 关卡算时用）；setup 或函数抛错 → errors['setup: …']
-runDemoProbes(demo, { data?, seed?, components? })   DemoDef { id; title; modules; includes?; components?; scene; view?; bots?; probes?; constraints?; simulate?: { ticks; runs; bots }; screenshot?: { tick; bot?; seed?; budget?: { maxBatches?; minVisible?; maxVisible?; minColors? } };
+runDemoProbes(demo, { data?, seed?, components? })   DemoDef { id; title; modules; includes?; components?; scene; view?; bots?; probes?; constraints?; simulate?: { ticks; runs; bots; metrics?: string[] }; screenshot?: { tick; bot?; seed?; budget?: { maxBatches?; minVisible?; maxVisible?; minColors? } };
                         stress?: { level?; seconds?; soak?; bot?; budget?: { maxP95Ms?; maxP99Ms?; maxWorkP50Ms?; maxWorkP95Ms?; maxOver33?; maxMemoryGrowthPct?; maxNodeGrowth? } }; viewSize?; background?;   // stress = T4 标准参数；预算默认 34 / 50 / 8 / 17 / 0 / 30% / 0
 listDemos(root)   listGames(root)   // games/<name>/demo.ts（pnpm new 脚手架产出；与 demo 同一份 DemoDef 契约，modules 为 []）
                         guide?: { shouldSee: string[]; try: Array<{ do; expect }>; notes? } }   // 页面验收指南：壳渲染成面板；功能验收 = probes 在页面里一键跑（runProbeTwice）

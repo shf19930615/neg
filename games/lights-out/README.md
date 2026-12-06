@@ -64,7 +64,7 @@ corepack pnpm neg stress --games --demo lights-out --seconds 5 --pretty
 | neg assets gen / check | 8 个资产全 ✓（alphaRatio 0.68–0.74、palette ≤ 8、sfx rmsDb −8.8 / −8.7 / −7.7、theme seam 0.0）；文件 ↔ 清单 ↔ 生成器 一致 |
 | neg screenshot | 健康 ✓（色数 602、墨水比 49.3%、batches 1、visible 65、0 JS 错误）；人眼确认：3×3 棋盘 3 亮 6 灭、关卡按钮、Undo/Reset/Sound、星星、过关横幅、5×5 关卡 |
 | neg visual-diff | 基线 `reports/baseline/lights-out-30-1.png`，复跑 0 像素 |
-| neg stress（×8，5 s + soak 10 s，bot clicker） | 两次运行：p50 16.7 / p95 16.8 ms，p99 16.8–33.3 ms · 58.8–60 fps · 卡顿(> 40 ms) 0 · batches 1 · visible 205（65 + 140 颗压力装饰星）· soak 内存 +2.2%～6.8% · 场景树 209 → 209（+0） |
-| neg ship | 由编排者统一跑（本会话不跑 build） |
+| neg stress（×8，5 s + soak 10 s，bot clicker） | ✓ 每帧成本 p50 0.8 / p95 1.3 ms（机器被占用时 1.4 / 2.3）· 1 批次 · 205 可见（65 + 140 颗压力装饰星）· soak 场景树 209 → 209 → 209（+0）、内存 +0.1%。帧节奏跟环境基线走（同一浏览器里空画布 16.7 或 33 ms），不当作证据 |
+| neg ship | ✓（编排者 2026-12-07 复跑）生产构建成功 · 首屏 ~0.6 MB（Pixi 未压缩）· 构建产物冒烟 0 错误 |
 
 平衡结论（design/constraints.ts 的依据）：solver 每关步数 = 解长度 → 36 星、1841 tick 全通；乱点的 clicker 平均只过 0.67 关（3×3 第 1 关靠运气）、永远全通不了；边点边撤销的 fumbler 撤销 131 次 / 重置 74 次，靠运气反复过第 1 关但从没走出第 1 关。

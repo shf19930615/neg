@@ -173,7 +173,7 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
       const key = defaultSceneKey(p)
       const names = bots ?? Object.keys(p.bots).join(',')
       if (!names) throw new Error('project has no bots')
-      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs, ticks, seedStart, data: p.content, components: p.components })
+      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs, ticks, seedStart, data: p.content, components: p.components, metrics: p.demo?.simulate?.metrics })
       const written = writeSimulateReport(rootDir, result, p.demo?.id ?? key)
       return text({ report: written.json, markdown: written.md, bots: result.bots.map((b) => ({ bot: b.bot, stats: b.stats })), maxTicks: result.maxTicks, runsPerBot: result.runsPerBot })
     },

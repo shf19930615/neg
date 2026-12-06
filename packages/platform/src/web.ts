@@ -1,4 +1,4 @@
-import { isIdleInput, type Axes, type ButtonName, type PartialInput, type PointerInput } from '@neg/engine'
+import { isIdleInput, type Axes, type ButtonName, type HoverState, type PartialInput, type PointerInput } from '@neg/engine'
 import { WebAudio } from './audio'
 import type { AudioBridge } from '@neg/engine'
 import type { AnalyticsBridge, InputBridge, LifecycleBridge, Platform, PlatformEnv, StorageBridge } from './types'
@@ -89,6 +89,9 @@ export class WebInput implements InputBridge {
   private readonly pointers = new Map<number, PointerInput>()
   private released: PointerInput[] = []
   private offs: Array<() => void> = []
+  /** 悬停位置（设计坐标）：没按下时也跟随 pointermove；离开画布 = null。hoverSeen = 自上次 sample 后变过 */
+  private hover: HoverState | null = null
+  private hoverSeen = false
 
   constructor(readonly view: { w: number; h: number }) {}
 
@@ -104,6 +107,10 @@ export class WebInput implements InputBridge {
     on(canvas, 'pointermove', (e: PointerLike) => this.pointerMove(e, canvas))
     on(canvas, 'pointerup', (e: PointerLike) => this.pointerUp(e, canvas))
     on(canvas, 'pointercancel', (e: PointerLike) => this.pointerUp(e, canvas))
+    on(canvas, 'pointerleave', () => {
+      this.hover = null
+      this.hoverSeen = true
+    })
     return () => {
       for (const off of this.offs) off()
       this.offs = []
@@ -134,13 +141,18 @@ export class WebInput implements InputBridge {
   pointerDown(e: PointerLike, canvas: CanvasLike): void {
     e.preventDefault?.()
     const p = this.toDesign(e, canvas)
+    this.hover = p
+    this.hoverSeen = true
     this.pointers.set(e.pointerId, { id: e.pointerId, x: p.x, y: p.y, down: true })
   }
 
+  /** 曾只更新"已按下"的指针：没有按下的鼠标位置拿不到 → 俯视射击的"鼠标瞄准"没有 L0 输入源（T3 swarm-arena） */
   pointerMove(e: PointerLike, canvas: CanvasLike): void {
+    const p = this.toDesign(e, canvas)
+    this.hover = p
+    this.hoverSeen = true
     const cur = this.pointers.get(e.pointerId)
     if (!cur) return
-    const p = this.toDesign(e, canvas)
     cur.x = p.x
     cur.y = p.y
   }
@@ -173,7 +185,10 @@ export class WebInput implements InputBridge {
     this.released = []
     this.freshKeys.clear()
     this.quickTaps = new Set()
-    return { axes, buttons, pointers }
+    // 悬停位置只在变过时带上（省略 = 保持上一 tick）；离开画布 = null
+    const mouse = this.hoverSeen ? (this.hover ? { x: this.hover.x, y: this.hover.y } : null) : undefined
+    this.hoverSeen = false
+    return mouse === undefined ? { axes, buttons, pointers } : { axes, buttons, pointers, mouse }
   }
 
   releaseAll(): void {

@@ -176,7 +176,7 @@ export function checkAssets(project: Project, opts: { outDir?: string } = {}): C
       const key = k.slice(k.indexOf(':') + 1)
       issues.push(fileKeys.has(key) ? `${key}: raw 源文件变了但没重新 gen` : `${key}: 生成器当前输出 ≠ 清单（改了生成器 / seed / 参数但没重新 gen）`)
     }
-    for (const k of diff.added) issues.push(`${k.slice(k.indexOf(':') + 1)}: 规格里有但清单里没有（没重新 gen）`)
+    for (const k of diff.added) issues.push(`${k.slice(k.indexOf(':') + 1)}: 规格里有但清单里没有（先跑 neg assets gen --demo <id>，游戏用 --game <id>）`)
   } else issues.push('项目没有 forge 规格（data/forge.yaml）：只能核对文件 ↔ 清单，不能验证生成器')
   issues = [...issues, ...checkForgeManifest(manifest, files)]
   return { ok: issues.length === 0, outDir, manifest, files, issues, diff }

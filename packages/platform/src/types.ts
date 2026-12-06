@@ -77,7 +77,7 @@ export interface GameOptions {
   /** 不启动循环，只允许 stepTo(tick) 精确推进 —— 截图与视觉回归的基础 */
   deterministic?: boolean
   maxCatchUp?: number
-  onFrame?: (game: Game) => void
+  onFrame?: (game: Game, dt: number) => void   // dt = 本渲染帧的间隔（秒）：震屏衰减、tween 驱动的表现用
   /** 首帧渲染之前（renderer.init 之后、render(0) 之前）：在这里上传纹理，首帧不会是品红占位 */
   beforeFirstRender?: (world: World) => void
 }

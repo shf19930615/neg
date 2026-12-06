@@ -7,5 +7,7 @@ export const hero: VisualSpec = { type: 'sprite', texture: 'hero', w: 16, h: 16,
 export const label: VisualSpec = { type: 'text', font: 'monospace' }
 /** HUD 文字：左上对齐（anchor 0），Position 就是文本左上角 */
 export const hudText: VisualSpec = { type: 'text', font: 'monospace', anchor: 0 }
+/** 位图文字：L0 的 3×5 像素字模（不依赖系统字体、改内容不重新栅格化）；一个字模像素 = 2 设计像素，颜色来自 Text 组件 */
+export const bitmap: VisualSpec = { type: 'bitmapText', scale: 2, align: 'left' }
 
-export const view: VisualRegistry = { orb, hero, label, hudText }
+export const view: VisualRegistry = { orb, hero, label, hudText, bitmap }

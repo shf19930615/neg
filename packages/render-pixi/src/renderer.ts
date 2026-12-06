@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, RenderTexture, Sprite, Text as PixiText, type IApplicationOptions } from 'pixi.js'
-import { buildFrame, cameraSet, Collider, UiRect, type CameraSet, type EntityId, type FrameStats, type VisualRegistry, type VisualSpec, type World } from '@neg/engine'
+import { buildFrame, cameraSet, Collider, UiRect, type BitmapTextAlign, type CameraSet, type EntityId, type FrameItem, type FrameStats, type VisualRegistry, type VisualSpec, type World } from '@neg/engine'
+import { BitmapTextView } from './bitmap-text'
 import { TileLayerViews, type TilePalette } from './tiles'
 import { ParticleViews } from './particles'
 import type { Renderer } from '@neg/platform'
@@ -46,6 +47,20 @@ interface View {
   baseScaleY: number
   /** 当前显示的文字（变更时原地改 PixiText.text，不重建视图） */
   text: string
+  /** type = bitmapText 时的排版视图（文字变了只重排精灵） */
+  bitmap?: BitmapTextView
+}
+
+/** 矩形视图的几何体（以中心为原点）：新建与原地重画共用同一份 */
+function drawRect(g: Graphics, spec: { type: 'rect'; color: number; stroke?: number; strokeWidth?: number }, size: { w: number; h: number }): void {
+  g.clear()
+  g.beginFill(spec.color)
+  g.drawRect(-size.w / 2, -size.h / 2, size.w, size.h)
+  g.endFill()
+  if (spec.stroke !== undefined) {
+    g.lineStyle(spec.strokeWidth ?? 2, spec.stroke)
+    g.drawRect(-size.w / 2, -size.h / 2, size.w, size.h)
+  }
 }
 
 function sizeOf(spec: VisualSpec, collider: { w: number; h: number; r: number } | undefined, ui: { w: number; h: number } | undefined, r0: number, w0: number, h0: number): { w: number; h: number; r: number } {
@@ -55,8 +70,9 @@ function sizeOf(spec: VisualSpec, collider: { w: number; h: number; r: number } 
   }
   // 矩形视图：spec 尺寸 → 控件矩形（UiRect，面板 / 按钮按布局画）→ Collider（调试画碰撞盒）→ 默认。
   // 精灵不走这里（见 sync：不看 Collider）
-  const w = spec.w ?? ui?.w ?? (collider && collider.w > 0 ? collider.w : w0)
-  const h = spec.h ?? ui?.h ?? (collider && collider.h > 0 ? collider.h : h0)
+  const sized = spec.type === 'rect' || spec.type === 'text' ? spec : undefined // bitmapText 的尺寸由字模决定
+  const w = sized?.w ?? ui?.w ?? (collider && collider.w > 0 ? collider.w : w0)
+  const h = sized?.h ?? ui?.h ?? (collider && collider.h > 0 ? collider.h : h0)
   return { w, h, r: 0 }
 }
 
@@ -88,6 +104,11 @@ export class PixiRenderer implements Renderer {
   }
   /** 剔除余量（px）；Infinity = 关闭剔除（demo 开关用） */
   cullMargin = 96
+  private rebuildCount = 0
+  /** 视图被销毁重建的累计次数（首建不计）：帧动画 / 变色不应该让它增长 —— 直播回归测试的观测点 */
+  get rebuilds(): number {
+    return this.rebuildCount
+  }
 
   constructor(opts: PixiRendererOptions) {
     this.opts = opts
@@ -110,7 +131,7 @@ export class PixiRenderer implements Renderer {
     this.worldLayer.sortableChildren = true
     this.screenLayer.sortableChildren = true
     this.textures.attach(app.renderer)
-    this.tileViews = new TileLayerViews(this.worldLayer, this.opts.tiles)
+    this.tileViews = new TileLayerViews(this.worldLayer, this.opts.tiles, this.textures)
     this.particles = new ParticleViews(this.worldLayer, circleTexture())
     // 批次计数：包裹 batch 插件的 flush（每次 flush = 一次批量提交）
     const plugins = (app.renderer as unknown as { plugins: Record<string, { flush(): void }> }).plugins
@@ -149,15 +170,28 @@ export class PixiRenderer implements Renderer {
       // 重建键不含文字内容：文字变了只改 PixiText.text（Pixi 只在字符串真的变了时重新栅格化）。
       // 曾把 text 放进键 → HUD 文字每 tick 变一次就销毁 + 新建一个 Text（canvas 栅格化 + 纹理上传 + GC）：
       // 几百实体的游戏里 HUD 一行就吃掉一半帧预算（T3 swarm-arena / climb-peak）
-      const sizeKey = `${spriteW ?? size.w}x${spriteH ?? size.h}|${item.textSize}|${item.textColor}`
+      // 位图文字的颜色每帧经 tint 应用（Text.color 变化不重建）
+      const sizeKey = `${spriteW ?? size.w}x${spriteH ?? size.h}|${item.textSize}|${spec.type === 'bitmapText' ? '' : item.textColor}`
       let view = this.views.get(item.id)
-      if (!view || view.key !== item.key || view.spec !== spec || view.sizeKey !== sizeKey) {
-        if (view) view.display.destroy()
+      if (!view) {
         view = this.makeView(item.key, spec, size, sizeKey, text, item.textSize, item.textColor)
         this.views.set(item.id, view)
+      } else if (view.key !== item.key || view.spec !== spec || view.sizeKey !== sizeKey) {
+        // 同类型之间换 key / 尺寸：复用显示对象，只换纹理 / 颜色（帧动画每几 tick 换一次 Visual.key —— 曾每次销毁重建，T3 swarm-arena）
+        if (!this.reuseView(view, item, spec, size, sizeKey, text)) {
+          view.display.destroy()
+          this.rebuildCount++
+          view = this.makeView(item.key, spec, size, sizeKey, text, item.textSize, item.textColor)
+          this.views.set(item.id, view)
+        }
       } else if (view.text !== text) {
         view.text = text
         if (view.display instanceof PixiText) view.display.text = text
+      }
+      // 位图文字：每帧对一次内容 / 颜色（没变就什么都不做）。着色优先级：Visual.tint → 规格 color → Text.color
+      if (view.bitmap) {
+        const bs = view.spec as { color?: number; scale?: number; align?: BitmapTextAlign }
+        view.bitmap.setText(text, bs.scale ?? 1, item.tint ?? bs.color ?? item.textColor, bs.align ?? 'left')
       }
       const layer = item.space === 'screen' ? this.screenLayer : this.worldLayer
       if (view.display.parent !== layer) layer.addChild(view.display)
@@ -165,6 +199,12 @@ export class PixiRenderer implements Renderer {
       view.display.rotation = item.rotation
       view.display.scale.set(item.scaleX * view.baseScaleX, item.scaleY * view.baseScaleY)
       view.display.zIndex = item.z
+      // 逐实体透明度 / 着色（Visual.alpha / Visual.tint）：受击闪白、无敌变色、淡出不再靠换 key 与缩放凑
+      view.display.alpha = item.alpha ?? 1
+      const own = item.tint ?? (spec.type === 'sprite' ? spec.tint : spec.type === 'circle' ? spec.color : undefined)
+      // 着色对象：精灵 = 自己；圆 = 最上面那个（无描边时就是自己，有描边时是盖在描边上的填充）
+      const tinted = spec.type === 'circle' && view.display.children.length > 0 ? (view.display.children[view.display.children.length - 1] as Sprite) : view.display instanceof Sprite ? view.display : null
+      if (tinted && own !== undefined) tinted.tint = own
     }
     this.frameStats = frame.stats
     for (const [id, view] of this.views) {
@@ -193,14 +233,54 @@ export class PixiRenderer implements Renderer {
     this.lastStats = { views: this.views.size, visible: fs.visible, batches: this.batches, culled: fs.culled, texts: fs.texts }
   }
 
+  /**
+   * 换 key / 尺寸时尽量复用显示对象（只换纹理 / 颜色 / 缩放），返回 false = 结构不同，必须重建。
+   * 能复用的：精灵 ↔ 精灵（帧动画）、圆 ↔ 圆（半径变了）。矩形 ↔ 任何：Graphics 的几何体要重画 → 重建
+   */
+  private reuseView(view: View, item: FrameItem, spec: VisualSpec, size: { w: number; h: number; r: number }, sizeKey: string, text: string): boolean {
+    if (spec.type === 'sprite' && view.spec.type === 'sprite' && view.display instanceof Sprite) {
+      const s = view.display
+      s.texture = this.textures.get(spec.texture ?? item.key)
+      s.scale.set(1, 1)
+      if (size.w > 0 && size.h > 0) {
+        s.width = size.w
+        s.height = size.h
+      }
+      view.baseScaleX = s.scale.x
+      view.baseScaleY = s.scale.y
+    } else if (spec.type === 'circle' && view.spec.type === 'circle') {
+      if ((spec.stroke === undefined) !== (view.spec.stroke === undefined)) return false // 有无描边 = 结构不同
+      const tex = circleTexture()
+      if (spec.stroke !== undefined && view.display.children.length > 0) {
+        const k = (size.r * 2 + (spec.strokeWidth ?? 2) * 2) / (size.r * 2)
+        ;(view.display.children[0] as Sprite).scale.set(k, k)
+      }
+      view.baseScaleX = view.baseScaleY = (size.r * 2) / tex.width
+    } else if (spec.type === 'bitmapText' && view.spec.type === 'bitmapText' && view.bitmap) {
+      // 内容 / 颜色每帧同步（见 sync），换规格只需要改字段
+    } else if (spec.type === 'rect' && view.spec.type === 'rect' && view.display instanceof Graphics) {
+      drawRect(view.display, spec, size) // 原地重画：动态宽度的条每 tick 改 UiRect.w、按钮换按下态（有无描边都行），不必销毁 + 新建 Graphics
+    } else return false
+    view.key = item.key
+    view.spec = spec
+    view.sizeKey = sizeKey
+    view.text = text
+    return true
+  }
+
   private makeView(key: string, spec: VisualSpec, size: { w: number; h: number; r: number }, sizeKey: string, text: string, textSize: number, textColor: number): View {
     let display: Container
     let baseScaleX = 1
     let baseScaleY = 1
+    let bitmap: BitmapTextView | undefined
     if (spec.type === 'text') {
       const t = new PixiText(text, { fontFamily: spec.font ?? 'monospace', fontSize: spec.size ?? textSize, fill: spec.color ?? textColor })
       t.anchor.set(spec.anchor ?? 0.5)
       display = t
+    } else if (spec.type === 'bitmapText') {
+      bitmap = new BitmapTextView()
+      bitmap.setText(text, spec.scale ?? 1, spec.color ?? textColor, spec.align ?? 'left')
+      display = bitmap.display
     } else if (spec.type === 'sprite') {
       const sprite = new Sprite(this.textures.get(spec.texture ?? key))
       sprite.anchor.set(0.5)
@@ -216,7 +296,7 @@ export class PixiRenderer implements Renderer {
       display = sprite
     } else if (spec.type === 'circle') {
       // 圆：共享圆形纹理的 Sprite（tint 着色、按直径缩放；描边 = 底下一个更大的同色圆）—— 几百个运动的圆进一个批次。
-      // 曾每个圆一个 Graphics（各自一份几何体）：neg stress ×20（200 个球）在 SwiftShader 下掉到 30 fps，而 950 个 Sprite 精灵 60 fps
+      // 曾每个圆一个 Graphics（各自一份几何体）：neg stress ×20（200 个球）在 SwiftShader 下掉到 30 fps，而 950 个 Sprite 精灵 60 fps（当天的帧节奏对比；门禁后来改看每帧成本）
       const tex = circleTexture()
       const fill = new Sprite(tex)
       fill.anchor.set(0.5)
@@ -235,22 +315,17 @@ export class PixiRenderer implements Renderer {
       baseScaleX = baseScaleY = (size.r * 2) / tex.width
     } else {
       const g = new Graphics()
-      g.beginFill(spec.color)
-      g.drawRect(-size.w / 2, -size.h / 2, size.w, size.h)
-      g.endFill()
-      if (spec.stroke !== undefined) {
-        g.lineStyle(spec.strokeWidth ?? 2, spec.stroke)
-        g.drawRect(-size.w / 2, -size.h / 2, size.w, size.h)
-      }
+      drawRect(g, spec, size)
       display = g
     }
-    return { display, key, spec, sizeKey, baseScaleX, baseScaleY, text }
+    return { display, key, spec, sizeKey, baseScaleX, baseScaleY, text, bitmap }
   }
 
   /** 纹理 / 视觉注册表在首帧之后才就位时调用：销毁全部缓存视图，下一帧按新纹理重建 */
   refresh(): void {
     for (const view of this.views.values()) view.display.destroy()
     this.views.clear()
+    this.tileViews?.reset() // 瓦片层也要重看一次有没有 tileset 贴图（相机没动时 key 不变，否则一直是纯色）
   }
 
   /** 主相机 → 世界层变换（视口 = 整个画布） */

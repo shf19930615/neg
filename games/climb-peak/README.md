@@ -44,23 +44,24 @@ corepack pnpm exec eslint games/climb-peak
 | `design/constraints.ts` | 16 条可证伪约束（区间来自 3 bot × 5 局报告） |
 
 碰撞层 / 掩码：地形 1 · 玩家 2 · 敌人 4 · 金币 8 · 旗帜 16。地形碰撞 = ground 层贪心合并的静态 AABB（`buildTileColliders`）；
-地形画面 = 每个实心格一个精灵（原因见 FRICTION.md #3 / #14）。
+地形画面 = 一个 `TileLayer` 实体：关卡 tileset 的 `image: terrain.png` 指向 forge 的地形精灵表，渲染器按帧切子纹理画贴图瓦片
+（曾是"每个实心格一个精灵"的 ~670 个实体 —— 引擎补上瓦片贴图后换回，见 FRICTION.md #3 / #14）。
 
 ## 设计（可证伪）
 
 会看路的 runner 5 局全部 12.6 s 通关（25 金币、踩 2 只、0 死）；乱跳的 jumper 没有一局通关、60 s 内 3/5 局掉光 3 条命（死因全是起点高原的两道坑）；站桩 60 s 不死。
 
-## 门禁结果（2026-12-06，按当前引擎重跑）
+## 门禁结果（2026-12-07，按当前引擎重跑：含贴图 TileLayer、`onFrame` 震屏）
 
 | 门禁 | 结果 |
 |---|---|
 | neg probe | ✓ 17/17，全部两次哈希一致 |
 | neg simulate + validate | ✓ 16/16，`unfalsifiable: []` |
 | neg assets gen + check | ✓ 15 资产（8 图 + 7 音频），0 issues |
-| neg screenshot（健康） | ✓ 567 色 · 墨水 25.3% · 1 批次 · 186 可见 · 0 JS 错误 |
-| neg visual-diff | ✓ 0 像素（基线在引擎渲染修复后重拍） |
-| neg stress（×2，5 s + soak 10 s） | ✓ 每帧成本 p50 1.3 / p95 2.0 ms（机器被占用时 3.4 / 5.2）· 1 批次 · 165 可见 · soak 场景树 216 → 251 → 221（粒子池填满后回落）、内存 −3.5% |
-| neg ship | ✓ 首屏 695 KB（Pixi 未压缩）· 构建产物冒烟 0 错误 |
+| neg screenshot（健康） | ✓ 567 色 · 墨水 25.3% · 1 批次 · 38 可见（地形是一个 TileLayer 实体）· 0 JS 错误 |
+| neg visual-diff | ✓ 0 像素（基线在换成贴图 TileLayer 后重拍；与"每格一个精灵"的版本逐像素相同） |
+| neg stress（×2，5 s + soak 10 s） | ✓ 每帧成本 p50 1.1 / p95 1.6 ms（机器被占用时约 1.3–3.4）· 1 批次 · 61 可见 · soak 场景树 208 → 211 → 213（瓦片精灵池随相机移动填满，后半段趋平）、内存 +5.6% |
+| neg ship | ✓ 首屏 ~682 KB（Pixi 未压缩）· 构建产物冒烟 0 错误 |
 | 直播页面真人键盘（脚本驱动） | ✓ → 前进、空格起跳、松开停下、Esc 重开 |
 
 帧节奏（rAF 间隔）跟着环境基线走（同一台机器 16.7 或 33 ms，同一浏览器里的空画布一样），不是这个游戏的问题（FRICTION.md #5）；门禁看的是每帧成本。
@@ -68,4 +69,4 @@ corepack pnpm exec eslint games/climb-peak
 
 ## 适合度记录
 
-FRICTION.md：造这个游戏时引擎哪里别扭 / 有 bug / 缺什么（14 条，其中 5 条已在收尾时修进引擎）。
+FRICTION.md：造这个游戏时引擎哪里别扭 / 有 bug / 缺什么（14 条；文末的"收尾备注"逐条写了后来怎么样了 —— 12 条已修进引擎，画布内中文与流程各算一条说明）。

@@ -18,6 +18,16 @@ export const Tuning = z.object({
     fountain: z.object({ x: z.number(), y: z.number() }),
     burst: z.object({ x: z.number(), y: z.number() }),
   }),
+  // 自定义发射器：预设 + 逐字段覆盖（Emitter.config）；位置单独给
+  custom: z.object({
+    preset: z.string(),
+    x: z.number(),
+    y: z.number(),
+    color: z.tuple([z.number(), z.number()]),
+    gravity: z.object({ x: z.number(), y: z.number() }),
+    angle: z.tuple([z.number(), z.number()]),
+    speed: z.tuple([z.number(), z.number()]),
+  }),
 })
 
 export const schemas: SchemaMap = { tuning: Tuning }

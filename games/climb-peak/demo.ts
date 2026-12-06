@@ -1,7 +1,7 @@
 import {
   Animator, Camera, COLLISION_EVENT, CharacterController2D, CharacterState, Collider, ParticleSim, Position, SilentAudio, Tag, Text, Velocity, Visual,
   animationSystem, attachAudio, audioSystem, buildTileColliders, cameraFollow, clampCamera, defineScene, defineSystem,
-  parseTiledMap, particlesOf, playAnimator, requestBgm, requestSfx, runForge, sliceSheet, solidGrid, uiEvents, uiSystem,
+  parseTiledMap, particlesOf, playAnimator, requestBgm, requestSfx, runForge, sliceSheet, solidGrid, TileLayer, uiEvents, uiSystem,
   type CollisionPayload, type ComponentDefBase, type EntityId, type ParticleConfig, type PixelBuffer, type System, type TiledMap, type World,
 } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
@@ -438,15 +438,10 @@ export const scene = defineScene({
       world.spawnFrom('tile', { Position: { x: s.x + s.w / 2, y: s.y + s.h / 2 }, Collider: { w: s.w, h: s.h, layer: terrain, mask: terrain, static: true } })
     }
     const solid = solidGrid(map, { layers: [groundLayer] })
-    // 地形画面 = 每个实心格一个精灵（共享 5 张 16×16 纹理，进同一个批次）。不用 render-pixi 的 TileLayer：
-    // 它是一个 Graphics 画 ~500 个可见矩形，SwiftShader（neg stress）下每帧 50–66 ms，精灵 16.7 ms（见 FRICTION.md）
-    const groundCells = map.layers.find((l) => l.name === groundLayer)!.cells
-    for (let r = 0; r < map.height; r++) {
-      for (let c = 0; c < map.width; c++) {
-        const gid = groundCells[r * map.width + c] ?? 0
-        if (gid) world.spawnFrom('terrain', { Position: { x: c * tile + tile / 2, y: r * tile + tile / 2 }, Visual: { key: `terrain_${gid - t.level.gids.tileBase}`, z: t.layers.tileZ } })
-      }
-    }
+    // 地形画面 = 一个 TileLayer 实体：render-pixi 的瓦片视图按 tileset.image（forge 的 terrain 精灵表）切子纹理画贴图瓦片。
+    // 历史（FRICTION.md #3 / #14）：TileLayer 曾是"每层一个 Graphics、每帧重画几百个矩形"→ 游戏改成每格一个精灵（~670 个实体）；
+    // 引擎先把瓦片视图改成精灵池，再补上 tileset 贴图 → 现在一个实体代替 ~670 个
+    world.spawn(TileLayer({ map: t.level.key, layer: groundLayer, z: t.layers.tileZ }))
     // 装饰层 → forge 精灵；云单独记录（漂移）
     const clouds: number[] = []
     const decoLayer = map.layers.find((l) => l.name === t.level.layers.deco)!
@@ -620,7 +615,8 @@ export const demo: DemoDef = {
   },
   simulate: { ticks: 3600, runs: 5, bots: ['runner', 'jumper', 'idle'] }, // 60 s = 一局的上限：runner 755 tick 通关、jumper 多数局掉光命、idle 跑满
   screenshot: { tick: 520, seed: 1, bot: 'runner', budget: { maxBatches: 16, minVisible: 25 } }, // tick 520：runner 正跳过中段高原的第一只甲虫（尘土 + 两只敌人 + 金币 + 木板平台同框）
-  // T4 标准参数：×2 = 60 个装饰精灵 + 4 只敌人 + 20 枚金币。每帧成本 p50 1.3 / p95 2.0 ms（固定步进 + 同步 + 软件光栅化，2026-12-06；机器被占用时 3.4 / 5.2）。
+  // T4 标准参数：×2 = 60 个装饰精灵 + 4 只敌人 + 20 枚金币。每帧成本 p50 1.1 / p95 1.6 ms（固定步进 + 同步 + 软件光栅化，2026-12-07；
+  // 地形是贴图 TileLayer 之后。此前每格一个精灵时 1.3–3.4，看机器状态）。
   // 帧节奏 16.7 或 33 ms 取决于环境基线（同一浏览器里一张只 fillRect 的 2D 画布的节奏），不是这个游戏的问题 ——
   // 做这个游戏时曾把它当成渲染器的毛病查了很久（见 FRICTION.md）；预算用引擎默认
   stress: { level: 2, seconds: 5, soak: 10, bot: 'jumper' },

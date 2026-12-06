@@ -36,6 +36,8 @@ export interface EmitterData {
   /** 覆盖 rate（<0 = 用预设） */
   rate: number
   active: boolean
+  /** 逐字段覆盖预设（颜色 / 重力 / 角度 / 寿命…）。可选键：不写不进哈希。要复用同一个对象（configOf 按对象身份记忆化） */
+  config?: Partial<ParticleConfig>
 }
 
 export const Emitter = defineComponent<EmitterData>('Emitter', (i) => ({ preset: 'fire', rate: -1, active: true, ...i }))
@@ -150,13 +152,30 @@ export function particlesOf(world: World): Array<{ id: EntityId; sim: ParticleSi
 }
 
 const CFG_CACHE = new Map<string, ParticleConfig>()
+/** 带自定义 config 的配置：按 (config 对象身份, preset, rate) 记忆化 —— 同一个对象每次返回同一个结果，系统才判断得出"配置没变" */
+const CFG_CACHE_OBJ = new WeakMap<object, Map<string, ParticleConfig>>()
 
-/** 预设 + rate 覆盖 → 配置。按 (preset, rate) 记忆化：同参数返回同一对象，系统据此判断"配置变了要重建 sim"。 */
+/**
+ * 预设 + 逐字段覆盖 + rate → 配置。记忆化：同参数返回同一对象，系统据此判断"配置变了要重建 sim"。
+ * `e.config`（Partial<ParticleConfig>）让"绿色爆炸 / 向下火花"不必再自己 new ParticleSim 塞进私有键（T3 swarm-arena）。
+ */
 export function configOf(e: EmitterData): ParticleConfig {
+  const base = PRESETS[e.preset as keyof typeof PRESETS] ?? PRESETS.fire
+  const rate = e.rate >= 0 ? e.rate : base.rate
+  if (e.config) {
+    const key = `${e.preset}|${e.rate}`
+    let byKey = CFG_CACHE_OBJ.get(e.config)
+    if (!byKey) CFG_CACHE_OBJ.set(e.config, (byKey = new Map()))
+    let custom = byKey.get(key)
+    if (!custom) {
+      custom = { ...base, ...e.config, rate }
+      byKey.set(key, custom)
+    }
+    return custom
+  }
   const key = `${e.preset}|${e.rate}`
   let cfg = CFG_CACHE.get(key)
   if (!cfg) {
-    const base = PRESETS[e.preset as keyof typeof PRESETS] ?? PRESETS.fire
     cfg = e.rate >= 0 ? { ...base, rate: e.rate } : base
     CFG_CACHE.set(key, cfg)
   }

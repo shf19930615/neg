@@ -3,8 +3,8 @@
   "modules": [
     "tween"
   ],
-  "total": 6,
-  "covered": 6,
+  "total": 8,
+  "covered": 8,
   "exports": [
     {
       "module": "tween",
@@ -35,7 +35,25 @@
     },
     {
       "module": "tween",
+      "name": "TweenSnapshot",
+      "kind": "type",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tween",
       "name": "TweenSpec",
+      "kind": "type",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tween",
+      "name": "TweenState",
       "kind": "type",
       "coveredIn": [
         "10-tween"

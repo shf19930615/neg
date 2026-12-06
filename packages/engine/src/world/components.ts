@@ -65,6 +65,13 @@ export interface VisualData {
   flipX: boolean
   /** screen：不随相机移动（HUD）；world：世界坐标 */
   space: VisualSpace
+  /**
+   * 逐实体着色：精灵 / 圆有值时覆盖规格的 tint / color（受击闪白、无敌变色）。
+   * 可选键：不写就不进哈希 / 快照（给了就是状态，restore 后能还原）。表现层只读，不改回 L0
+   */
+  tint?: number
+  /** 逐实体透明度 0–1（淡入 / 淡出 / 幽灵）：可选键，语义同 tint */
+  alpha?: number
 }
 export const Visual = defineBuiltin<VisualData>('Visual', (i) => ({
   key: '',

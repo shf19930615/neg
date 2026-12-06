@@ -31,12 +31,8 @@ const shell: Shell = mountGame(demo, view, {
   ],
 })
 
-// 鼠标悬停 → 瞄准。WebInput 只报"按下中"的指针（悬停位置不进 InputState），所以由壳把悬停位置写进私有键 _mouse（表现层输入，不进哈希）
-const canvas = shell.canvas
-canvas.addEventListener('pointermove', (e) => {
-  const p = shell.input.toDesign(e, canvas)
-  shell.game.world.blackboard.set('_mouse', { x: p.x, y: p.y })
-})
+// 鼠标悬停 → 瞄准：InputState.mouse（L0 输入，WebInput 在没按下时也采样 pointermove）。
+// 曾由这里监听 pointermove 往私有键 _mouse 里写（FRICTION.md #3 / #4，已修）
 
 const fetchBytes = async (rel: string): Promise<Uint8Array> => new Uint8Array(await (await fetch(new URL(rel, import.meta.url).href)).arrayBuffer())
 

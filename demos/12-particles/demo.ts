@@ -1,4 +1,4 @@
-import { Emitter, Position, Visual, defineScene, defineSystem, particlesOf, particleSystem, type EntityId, type World } from '@neg/engine'
+import { Emitter, Position, Visual, configOf, defineScene, defineSystem, particlesOf, particleSystem, type EntityId, type World } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
 import { findTagged } from '../_shared/kit'
 import { bots } from './bots'
@@ -59,10 +59,12 @@ export const scene = defineScene({
       const st = state(world)
       const ids = EMITTERS.map((tag) => findTagged(world, tag))
       const [fire, fountain, burst] = ids as [EntityId, EntityId, EntityId]
-      // B：暂停 / 恢复连续发射器（烟花不受影响，但自动烟花也停）
+      // B：暂停 / 恢复连续发射器（rate > 0：fire / fountain / 自定义配置的孢子；burst 是 rate 0 只手动，不受影响，但自动烟花也停）
       if (world.input.pressed.b) {
         st.paused = !st.paused
-        for (const id of [fire, fountain]) world.get(id, Emitter)!.active = !st.paused
+        world.query(Emitter, (_id, e) => {
+          if (configOf(e).rate > 0) e.active = !st.paused
+        })
       }
       // 指针：按下点在发射器旁 → 拖拽；否则在该点放烟花
       for (const p of world.input.pointers) {
@@ -129,6 +131,10 @@ export const scene = defineScene({
         if (tag === 'fire') world.get(id, Emitter)!.rate = t.demo.fireRate
       }
     }
+    // 自定义配置的发射器（Emitter.config = 预设 + 逐字段覆盖）：绿色、朝下的"孢子"——
+    // 曾只有 3 个写死的预设，要别的颜色只能自己 new ParticleSim 塞进私有键（T3 swarm-arena）
+    const { preset, x, y, ...fields } = t.custom
+    world.spawn(Position({ x, y }), Visual({ key: 'emitter', z: 1 }), Emitter({ preset, rate: -1, config: fields }))
   },
 })
 

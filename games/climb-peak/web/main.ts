@@ -1,8 +1,7 @@
-import { FixedStepLoop } from '@neg/platform'
 import type { TilePalette } from '@neg/render-pixi'
-import { TweenManager, decodePng, decodeWav, hashBytes, hashPixels, setAudioBridge, type ForgeManifest, type ForgeResult, type PixelBuffer } from '@neg/engine'
+import { TweenManager, decodePng, decodeWav, hashBytes, hashPixels, setAudioBridge, type ForgeManifest, type ForgeResult, type PixelBuffer, type World } from '@neg/engine'
+import type { PixiRenderer } from '@neg/render-pixi'
 import { mountGame, type HudRow, type Shell } from '../../_shared/web/game'
-import { Level } from '../content'
 import { demo } from '../demo'
 import { view } from '../view'
 import type { TuningData } from '../content'
@@ -17,9 +16,8 @@ import tuningJson from '../data/tuning.yaml'
  * 震屏（L0 只记 shakeSeq / shakeMag，这里用 tween 衰减）、重开请求（整页重载）、瓦片调色板（按 gid 取色）。
  */
 
-// negContent 插件只校验 *.yaml：地图 JSON 在浏览器侧没有 zod 校验（Node 侧 loadDataDir 有）—— 这里手动过同一份 schema
-const levelParsed = Level.safeParse(levelJson)
-if (!levelParsed.success) throw new Error(`levels/peak01.json: ${levelParsed.error.message}`)
+// 关卡 JSON 由 negContent 插件在编译期按 content.ts 的 schema（'levels/peak01'）校验并支持热重载 ——
+// 曾只认 yaml：这里得手动 safeParse（FRICTION.md #7，已修）
 
 /** 瓦片调色板：下标 = gid（firstgid 1）：草 / 泥土 / 石头 / 雪 / 木板；其余 gid 不会出现在 ground 层 */
 const tiles: TilePalette = { colors: [0x000000, 0x4ade80, 0x92400e, 0x64748b, 0xf1f5f9, 0xb45309] }
@@ -35,7 +33,7 @@ let files: { match: number; total: number; bad: string[] } | null = null
 
 const shell: Shell = mountGame(demo, view, {
   tiles,
-  data: { tuning: tuningJson, animations: animationsJson, entities: entitiesJson, forge: forgeJson, 'levels/peak01': levelParsed.data },
+  data: { tuning: tuningJson, animations: animationsJson, entities: entitiesJson, forge: forgeJson, 'levels/peak01': levelJson },
   hud: (world): HudRow[] => [
     ['lives / hp', `${String(world.blackboard.get('lives'))} / ${String(world.blackboard.get('hp'))}`],
     ['coins / stomps', `${String(world.blackboard.get('coins'))} / ${String(world.blackboard.get('stomps'))}`],
@@ -48,6 +46,8 @@ const shell: Shell = mountGame(demo, view, {
     ['assets', files ? `${files.match}/${files.total} match${files.bad.length ? ` (${files.bad.join(', ')})` : ''}` : 'loading assets/…'],
     ['keys', '←→/AD 移动 · 空格/↑ 跳（长按满跳）· Esc/P 重开 · 点 RESTART 重开'],
   ],
+  // 震屏 / 重开都在壳的每帧回调里（ShellOptions.onFrame）—— 不必再开第三个 rAF 循环（FRICTION.md #8，已修）
+  onFrame: ({ world, renderer, dt }) => fx(world, renderer, dt),
 })
 
 const fetchBytes = async (rel: string): Promise<Uint8Array> => new Uint8Array(await (await fetch(new URL(rel, import.meta.url).href)).arrayBuffer())
@@ -92,24 +92,19 @@ void shell.game.ready.then(async () => {
   files = { match, total: forge.spec.images.length + forge.spec.audio.length, bad }
 })
 
-// 震屏：L0 只记 shakeSeq（进哈希）；表现层用 TweenManager 把 shakeMag 按 quadOut 衰减（不进哈希、不影响逻辑）
+// 震屏：L0 只记 shakeSeq（进哈希）；表现层用 TweenManager 把 shakeMag 按 quadOut 衰减（不进哈希、不影响逻辑）。
+// 重开：L0 记 restartRequested，壳据此整页重载。两者都由壳每帧调用 fx（先于下一次渲染生效）
 const tween = new TweenManager()
 const shake = { v: 0 }
 let lastSeq = Number(shell.game.world.blackboard.get('shakeSeq'))
-const fxLoop = new FixedStepLoop(
-  shell.platform,
-  () => {
-    tween.update(1 / 60)
-    const world = shell.game.world
-    const seq = Number(world.blackboard.get('shakeSeq'))
-    if (seq !== lastSeq) {
-      lastSeq = seq
-      shake.v = Number(world.blackboard.get('shakeMag')) || t.fx.shake.hit
-      tween.to({ target: shake, to: { v: 0 }, duration: 0.35, ease: 'quadOut' })
-    }
-    if (shake.v > 0.05) shell.renderer.shake(shake.v, 1)
-    if (world.blackboard.get('restartRequested')) location.reload()
-  },
-  1 / 60,
-)
-void fxLoop.start()
+function fx(world: World, renderer: PixiRenderer, dt: number): void {
+  tween.update(dt)
+  const seq = Number(world.blackboard.get('shakeSeq'))
+  if (seq !== lastSeq) {
+    lastSeq = seq
+    shake.v = Number(world.blackboard.get('shakeMag')) || t.fx.shake.hit
+    tween.to({ target: shake, to: { v: 0 }, duration: 0.35, ease: 'quadOut' })
+  }
+  if (shake.v > 0.05) renderer.shake(shake.v, 1)
+  if (world.blackboard.get('restartRequested')) location.reload()
+}

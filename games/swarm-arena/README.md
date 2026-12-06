@@ -37,7 +37,7 @@ corepack pnpm exec eslint games/swarm-arena
 | `probes.ts` | 移动 · 瞄准与子弹 · 波次 · 击杀计分与连击 · 受伤死亡重开 · 道具 · 碰撞对分组 · 快照回放 · 资产预算 · 压力负载 |
 | `content.ts` + `data/*.yaml` | zod schema；数值在 `tuning.yaml`，实体模板 / 层掩码在 `entities.yaml`，资产规格在 `forge.yaml` |
 | `forge.ts` | 资产生成器：飞船（灰阶 + tint）、虫子、飞镖、子弹、道具、地板；shoot / hit / gameover 音效 |
-| `view.ts` / `web/main.ts` | VisualRegistry（共享纹理 Sprite）；壳：上传 forge 纹理、按真实采样率加载 WAV、悬停鼠标 → `_mouse`、tween 震屏、assets/ 文件哈希核对 |
+| `view.ts` / `web/main.ts` | VisualRegistry（共享纹理 Sprite）；壳：上传 forge 纹理、按真实采样率加载 WAV、悬停鼠标走 L0 的 `InputState.mouse`、tween 震屏、assets/ 文件哈希核对 |
 | `design/constraints.ts` | 21 条可证伪约束（区间来自 12 局报告；2 局闸门样本也核对过） |
 
 碰撞全部走引擎层 / 掩码：玩家 1 · 子弹 2 · 敌人 4 · 道具 8（子弹×敌人、敌人×玩家、道具×玩家；敌人互不碰撞，"挤开"是走引擎 `SpatialHash` 的转向力）。
@@ -58,9 +58,9 @@ corepack pnpm exec eslint games/swarm-arena
 | neg assets gen + check | ✓ 16/16 资产（9 图 + 7 音频），0 issues |
 | neg screenshot（健康） | ✓ 1252 色 · 墨水 21.7% · 1 批次 · 41 可见 · 0 JS 错误 |
 | neg visual-diff | ✓ 0 像素 |
-| neg stress（×5，10 s + soak 30 s） | ✓ p50 16.7 / p95 33.3 / p99 33.4 ms · 52 fps · 1 批次 · 485 可见 · 卡顿 0 · soak 场景树 +12、内存 −6%（4 次运行：p95 33.3–33.4、p99 33.4–50.1、47–57 fps，差异来自机器上并发的其它会话） |
+| neg stress（×5，10 s + soak 30 s） | ✓ 每帧成本 p50 3.2 / p95 14.6 / p99 17.7 ms（机器被占用时 6.4 / 14.7 / 20.4；> 17 ms 的帧 6–11 个 / 10 s，是 GC 尾部）· 1 批次 · 391–484 可见 · soak 场景树 381 → 487 → 479（前半段填池、后半段趋平）、内存 −6%。帧节奏跟环境基线走（16.7 或 33 ms），不当作证据 |
 
-压力负载（`demo.stress`，level 5）：每波敌人 ×5、波间隔 ÷5（120 tick）、在场敌人封顶 480（稳态：soak 才能查泄漏）、子弹三向；压力模式下玩家无敌，负载才能撑满整个测量窗口。SwiftShader 帧时间是真机上界，不是 60 fps 证据。
+压力负载（`demo.stress`，level 5）：每波敌人 ×5、波间隔 ÷5（120 tick）、在场敌人封顶 480（稳态：soak 才能查泄漏）、子弹三向；压力模式下玩家无敌，负载才能撑满整个测量窗口。软件光栅化下的每帧成本是真机上界；帧节奏不是 60 fps 证据。
 
 ## 适合度记录
 

@@ -8,3 +8,11 @@ layout:
   fire: { x: 80, y: 200 }
   fountain: { x: 200, y: 230 }
   burst: { x: 320, y: 140 }
+custom:   # 自定义发射器：fountain 预设 + 逐字段覆盖（Emitter.config）—— 绿色、朝下的孢子；没写的字段（rate / life / size / max）保持预设
+  preset: fountain
+  x: 320
+  y: 260
+  color: [0x4ade80, 0x166534]
+  gravity: { x: 0, y: 420 }
+  angle: [235, 305]
+  speed: [40, 90]

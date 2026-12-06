@@ -10,6 +10,7 @@ interface S {
 const setup = (world: World): S => {
   const s = { fire: -1, fountain: -1, burst: -1 }
   world.query(Emitter, (id, e) => {
+    if (e.config) return // 自定义配置的发射器（预设也叫 fountain）归 custom_config 探针管
     if (e.preset === 'fire') s.fire = id
     else if (e.preset === 'fountain') s.fountain = id
     else s.burst = id
@@ -54,7 +55,7 @@ export const probes: Probe<S>[] = [
       t.gt(fountain.vy[0]!, -200, '初速在 speed 区间内')
       t.lt(fountain.vy[0]!, -100, '喷泉 vy 为负')
       t.between(fountain.ageOf(0), 0.001, 0.05, 'age ∈ (0, 0.05)：已推进 1 tick')
-      t.eq(particleCount(t.world), fountain.count + simOf(t.world, s.fire).count, "blackboard 'particles' = 各 sim 之和")
+      t.eq(particleCount(t.world), particlesOf(t.world).reduce((n, e) => n + e.sim.count, 0), "blackboard 'particles' = 各 sim 之和（含自定义配置的发射器）")
     },
   }),
   defineProbe({
@@ -160,9 +161,33 @@ export const probes: Probe<S>[] = [
       g.update(10)
       t.eq([g.count, g.ageOf(0)], [0, 1], '寿命耗尽 → count 0，ageOf 钳位 1')
       // 世界里的 sim：三个发射器各一个
-      t.eq(particlesOf(t.world).length, 3, 'particlesOf = 3 个 sim')
+      t.eq(particlesOf(t.world).length, 4, 'particlesOf = 4 个 sim（3 个预设 + 1 个自定义配置）')
       t.gt(simOf(t.world, s.fire).count, 0, 'fire 30 tick 后有粒子')
       t.eq(particleCount(t.world), particlesOf(t.world).reduce((n, e) => n + e.sim.count, 0), "blackboard 'particles' = 总数")
+    },
+  }),
+  // 自定义配置：Emitter.config 逐字段覆盖预设（绿色、朝下的孢子）—— configOf 按 config 对象身份记忆化
+  defineProbe({
+    id: 'custom_config',
+    ticks: 30,
+    setup,
+    expect: (_s, t) => {
+      const tt = tuning(t.world)
+      let custom: EmitterData | undefined
+      let customId = -1
+      t.world.query(Emitter, (id, e) => {
+        if (e.config) [custom, customId] = [e, id]
+      })
+      t.truthy(custom, '有一个带自定义配置的发射器')
+      const base = PRESETS[tt.custom.preset as keyof typeof PRESETS]
+      const cfg = configOf(custom!)
+      t.eq([cfg.color, cfg.gravity, cfg.angle, cfg.speed], [tt.custom.color, tt.custom.gravity, tt.custom.angle, tt.custom.speed], 'config 逐字段覆盖预设')
+      t.eq([cfg.rate, cfg.max, cfg.life], [base.rate, base.max, base.life], '没写的字段（rate -1 / max / life）保持预设')
+      t.eq(configOf(custom!) === cfg, true, '同一个 config 对象 → 同一个配置对象（系统据此判断"配置没变"）')
+      const other = configOf({ preset: 'fire', rate: -1, active: true, config: { color: [1, 2] } })
+      t.eq([other !== cfg, other.color], [true, [1, 2]], '别的 config 对象 → 另一份配置')
+      t.eq(simOf(t.world, customId).cfg === cfg, true, '世界里的 sim 用的就是这份配置')
+      t.gt(simOf(t.world, customId).count, 0, '30 tick 后按自定义配置发射了粒子')
     },
   }),
 ]

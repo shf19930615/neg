@@ -200,7 +200,7 @@ async function main(): Promise<void> {
           const sim = p.demo?.simulate
           const names = local.bots ?? sim?.bots ?? Object.keys(p.bots)
           if (names.length === 0) continue
-          const result = simulate({ scene: getScene(p, defaultSceneKey(p)), sceneKey: defaultSceneKey(p), projectName: p.name, bots: p.bots, botNames: names, runs: local.runs ?? sim?.runs ?? 20, ticks: local.ticks ?? sim?.ticks ?? 18_000, seedStart: local.seedStart, data: p.content, components: p.components })
+          const result = simulate({ scene: getScene(p, defaultSceneKey(p)), sceneKey: defaultSceneKey(p), projectName: p.name, bots: p.bots, botNames: names, runs: local.runs ?? sim?.runs ?? 20, ticks: local.ticks ?? sim?.ticks ?? 18_000, seedStart: local.seedStart, data: p.content, components: p.components, metrics: sim?.metrics })
           const written = writeSimulateReport(o.root, result, p.demo?.id ?? defaultSceneKey(p))
           out.push({ demo: d.id, report: written.json, runsPerBot: result.runsPerBot, maxTicks: result.maxTicks })
           if (o.pretty) console.log(`✓ simulate ${d.id} (${result.bots.length} bots × ${result.runsPerBot} runs × ${result.maxTicks} ticks)`)
@@ -213,7 +213,7 @@ async function main(): Promise<void> {
       const sim = p.demo?.simulate
       const names = local.bots ?? sim?.bots ?? Object.keys(p.bots)
       if (names.length === 0) throw new Error('project has no bots')
-      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs: local.runs ?? sim?.runs ?? 20, ticks: local.ticks ?? sim?.ticks ?? 18_000, seedStart: local.seedStart, data: p.content, components: p.components })
+      const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs: local.runs ?? sim?.runs ?? 20, ticks: local.ticks ?? sim?.ticks ?? 18_000, seedStart: local.seedStart, data: p.content, components: p.components, metrics: sim?.metrics })
       const written = writeSimulateReport(o.root, result, p.demo?.id ?? key)
       emit({ ok: true, report: written.json, markdown: written.md, bots: result.bots.map((b) => ({ bot: b.bot, stats: b.stats })), maxTicks: result.maxTicks, runsPerBot: result.runsPerBot })
     })

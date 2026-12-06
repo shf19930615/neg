@@ -235,7 +235,7 @@ describe('WebInput', () => {
     const win = fakeTarget()
     const input = new WebInput({ w: 400, h: 200 })
     const detach = input.attach(win as unknown as Window, canvas as unknown as HTMLCanvasElement)
-    expect(canvas.count()).toBe(4)
+    expect(canvas.count()).toBe(5) // pointerdown / move / up / cancel / leave（leave：悬停位置清空）
     expect(win.count()).toBe(3)
     win.fire('keydown', { code: 'KeyD', preventDefault() {} })
     win.fire('keydown', { code: 'Space', preventDefault() {} })

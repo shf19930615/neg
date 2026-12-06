@@ -388,9 +388,10 @@ describe('runForge', () => {
       'Bad: w / h 必须为正',
       'Bad: keepFrames 3 > frames 2',
       'audio: key 非法 "Bad"（小写字母 / 数字 / _ / -）',
-      'audio: key 重复 Bad',
       'Bad: seconds 必须为正',
     ])
+    // key 在 images / audio 各自内唯一：图片与音效可以同名（金币的图和音效都叫 coin）；同一类里重复仍然报错
+    expect(validateForgeSpec({ ...spec, images: [{ key: 'coin', file: 'coin.png', generator: 'frames', w: 4, h: 4 }, { key: 'coin', file: 'coin2.png', generator: 'frames', w: 4, h: 4 }], audio: [{ key: 'coin', file: 'coin.wav', generator: 'jump', seconds: 0.1 }] })).toEqual(['images: key 重复 coin'])
     expect(validateForgeSpec({ version: 2, seed: 0, images: [], audio: [] } as unknown as ForgeSpec)).toEqual(['version 必须是 1，得到 2'])
     expect(validateForgeSpec({ ...spec, images: [{ key: 'a', file: 'a.png', generator: 'frames', w: 4, h: 4, keepFrames: 1 }], audio: [] })).toEqual(['a: keepFrames 需要多帧精灵表（frames > 1）'])
     expect(validateForgeSpec({ ...spec, images: [{ key: 'a', file: 'a.png', generator: 'frames', w: 4, h: 4, budget: { alphaMin: 0.9, alphaMax: 0.1 } }], audio: [] })).toEqual(['a: budget.alphaMin > alphaMax'])

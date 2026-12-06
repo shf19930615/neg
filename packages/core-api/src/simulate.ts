@@ -20,6 +20,8 @@ export interface SimulateOptions {
   stopWhen?: RunOptions['stopWhen']
   data?: Record<string, unknown>
   components?: readonly ComponentDefBase[]
+  /** 指标白名单（公开 blackboard 键；ticks 总是有）：不给 = 聚合全部公开键（180+ 列的报告不可读，T3 swarm-arena） */
+  metrics?: readonly string[]
 }
 
 export type Scalar = number | boolean | string
@@ -71,8 +73,11 @@ function percentile(sorted: number[], p: number): number {
   return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (idx - lo)
 }
 
-/** 聚合：数值 → <k>_mean/_min/_p10/_p50/_p90/_max；布尔 → <k>_rate（true 的比例）；ticks_* 自动生成 */
-export function summarize(runs: RunSummary[]): SeriesStats {
+/**
+ * 聚合：数值 → <k>_mean/_min/_p10/_p50/_p90/_max；布尔 → <k>_rate（true 的比例）；ticks_* 自动生成。
+ * metrics = 白名单（只聚合这些公开键）：逻辑状态必须公开（进哈希），但计时簿记（xxxUntil / fireTimer…）不该占满报告的列
+ */
+export function summarize(runs: RunSummary[], metrics?: readonly string[]): SeriesStats {
   const out: SeriesStats = {}
   const ticks = runs.map((r) => r.ticks).sort((a, b) => a - b)
   out.ticks_mean = ticks.reduce((a, b) => a + b, 0) / Math.max(ticks.length, 1)
@@ -85,6 +90,7 @@ export function summarize(runs: RunSummary[]): SeriesStats {
   const keys = new Set<string>()
   for (const r of runs) for (const k of Object.keys(r.blackboard)) keys.add(k)
   for (const k of keys) {
+    if (metrics && !metrics.includes(k)) continue
     const nums = runs.map((r) => r.blackboard[k]).filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
     if (nums.length > 0) {
       const s = [...nums].sort((a, b) => a - b)
@@ -109,15 +115,16 @@ export function simulate(opts: SimulateOptions): SimulateResult {
   const seedStart = opts.seedStart ?? 1
   const bots: BotSeries[] = []
   const metrics = new Set<string>(['ticks'])
+  const allow = opts.metrics // 白名单：没给 = 全部公开键
   for (const name of names) {
     const bot = resolveBot(opts.bots, name)
     const summaries: RunSummary[] = []
     for (let i = 0; i < runs; i++) {
       const r = runHeadless({ scene: opts.scene, sceneKey: opts.sceneKey, projectName: opts.projectName, data: opts.data, seed: seedStart + i, ticks, bot, stopWhen: opts.stopWhen, components: opts.components })
       summaries.push({ seed: r.seed, bot: r.bot ?? name, ticks: r.ticks, stoppedEarly: r.stoppedEarly, hash: r.hash, entities: r.entities, blackboard: r.blackboard, eventCounts: r.eventCounts, collisionPairs: r.collisionPairs })
-      for (const k of Object.keys(r.blackboard)) metrics.add(k)
+      for (const k of Object.keys(r.blackboard)) if (!allow || allow.includes(k)) metrics.add(k)
     }
-    bots.push({ bot: name, skill: bot.skill ?? 0.5, runs: summaries, stats: summarize(summaries) })
+    bots.push({ bot: name, skill: bot.skill ?? 0.5, runs: summaries, stats: summarize(summaries, allow) })
   }
   return { project: opts.projectName ?? '', scene: opts.sceneKey ?? opts.scene.name, runsPerBot: runs, maxTicks: ticks, bots, metrics: [...metrics].sort() }
 }

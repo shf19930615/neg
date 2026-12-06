@@ -134,4 +134,23 @@ export const probes: Probe<S>[] = [
       t.eq(w.count(PointerTag), 0, '松开后指针点消失')
     },
   }),
+  // 悬停位置（L0）：没有按下的鼠标位置进 InputState.mouse —— 鼠标瞄准 / 悬停提示的输入源（曾只能靠壳往私有键里写）
+  defineProbe({
+    id: 'hover_mouse',
+    ticks: 1,
+    setup,
+    expect: (_s, t) => {
+      const w = t.world
+      t.eq(w.input.mouse, null, '初始：没有悬停')
+      w.setInput({ mouse: { x: 120, y: 80 } })
+      w.step()
+      t.eq(w.input.mouse, { x: 120, y: 80 }, 'setInput({ mouse }) → 下一 tick 系统能读到（设计坐标）')
+      w.step()
+      t.eq(w.input.mouse, { x: 120, y: 80 }, '省略 = 保持上一 tick')
+      t.eq([w.input.pressed.a, w.input.released.a, w.input.pointers.length], [false, false, 0], '悬停不产生任何边沿，也不算指针')
+      w.setInput({ mouse: null })
+      w.step()
+      t.eq(w.input.mouse, null, 'null = 离开画布')
+    },
+  }),
 ]

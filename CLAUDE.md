@@ -89,7 +89,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **加组件**：`defineComponent<T>('Name', 默认值工厂)`；内置组件用 `defineBuiltin`（仅在 engine 内）。组件数据必须是 JSON 可往返的纯数据。
 - **加系统**：`defineSystem(stage, 'Name', (world, dt) => ...)` 放进场景 `systems`（同 stage 内顺序即执行顺序）。
 - **加 demo**：`node tools/gen-demo.mjs NN-name "标题" <m>`（脚手架含 constraints 占位 / simulate / guide）；**demo.ts 必须导出 `components = [...]`**（工具层创建 World 时显式注册）；**`guide` 必写**（页面上的「应看到 / 试一试」—— 看页面的人据此判断显示与功能是否正常；功能验收用面板上的「运行 N 个 probe」一键跑）；在 `_shared/demos.ts` 与 `_shared/schemas.ts` 各登记一行（gen-demo 已做）。
-- **加 / 改数值**：只改 `data/*.yaml`；改完跑 `neg probe` + `neg simulate` + `neg validate`。
+- **加 / 改数值**：只改 `data/*.yaml`；改完跑 `neg probe` + `neg simulate` + `neg validate`。大块结构化数据（关卡 JSON）也放 `data/` 下，并在 `content.ts` 的 `schemas` 里登记（如 `'levels/peak01': Level`）→ 编译期校验 + 热重载；公开键很多时在 `demo.simulate.metrics` 写报告列的白名单。
 - **加资产**：`data/forge.yaml` 加一条（内置生成器或 `forge.ts` 里写一个）→ `neg assets gen` → issues 全 ✓ → Read 联系表 / 波形图 → 浏览器 fetch + `decodePng / decodeWav` 接入（WAV 样本用 `WebAudio.load(key, samples, sampleRate)`）→ `assets/` 一起提交 → `neg assets check`。
 - **加游戏**：`pnpm new <name> "<标题>"`（games/<name>：脚手架自带 guide / probes / bots / constraints / forge / FRICTION.md；加游戏不改任何共享文件 —— 入口 / schema / 测试 / hub 按目录自动发现）→ 按工作流做 → 门禁同 demo（probe / simulate / validate / screenshot / stress / ship）。
 - **换人做资源**：`neg assets brief` 出合同 → `neg assets import <file> --as <key> --license <许可>`（复制到 `raw/`、改 forge.yaml、保留旧 budget / keepFrames）→ `neg assets gen` → `neg assets check` → 更新 visual-diff 基线。无头场景 file 资产进 `skipped`：demo 用占位符顶上，页面从 `assets/` 换入。
@@ -109,6 +109,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 
 - **B11 ✓ 适合度门禁**：`neg stress`（T4：**每帧成本** `Game.work()` + 软件光栅化是门禁；帧节奏先量环境基线；GC 后 soak；demo.stress 标准参数）、`neg ship`（T5：生产构建 + 首屏字节 + 构建产物冒烟 + 真机清单）、`games/` 包 + `pnpm new` 脚手架 + games 闸门、CLI `--game/--games`；压力测试抓到并修掉 Graphics 圆 / 粒子 / 瓦片重建几何体、文字重建视图、vite 多页构建漏入口
 - **T3 ✓ 三游戏适合度测试**（`docs/FITNESS.md`）：lights-out / swarm-arena / climb-peak 在无先验上下文的会话里做出，做游戏期间引擎改动 0 次、摩擦 47 条记进各自 FRICTION.md；据此修进引擎 / 工具 17 处（restore 别名、快速点击丢 tap、热重载串台、精灵 w/h、`-0` 哈希、控制器 `state/restore`、`uiSystem` 数据 root、probe `inputs` 函数、首帧前纹理钩子、壳 `settle`、瓦片 / 文字视图复用、stress 看成本…），其余 18 个排进待办（悬停鼠标、瓦片贴图、`Visual.tint/alpha`…，见 FITNESS §3）
+- **T6 ✓ 摩擦清零**：待办里的引擎缺口全部补上 —— `InputState.mouse`（悬停位置）、`Visual.tint / alpha`、同类型规格间复用显示对象（`PixiRenderer.rebuilds` 是观测点）、`TileLayer` 贴图（`tileset.image`）、3×5 像素字模 + `bitmapText` 视图、`Emitter.config`、`TweenManager.snapshot / restore`、`demo.simulate.metrics` 白名单、`ShellOptions.onFrame`、`negContent` 接管有 schema 的 JSON、forge 图片 / 音效分命名空间。**表现别再凑**：受击 / 无敌 / 淡出用 tint / alpha，震屏放 `onFrame`，卷轴地形用一个 `TileLayer` 实体，报告列用白名单（/build 15–18）
 - **B10 ✓ 人做资源的入口**：`generator: file`（raw/ 源文件 → 抠底 / 裁 / 缩放 / 减色 / 重采样 / 掐静音）走同一条探针 / 预算 / 清单 / 目检管线，必须 license；`neg assets import|brief`；15-assets 的 bg 改为外部文件资产（无头跳过 → 页面从 assets/ 换入）
 - **B9 ✓ 资产锻造**：L0 PNG 编解码 / 探针 / 预算 / 联系表 / 延续比对 / 波形图 / 音序合成 / WAV 解码 / ForgeSpec → runForge；CLI `neg assets gen|check`、MCP `neg_assets`、`/asset` 技能；15-assets 重做为"规格 → 文件 → 页面核对"；顺手修掉 isEmptyInput 吞松开（约束按修复后报告重导）与 WebAudio 不重采样
 - **B8 ✓ 99-showcase + WORKFLOW.md + 6 个 skill**：太空射击集成全部模块；probes 含 snapshot→600→restore→600 同哈希；constraints 区间来自 20 局 simulate 报告（random 中位 59 s、dodge 154 s）；validate 全绿、无不可证伪阈值

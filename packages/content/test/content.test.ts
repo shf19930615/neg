@@ -83,4 +83,42 @@ describe('negContent vite plugin', () => {
     expect(() => hooks.transform('speed: 0\nhp: 1\n', '/game/demo/data/tuning.yaml')).toThrow()
     expect(hooks.transform('export const x = 1', '/game/demo/src/x.ts')).toBeNull()
   })
+
+  it('data 下的 JSON：有 schema 才接管（虚拟模块，编译期校验 + 热重载带 project）；没有 schema 的 JSON 交给 vite（曾只认 yaml：关卡 JSON 没校验没热重载）', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'neg-json-'))
+    mkdirSync(join(root, 'climb', 'data', 'levels'), { recursive: true })
+    writeFileSync(join(root, 'climb', 'data', 'levels', 'peak01.json'), '{"width": 12}\n')
+    const plugin = negContent({ schemas: { ...schemas, 'levels/peak01': z.object({ width: z.number().positive() }) } })
+    const hooks = plugin as unknown as {
+      configResolved(c: unknown): void
+      resolveId(this: unknown, source: string, importer: string): Promise<string | null>
+      load(this: unknown, id: string): { code: string } | null
+      transform(code: string, id: string): { code: string } | null
+      handleHotUpdate(ctx: unknown): unknown
+    }
+    hooks.configResolved({ root })
+    const json = join(root, 'climb', 'data', 'levels', 'peak01.json').replace(/\\/g, '/')
+    // 有 schema 的 JSON → 虚拟模块（不以 .json 结尾：vite:json 不会再 JSON.parse 一遍），load 时校验
+    const self = { resolve: (s: string) => ({ id: join(root, 'climb', 'data', s).replace(/\\/g, '/') }) }
+    const vid = await hooks.resolveId.call(self, 'levels/peak01.json', join(root, 'climb', 'web', 'main.ts'))
+    expect(vid).toBe(`\0neg-content-json:${json.replace(/\.json$/, '.neg-content')}`) // id 不以 .json 结尾：vite:json 不再二次处理
+    const watched: string[] = []
+    expect(hooks.load.call({ addWatchFile: (f: string) => watched.push(f) }, vid!)?.code).toBe('export default {"width":12}')
+    expect(watched).toEqual([json])
+    writeFileSync(json, '{"width": 0}\n')
+    expect(() => hooks.load.call({ addWatchFile() {} }, vid!)).toThrow(/width/)
+    writeFileSync(json, '{"width": 12}\n')
+    // 没有 schema 的 JSON 不接管：vite 自己处理（命名导出等）
+    expect(await hooks.resolveId.call(self, 'other.json', join(root, 'climb', 'web', 'main.ts'))).toBeNull()
+    expect(await hooks.resolveId.call(self, '../api.json', join(root, 'climb', 'web', 'main.ts'))).toBeNull()
+    expect(hooks.transform('{"width": 12}', json)).toBeNull()
+    const sent: Array<{ event: string; data: Record<string, unknown> }> = []
+    const server = { ws: { send: (m: { event: string; data: Record<string, unknown> }) => sent.push(m) } }
+    expect(hooks.handleHotUpdate({ file: join(root, 'climb', 'data', 'levels', 'peak01.json'), server })).toEqual([]) // 不整页刷新
+    expect(sent).toEqual([{ type: 'custom', event: 'neg:content', data: { key: 'levels/peak01', value: { width: 12 }, project: 'climb' } }])
+    writeFileSync(join(root, 'climb', 'data', 'levels', 'peak01.json'), '{"width": 0}\n')
+    hooks.handleHotUpdate({ file: join(root, 'climb', 'data', 'levels', 'peak01.json'), server })
+    expect(sent[1]).toMatchObject({ event: 'neg:content-error', data: { key: 'levels/peak01', project: 'climb' } }) // 坏数据：旧数据继续生效
+    expect(hooks.handleHotUpdate({ file: join(root, 'climb', 'data', 'other.json'), server })).toBeUndefined()
+  })
 })

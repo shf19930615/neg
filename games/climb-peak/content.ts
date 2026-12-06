@@ -125,7 +125,8 @@ export const Level = z.object({
   height: PosInt,
   tilewidth: PosInt,
   tileheight: PosInt,
-  tilesets: z.array(z.object({ firstgid: PosInt, name: z.string(), tilewidth: PosInt, tileheight: PosInt, tilecount: PosInt, columns: PosInt })).length(1),
+  // image / imagewidth / imageheight：tileset 贴图（forge 的精灵表文件名）；不写 = render-pixi 退回调色板纯色
+  tilesets: z.array(z.object({ firstgid: PosInt, name: z.string(), tilewidth: PosInt, tileheight: PosInt, tilecount: PosInt, columns: PosInt, image: z.string().optional(), imagewidth: z.number().optional(), imageheight: z.number().optional(), margin: z.number().optional(), spacing: z.number().optional() })).length(1),
   layers: z.array(TiledLayer).min(1),
 })
 

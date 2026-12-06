@@ -144,11 +144,12 @@ export function validateForgeSpec(spec: ForgeSpec): string[] {
     issues.push('images / audio 必须是数组')
     return issues
   }
-  const seen = new Set<string>()
+  // key 在 images / audio 各自内唯一（曾跨 kind 共用一个命名空间：金币的图片叫 coin，金币的音效就不能叫 coin —— T3 climb-peak）
+  const seen = { images: new Set<string>(), audio: new Set<string>() }
   const key = (s: { key: string; file: string; generator?: string }, kind: 'images' | 'audio', ext: string): void => {
     if (!KEY_RE.test(s.key)) issues.push(`${kind}: key 非法 ${JSON.stringify(s.key)}（小写字母 / 数字 / _ / -）`)
-    if (seen.has(s.key)) issues.push(`${kind}: key 重复 ${s.key}`)
-    seen.add(s.key)
+    if (seen[kind].has(s.key)) issues.push(`${kind}: key 重复 ${s.key}`)
+    seen[kind].add(s.key)
     if (!s.file.toLowerCase().endsWith(ext)) issues.push(`${s.key}: 文件名 ${s.file} 必须以 ${ext} 结尾`)
     if (!s.generator) issues.push(`${s.key}: 缺 generator`)
   }

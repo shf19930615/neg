@@ -1,6 +1,7 @@
-import { Position, Text, Visual, activeCamera, buildFrame, compareItems, cullRect, defineProbe, rectContains, sortKey, type FrameItem, type FrameStats, type ItemSpace, type Probe, type TextData, type World } from '@neg/engine'
+import { FONT_3X5, FONT_GAP, FONT_HEIGHT, FONT_LINE_GAP, FONT_WIDTH, MISSING_GLYPH, Position, Text, Visual, activeCamera, bitmapTextPixels, bitmapTextSize, buildFrame, compareItems, cullRect, defineProbe, glyphRows, hasGlyph, rectContains, sortKey, type BitmapTextAlign, type BitmapTextSize, type FrameItem, type FrameStats, type ItemSpace, type Probe, type TextData, type World } from '@neg/engine'
 import { findTagged } from '../_shared/kit'
 import { HUD_TEXTS, tuning } from './demo'
+import { view } from './view'
 
 interface S {
   hero: number
@@ -47,8 +48,10 @@ export const probes: Probe<S>[] = [
       const tt = tuning(t.world)
       const f = buildFrame(t.world, cam(t.world), tt.view.w, tt.view.h)
       const stats: FrameStats = f.stats
-      const expected = tt.field.cols * tt.field.rows + tt.labels + HUD_TEXTS.length + 2 // 精灵 + 标签 + HUD + hero + hero 标签
-      t.eq(stats.total, expected, `total = ${expected}（120 精灵 + 10 标签 + 3 HUD + hero + hero 标签）`)
+      let ghosts = 0
+      t.world.query(Visual, (_id, v) => { if (v.tint !== undefined) ghosts++ }) // 带逐实体着色的幽灵精灵（setup 里 3 个）
+      const expected = tt.field.cols * tt.field.rows + ghosts + tt.labels + HUD_TEXTS.length + 3 // 精灵 + 幽灵 + 标签 + HUD + hero + hero 标签 + 位图文字
+      t.eq(stats.total, expected, `total = ${expected}（120 精灵 + ${ghosts} 个带 tint 的幽灵 + 10 标签 + 3 HUD + hero + hero 标签 + 位图文字）`)
       t.eq(stats.visible + stats.culled, stats.total, 'visible + culled = total')
       t.visibleAtLeast(20, '绘制预算：可见条目 ≥ 20（画面不空）')
       t.visibleBelow(stats.total, '绘制预算：剔除生效，可见 < 全部')
@@ -148,6 +151,44 @@ export const probes: Probe<S>[] = [
       t.eq(t.world.blackboard.get('camPriority'), 0, 'Camera 组件由 demo 注册')
       t.eq((t.world.blackboard.get('camXY') as number[])[0], Math.round(cam(t.world).x), 'HUD camXY')
       void tt
+    },
+  }),
+  // 逐实体着色 / 透明度：Visual.tint / Visual.alpha 是可选键（没写不进哈希）→ buildFrame 条目 → 页面的显示对象（直播回归断言 tint / alpha）
+  defineProbe({
+    id: 'tint_alpha',
+    ticks: 1,
+    setup,
+    expect: (_s, t) => {
+      const w = t.world
+      const frame = buildFrame(w, activeCamera(w)?.cam ?? null, tuning(w).view.w, tuning(w).view.h, 1, 1e9)
+      const ghosts = frame.items.filter((i) => i.tint === 0xff0000 && i.alpha === 0.5)
+      t.eq(ghosts.length, 3, '3 个幽灵精灵带着 tint 0xff0000 / alpha 0.5 进帧')
+      t.eq(frame.items.filter((i) => i.tint !== undefined || i.alpha !== undefined).length, 3, '没写的实体不带这两个键')
+      t.eq(w.get(ghosts[0]!.id, Visual)?.tint, 0xff0000, 'Visual.tint 原样存在组件里（进哈希 / 快照）')
+    },
+  }),
+  // 位图文字：L0 的 3×5 像素字模 —— 不依赖系统字体（无头 Chromium 不一定有中文字体），改内容不重新栅格化（显示对象由直播回归断言）
+  defineProbe({
+    id: 'bitmap_text',
+    ticks: 1,
+    setup,
+    expect: (_s, t) => {
+      const w = t.world
+      t.eq(bitmapTextSize('AB\nCD'), { w: 7, h: 12, lines: 2 }, '尺寸：2 字符宽 7（3 + 1 + 3）、两行高 12（5 + 2 + 5）')
+      t.eq(bitmapTextSize(''), { w: 0, h: 5, lines: 1 }, '空文本：一行的行高')
+      const size: BitmapTextSize = bitmapTextSize('AB')
+      const bm = view.bitmap
+      const align: BitmapTextAlign = bm && bm.type === 'bitmapText' ? (bm.align ?? 'left') : 'left'
+      t.eq([size.w, align, MISSING_GLYPH.length], [7, 'left', 5], 'BitmapTextSize / BitmapTextAlign / 缺字符框（5 行）')
+      t.eq(bitmapTextPixels('I').length, 9, "'I' = 3 + 1 + 1 + 1 + 3 = 9 个点亮像素")
+      t.eq([bitmapTextPixels('A\nA').length, bitmapTextPixels('中').length], [20, 12], "两行各画各的（'A' 每行 10 个点）；缺字符画成缺字符框（12 个点）")
+      t.eq([hasGlyph('a'), hasGlyph('Z'), hasGlyph('7'), hasGlyph('中'), glyphRows('a') === glyphRows('A')], [true, true, true, false, true], '小写映射到大写；中文没有字模')
+      const bad = Object.entries(FONT_3X5).filter(([, rows]) => rows.length !== FONT_HEIGHT || rows.some((r) => r < 0 || r > 7 || !Number.isInteger(r)))
+      t.eq(bad.map(([ch]) => ch), [], '字模表每个字形都是 5 行、每行 3 位')
+      t.eq(FONT_3X5['!'], [2, 2, 2, 0, 2], "字模是纯数据：'!' = 竖线 + 底点")
+      t.eq([FONT_WIDTH, FONT_HEIGHT, FONT_GAP, FONT_LINE_GAP], [3, 5, 1, 2], '字模常量')
+      t.eq(w.get(findTagged(w, 'bitmapLabel'), Text)?.text, 'TICK 0', '页面上的位图文字（内容每 tick 改：TICK <tick>）')
+      t.eq(bm?.type, 'bitmapText', '视觉规格 type = bitmapText（scale 2）')
     },
   }),
 ]

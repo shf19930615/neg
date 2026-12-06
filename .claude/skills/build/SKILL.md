@@ -31,11 +31,15 @@ description: 按设计实现系统 / 场景 / 视图：L0 逻辑进 demo.ts 的 
 11. **首帧之后才就位的纹理要 `renderer.refresh()`**（`fromPixels` 在 `game.ready` 后上传 → 已缓存的视图永远不换）。加色粒子用 `BLEND_MODES.ADD`（Pixi v7 里是 1，不是 2）。页面里**异步**才就位的东西（fetch `assets/` 换入文件纹理）放进 `mountDemo({ settle })`：`isReady` 等它做完，截图 / 压力测试才不会拍到半成品（曾是竞速：同一张基线一天是占位符、一天是美术稿）。
 11d. **同一个快照可以 restore 多次**（组件数据已克隆）；**一帧内的快速点击**会得到 down → up → tap（同 tick）；**热重载只应用本项目的数据**；**精灵按 `VisualSpec.w/h` 缩放**（规格 ÷ 纹理）—— 这四条是三游戏适合度测试抓到的，不要再用"快照一次性"、"tap 触发"之类的方式绕。纹理上传放 `mountDemo({ beforeFirstFrame })`（首帧前），不要等 `ready`。
 11c. **几百个会动的东西必须是精灵，不是 Graphics**：circle 视觉与粒子都走共享圆形纹理的 Sprite（tint + 缩放）；每个 Graphics 自带一份几何体，200 个球在压力测试里掉到 30 fps、粒子每帧 clear + drawCircle 重建几何体是 CPU 工作。新 demo / 游戏：写 `demo.stress`（负载倍率，预算通常用默认），用 `neg stress` 看**每帧成本**（p50 ≤ 8 / p95 ≤ 17 ms）—— 帧节奏（rAF）在无头软件合成下连空画布都只有 30 fps，先对照输出里的"环境基线"，不要把 33 ms 当成自己游戏的 bug 去查渲染器（climb-peak 为此查了半天）；`neg ship` 看生产构建与首屏字节。
-11e. **做游戏（`pnpm new`）**：不改 `packages/` 与 `demos/`；每次"不得不改 / 别扭"**当场**追加到该游戏的 FRICTION.md（留到最后写 = 会话一断全丢），README 在第一次可玩时就写；渲染方式 / 资产数这类架构变化之后重跑 probe + simulate，把探针和约束注释里的数字更新（资产数 14→15、实体数 136→737 这种过期数字会一直红）。平台跳跃：角色控制器 + `CharacterState` 镜像 + 回滚后 `ctrl.restore()`；地形碰撞用 `buildTileColliders`（Position = 左上角 + 半宽高），地形画面每个实心格一个精灵（`TileLayer` 视图暂不支持贴图）。
+11e. **做游戏（`pnpm new`）**：不改 `packages/` 与 `demos/`；每次"不得不改 / 别扭"**当场**追加到该游戏的 FRICTION.md（留到最后写 = 会话一断全丢），README 在第一次可玩时就写；渲染方式 / 资产数这类架构变化之后重跑 probe + simulate，把探针和约束注释里的数字更新（资产数 14→15、实体数 136→737 这种过期数字会一直红）。平台跳跃：角色控制器 + `CharacterState` 镜像 + 回滚后 `ctrl.restore()`；地形碰撞用 `buildTileColliders`（Position = 左上角 + 半宽高），地形画面一个 `TileLayer` 实体（tileset.image 指向 forge 的地形精灵表，见 17）。
 11b. **`WebAudio.load(key, samples, sampleRate)` 必须给样本的真实采样率**（L0 合成 / WAV 默认 22050，AudioContext 通常 48000；不传就快 2.18 倍）。WAV 文件用 `decodeWav(bytes).info.sampleRate`。
 12. **组件以名字为身份**：demo.ts 导出 `components = [...]`（内置的 Position/Velocity/Collider/Visual/Tag/Text/UiRect/TileLayer 不用导出）；内置名不可重复定义。
 13. **计划书是合同**：新导出先写进 `docs/api.plan.json`；改名写 `renamed`、取舍写 `notes`。沉默偏差 = 门禁红。
 14. **约束文件不进浏览器包**：`design/constraints.ts` 只被 `loadProject` 读取；区间以 `demo.simulate{ticks,runs,bots}` 的报告为依据，note 写数字。
+15. **表现别再"凑"**（都是 T6 加的 L0 能力，可选键不写不进哈希）：受击闪白 / 无敌变色 / 淡出用 `Visual.tint` / `Visual.alpha`（不要换 key 或缩放）；鼠标瞄准 / 悬停读 `world.input.mouse`（`{x,y} | null`，WebInput 没按下也采样，离开画布 = null）；别的粒子配置用 `Emitter.config`（逐字段覆盖预设，**复用同一个对象** —— configOf 按对象身份记忆化）；震屏 / tween 表现放 `mountDemo({ onFrame: ({ world, renderer, dt }) => … })`（不要自己开第三个 rAF 循环）；tween 要能回滚：`manager.restore(snapshot)`（同一个 TweenManager 实例内，快照是纯数据，可与 `world.snapshot()` 存在一起）。
+16. **画布内文字**：默认 `text`（PIXI.Text，依赖系统字体，无头环境只有 ASCII 可靠）；要不依赖字体、每帧变也不重新栅格化 → `{ type: 'bitmapText', scale: 2, align: 'left' }`（3×5 字模：数字 / 大写 / 常用标点，小写自动转大写；中文没有字模会画成方框）。
+17. **瓦片贴图**：关卡 tileset 写 `image: <forge key>.png`（如 terrain.png → 键 terrain：整张精灵表按 tileSourceRect 切，或 sliceSheet 的帧 terrain_<id>）→ `TileLayer` 实体一个就画整层；没有贴图才退回调色板纯色。带贴图的卷轴游戏不要再每格一个精灵实体（climb-peak 曾因此 710 个实体）。
+18. **平衡报告与大数据文件**：`demo.simulate.metrics: ['score', 'wave', …]` 是报告列的白名单（约束用到的指标必须在里面，否则 validate 报 actual null；不写 = 全部公开键，180+ 列不可读）；关卡这类 JSON 放 `data/` 下并在 `content.ts` 的 `schemas` 里登记（如 `'levels/peak01': Level`）→ 浏览器侧编译期校验 + 热重载，页面不用手动 safeParse。
 
 ## 常见错误
 
@@ -45,3 +49,6 @@ description: 按设计实现系统 / 场景 / 视图：L0 逻辑进 demo.ts 的 
 | `configOf` 式派生配置每次新对象 | 系统误判"配置变了"每 tick 重建 | 按参数记忆化 |
 | 帧推进不容浮点误差 | 换帧晚 1 tick，probe 数字对不上 | `1e-9` 容差（animation 已处理） |
 | 把 sink 名 / 粒子数放公开键 | 浏览器与无头哈希不一致 | 放 `_` 私有键 |
+| `world.query(Position, Foe, (id, p) => { best = p })` 之后用 `best` | TS 的控制流看不见回调赋值 → `best` 收窄成 `never`（TS2339 ×5） | 先收集到数组再取 `found[0]`（或 `findTagged` 这类辅助函数） |
+| 波次 / 生成类游戏的压力负载没有封顶 | soak 把"负载在涨"当成场景树泄漏（红） | `demo.stress` 的负载要能到**稳态**（封顶在场数量），soak 才查得出泄漏 |
+| 页面要震屏 / 每帧做表现 | 自己再开一个 FixedStepLoop（第三个 rAF 循环） | `mountDemo({ onFrame: ({ world, renderer, dt }) => … })` |

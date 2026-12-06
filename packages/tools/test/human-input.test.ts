@@ -54,6 +54,13 @@ describe('直播页面响应真人输入（03-input）', () => {
     await page.mouse.up()
     await page.waitForTimeout(100)
     expect((await hud())['counts']).toContain('longPress:1')
+    // 悬停：没有按下的鼠标位置进 InputState.mouse（L0 输入源；曾只有壳监听 pointermove 往私有键里写）
+    const designW = await page.evaluate(() => (document.querySelector('#game') as HTMLCanvasElement).width)
+    await page.mouse.move(box.x + 100, box.y + 60)
+    await page.waitForFunction(() => [...document.querySelectorAll('.hud-row')].some((r) => r.querySelector('.hud-label')?.textContent === 'mouse (hover)' && r.querySelector('.hud-value')?.textContent !== '-'), null, { timeout: 5000 })
+    const [hx, hy] = (await hud())['mouse (hover)']!.split(',').map(Number)
+    expect(Math.abs(hx! - 100 * (designW / box.width))).toBeLessThan(3)
+    expect(Math.abs(hy! - 60 * (designW / box.width))).toBeLessThan(3)
     await page.mouse.move(box.x + 60, box.y + 200)
     await page.mouse.down()
     await page.mouse.move(box.x + 200, box.y + 200, { steps: 6 })
@@ -95,6 +102,113 @@ describe('直播页面：文字变了只改 Text.text，不重建视图（13-ren
       expect(after.same).toBe(true) // 同一个显示对象留在场景里
       expect(after.destroyed).toBeFalsy()
       expect(after.text).not.toBe(first) // 内容确实在变
+      await page.close()
+    } finally {
+      await browser.close()
+      await dev.close()
+    }
+  })
+})
+
+describe('直播页面：切 Visual.key（帧动画）不重建视图（11-animation）', () => {
+  it('1 秒内有视图换了 key，而 renderer.rebuilds 不增长（曾每换一帧就销毁 + 新建 Sprite：帧动画是几百实体游戏的主要 GC 来源）', async () => {
+    const dev = await startDevServer(resolve(ROOT, 'demos'), { logLevel: 'silent' })
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+    try {
+      const page = await browser.newPage({ viewport: { width: 1100, height: 900 } })
+      await page.goto(demoUrl(dev.url, '11-animation'))
+      await page.waitForFunction(() => (window as unknown as { __neg?: { isReady?: boolean } }).__neg?.isReady === true, null, { timeout: 120_000 })
+      await page.waitForTimeout(600)
+      const snap = (): Promise<{ rebuilds: number; keys: [number, string][] }> =>
+        page.evaluate(() => {
+          const h = window as unknown as { __neg: { renderer: { rebuilds: number; views: Map<number, { key: string }> } } }
+          return { rebuilds: h.__neg.renderer.rebuilds, keys: [...h.__neg.renderer.views.entries()].map(([id, v]) => [id, v.key]) }
+        })
+      const a = await snap()
+      await page.waitForTimeout(1000)
+      const b = await snap()
+      const changed = b.keys.filter(([id, key]) => a.keys.find((x) => x[0] === id)?.[1] !== key).length
+      expect(changed).toBeGreaterThan(0) // 帧动画确实在换 key
+      expect(b.rebuilds - a.rebuilds).toBe(0) // 但没有视图被销毁重建
+      await page.close()
+    } finally {
+      await browser.close()
+      await dev.close()
+    }
+  })
+})
+
+describe('位图文字（13-render）', () => {
+  it('每个字形一张 3×5 最近邻纹理（tint 着色）；内容每 tick 变而视图不重建（不依赖系统字体、不重新栅格化）', async () => {
+    type GlyphSprite = { visible: boolean; tint: number; scale: { x: number }; texture: { width: number; height: number; baseTexture: { scaleMode: number } } }
+    const dev = await startDevServer(resolve(ROOT, 'demos'), { logLevel: 'silent' })
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+    try {
+      const page = await browser.newPage({ viewport: { width: 1100, height: 900 } })
+      await page.goto(demoUrl(dev.url, '13-render'))
+      await page.waitForFunction(() => (window as unknown as { __neg?: { isReady?: boolean } }).__neg?.isReady === true, null, { timeout: 120_000 })
+      await page.waitForTimeout(600)
+      const read = (): Promise<{ text: string; shown: number; sprites: number; tints: number[]; sizes: string[]; nearest: boolean; rebuilds: number } | null> =>
+        page.evaluate(() => {
+          const h = window as unknown as { __neg: { renderer: { rebuilds: number; views: Map<number, { bitmap?: { text: string; shown: number; display: { children: GlyphSprite[] } } }> } } }
+          const v = [...h.__neg.renderer.views.values()].find((x) => x.bitmap)?.bitmap
+          if (!v) return null
+          const shown = v.display.children.filter((s) => s.visible)
+          return {
+            text: v.text,
+            shown: v.shown,
+            sprites: shown.length,
+            tints: [...new Set(shown.map((s) => s.tint))],
+            sizes: [...new Set(shown.map((s) => `${s.texture.width}x${s.texture.height}@${s.scale.x}`))],
+            nearest: shown.every((s) => s.texture.baseTexture.scaleMode === 0), // SCALE_MODES.NEAREST
+            rebuilds: h.__neg.renderer.rebuilds,
+          }
+        })
+      const a = await read()
+      expect(a).not.toBeNull()
+      expect(a!.text).toMatch(/^TICK \d+$/)
+      expect([a!.shown, a!.sprites]).toEqual([a!.text.length, a!.text.length]) // 每个字符一个精灵
+      expect(a!.tints).toEqual([0x4ade80]) // 颜色来自 Text 组件（tint）
+      expect(a!.sizes).toEqual(['3x5@2']) // 3×5 字模，一个字模像素 = 2 设计像素
+      expect(a!.nearest).toBe(true) // 像素字：最近邻
+      await page.waitForTimeout(700)
+      const b = await read()
+      expect(b!.text).not.toBe(a!.text) // 内容在变
+      expect(b!.rebuilds - a!.rebuilds).toBe(0) // 但没有销毁重建（PIXI.Text 每次都要重新栅格化 + 上传）
+      expect(b!.shown).toBe(b!.text.length)
+      await page.close()
+    } finally {
+      await browser.close()
+      await dev.close()
+    }
+  })
+})
+
+describe('TileLayer 贴图（climb-peak）', () => {
+  it('tileset.image 指向的纹理已上传 → 瓦片用子纹理画（不染色）、视图登记在表里、连渲染三帧场景树不增长（无贴图的 08-tilemap 由基线守住纯色回退）', async () => {
+    const dev = await startDevServer(resolve(ROOT, 'games'), { logLevel: 'silent' })
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+    try {
+      const page = await browser.newPage({ viewport: { width: 480, height: 270 } })
+      await page.goto(demoUrl(dev.url, 'climb-peak', { deterministic: '1', bot: 'runner' }))
+      await page.waitForFunction(() => (window as unknown as { __neg?: { isReady?: boolean } }).__neg?.isReady === true, null, { timeout: 120_000 })
+      const tiles = await page.evaluate(() => {
+        const h = window as unknown as { __neg: { stepTo(t: number): void; render(a: number): void; renderer: { nodeCount: number; tiles: { texturedTiles: number; pooled: number; views: Map<number, { pool: Array<{ visible: boolean; tint: number; texture: { width: number; frame: { width: number; x: number } } }> }> } } } }
+        h.__neg.stepTo(520)
+        const t = h.__neg.renderer.tiles
+        // 连续渲染三帧：场景树不增长（曾每次 sync 都新建一个瓦片容器 + 几百个精灵，旧的永远留着 —— 单帧截图看不出来）
+        const n1 = h.__neg.renderer.nodeCount
+        h.__neg.render(1)
+        h.__neg.render(1)
+        const grown = h.__neg.renderer.nodeCount - n1
+        const shown = [...t.views.values()].flatMap((v) => v.pool).filter((s) => s.visible && s.tint !== 0x334155 /* 网格线 */)
+        return { textured: t.texturedTiles, pooled: t.pooled, shown: shown.length, tints: [...new Set(shown.map((s) => s.tint))], textures: new Set(shown.map((s) => s.texture)).size, layers: t.views.size, grown }
+      })
+      expect(tiles.layers).toBe(1) // 一个 TileLayer 实体（曾是 ~670 个每格一个的精灵实体）；视图必须登记在表里
+      expect(tiles.grown).toBe(0)
+      expect(tiles.textured).toBeGreaterThan(50)
+      expect(tiles.tints).toEqual([0xffffff]) // 贴图瓦片不染色
+      expect(tiles.textures).toBeGreaterThan(1) // 草顶 / 泥土 / 木板… 用到多张子纹理
       await page.close()
     } finally {
       await browser.close()
@@ -204,6 +318,13 @@ describe('直播页面：VisualSpec.sprite 的 w/h 生效（13-render）', () =>
         expect(o.sx).toBeCloseTo(14 / 16, 6)
         expect(o.sy).toBeCloseTo(14 / 16, 6)
       }
+      // Visual.tint / Visual.alpha：三个幽灵精灵的显示对象带着逐实体的着色与透明度（曾只能换 key / 缩放凑）
+      const ghosts = await page.evaluate(() => {
+        const h = window as unknown as { __neg: { renderer: { views: Map<number, { display: { alpha: number; tint: number } }> } } }
+        return [...h.__neg.renderer.views.values()].filter((v) => v.display.alpha !== 1).map((v) => [v.display.alpha, v.display.tint])
+      })
+      expect(ghosts.length).toBeGreaterThanOrEqual(3)
+      for (const g of ghosts) expect(g).toEqual([0.5, 0xff0000])
       await page.close()
     } finally {
       await browser.close()
@@ -231,8 +352,8 @@ describe('直播页面：粒子视图不累积（12-particles）', () => {
         })
       const a = await state()
       expect(a.frames).toBeGreaterThan(10)
-      expect(a.views, '每个发射器一个粒子视图').toBe(3)
-      expect(a.children, `世界层子节点有界（3 发射器 + 3 发射器点 + 3 粒子视图；实际 ${a.children}）`).toBeLessThan(20)
+      expect(a.views, '每个发射器一个粒子视图（3 个预设 + 1 个自定义配置）').toBe(4)
+      expect(a.children, `世界层子节点有界（4 发射器 + 4 发射器点 + 4 粒子视图；实际 ${a.children}）`).toBeLessThan(20)
       expect(a.count).toBeGreaterThan(50)
       await page.keyboard.press('KeyX') // B = 暂停
       await page.waitForTimeout(3000)

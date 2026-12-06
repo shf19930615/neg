@@ -390,7 +390,10 @@ export const probes: Probe<S>[] = [
       t.eq([diffManifests(manifest, dropped.manifest).removed, diffManifests(dropped.manifest, manifest).added], [['audio:pickup', 'audio:explosion', 'audio:theme'], ['audio:pickup', 'audio:explosion', 'audio:theme']], '删 / 加资产')
       // 坏规格 / 未知生成器 / 预算失败 → ok=false，问题带 key
       const bad: ForgeSpec = { ...spec, images: [{ key: 'Bad', file: 'x.exe', generator: 'frames', w: 0, h: 16, frames: 2, keepFrames: 3 }], audio: [{ key: 'Bad', file: 'y.wav', generator: 'jump', seconds: 0 }] }
-      t.eq(validateForgeSpec(bad), ['images: key 非法 "Bad"（小写字母 / 数字 / _ / -）', 'Bad: 文件名 x.exe 必须以 .png 结尾', 'Bad: w / h 必须为正', 'Bad: keepFrames 3 > frames 2', 'audio: key 非法 "Bad"（小写字母 / 数字 / _ / -）', 'audio: key 重复 Bad', 'Bad: seconds 必须为正'], 'validateForgeSpec 一次列出全部问题')
+      t.eq(validateForgeSpec(bad), ['images: key 非法 "Bad"（小写字母 / 数字 / _ / -）', 'Bad: 文件名 x.exe 必须以 .png 结尾', 'Bad: w / h 必须为正', 'Bad: keepFrames 3 > frames 2', 'audio: key 非法 "Bad"（小写字母 / 数字 / _ / -）', 'Bad: seconds 必须为正'], 'validateForgeSpec 一次列出全部问题')
+      // key 在 images / audio 各自内唯一：图片与音效可以同名（金币的图和音效都叫 coin）；同一类里重复仍然报错
+      const dup: ForgeSpec = { ...spec, images: [{ key: 'coin', file: 'coin.png', generator: 'frames', w: 4, h: 4 }, { key: 'coin', file: 'coin2.png', generator: 'frames', w: 4, h: 4 }], audio: [{ key: 'coin', file: 'coin.wav', generator: 'jump', seconds: 0.1 }] }
+      t.eq(validateForgeSpec(dup), ['images: key 重复 coin'], '同名只查同一类')
       t.eq(validateForgeSpec({ ...spec, images: [{ key: 'a', file: 'a.png', generator: 'frames', w: 4, h: 4, keepFrames: 1 }], audio: [] }), ['a: keepFrames 需要多帧精灵表（frames > 1）'], 'keepFrames 要多帧')
       t.eq(validateForgeSpec({ ...spec, images: [{ key: 'a', file: 'a.png', generator: 'frames', w: 4, h: 4, budget: { alphaMin: 0.9, alphaMax: 0.1 } }], audio: [] }), ['a: budget.alphaMin > alphaMax'], '预算区间矛盾')
       t.eq(validateForgeSpec({ version: 2, seed: 0, images: [], audio: [] } as unknown as ForgeSpec), ['version 必须是 1，得到 2'], '版本不对')

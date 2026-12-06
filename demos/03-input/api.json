@@ -3,8 +3,8 @@
   "modules": [
     "input"
   ],
-  "total": 25,
-  "covered": 25,
+  "total": 26,
+  "covered": 26,
   "exports": [
     {
       "module": "input",
@@ -90,6 +90,15 @@
     {
       "module": "input",
       "name": "GestureType",
+      "kind": "type",
+      "coveredIn": [
+        "03-input"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "input",
+      "name": "HoverState",
       "kind": "type",
       "coveredIn": [
         "03-input"

@@ -7,11 +7,16 @@
  "tilesets": [
   {
    "firstgid": 1,
-   "name": "peak",
+   "name": "terrain",
    "tilewidth": 16,
    "tileheight": 16,
-   "tilecount": 32,
-   "columns": 8
+   "tilecount": 5,
+   "columns": 5,
+   "image": "terrain.png",
+   "imagewidth": 80,
+   "imageheight": 16,
+   "margin": 0,
+   "spacing": 0
   }
  ],
  "layers": [

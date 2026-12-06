@@ -35,3 +35,18 @@
   1. **输入层补悬停鼠标**（#3 / #4）：任何"鼠标位置瞄准"的游戏都需要；现在只能靠壳写私有键。
   2. **修两个确定性 / UI 正确性 bug**（#1 restore 别名、#2 quick-tap 丢 tap）：都能一行修，而且现有 demo 的 probe 抓不到（只 restore 一次 / 不在一帧内点击）。
   3. **渲染视图复用 + simulate 指标白名单**（#5 / #7 / #15）：几百实体的游戏里，切 key 重建视图与每次查询分配 Set 是主要 GC 来源；报告 180 列不可读让平衡闭环变慢。
+
+## 收尾备注（编排者，T6"摩擦清零"）
+
+上面每一条是做游戏当时的记录，保留原样。之后按这张表改了引擎 / 工具（每条都有回归测试）：
+
+| # | 状态 | 现在怎么做 |
+|---|---|---|
+| 1 2 | 已修 | restore 克隆 / 快速点击补 up + tap |
+| 3 4 | 已修 | 输入层有悬停位置：`world.input.mouse`（`{x,y} | null`，L0 输入；WebInput 没按下也采样，离开画布 = null）。本游戏的 `_mouse` 私有键 + 壳的 pointermove 监听已删，探针改用 `setInput({ mouse })` |
+| 5 16 | 已修 | 同类型规格之间复用显示对象（精灵换纹理、矩形原地重画、文字原地改），`PixiRenderer.rebuilds` 是观测点；受击闪白用 `Visual.tint`（本游戏的 `playerFlash` key 已删） |
+| 6 | 已修 | `Emitter.config`：逐字段覆盖预设（复用同一个对象） |
+| 7 | 已修 | `demo.simulate.metrics` 白名单：本游戏 180+ 列 → 56 列 |
+| 8 | 说明 | games 闸门仍然用 2 局样本，但只验"约束可证伪 + 指标存在"，不验通过与否（通过与否看 `neg validate` 对完整报告） |
+| 9 13 12 15 17 18 | 已修 | `--game` 全命令认 / bpm 吸附 / key 正则进错误信息 / `SpatialHash.query` 不分配 / 闸门的 guide 走 `loadProject` / `uiSystem((world) => root)` |
+| 10 11 14 19 | 说明 | soak 要稳态负载（写进 /build）；性能门禁改看每帧成本、串行跑（写进 /ship）；TS 回调收窄的范式写进 /build 的常见错误表 |

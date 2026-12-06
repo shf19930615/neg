@@ -4,9 +4,72 @@
     "render",
     "@neg/render-pixi"
   ],
-  "total": 20,
-  "covered": 20,
+  "total": 32,
+  "covered": 32,
   "exports": [
+    {
+      "module": "render",
+      "name": "BitmapTextAlign",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "BitmapTextSize",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "FONT_3X5",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "FONT_GAP",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "FONT_HEIGHT",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "FONT_LINE_GAP",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "FONT_WIDTH",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
     {
       "module": "render",
       "name": "FrameItem",
@@ -29,6 +92,15 @@
       "module": "render",
       "name": "ItemSpace",
       "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "MISSING_GLYPH",
+      "kind": "value",
       "coveredIn": [
         "13-render"
       ],
@@ -72,6 +144,24 @@
     },
     {
       "module": "render",
+      "name": "bitmapTextPixels",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "bitmapTextSize",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
       "name": "buildFrame",
       "kind": "value",
       "coveredIn": [
@@ -82,6 +172,24 @@
     {
       "module": "render",
       "name": "compareItems",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "glyphRows",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "hasGlyph",
       "kind": "value",
       "coveredIn": [
         "13-render"

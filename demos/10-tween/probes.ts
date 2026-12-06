@@ -1,4 +1,4 @@
-import { EASE_NAMES, TweenManager, defineProbe, easings, linear, type Probe, type Tween, type TweenSpec, type World } from '@neg/engine'
+import { EASE_NAMES, TweenManager, defineProbe, easings, linear, type Probe, type Tween, type TweenSnapshot, type TweenSpec, type TweenState, type World } from '@neg/engine'
 import { tuning } from './demo'
 
 interface S {
@@ -90,6 +90,36 @@ export const probes: Probe<S>[] = [
       blocked.gate = () => false
       m.update(1)
       t.truthy(!blocked.done, 'gate 为 false 时不推进')
+    },
+  }),
+  // 快照 / 回滚：TweenManager 的活动 tween 状态是纯数据 → world.restore() 之后不必"重建 + 逐步寻址"（lights-out 的绕法）
+  defineProbe({
+    id: 'snapshot_restore',
+    ticks: 1,
+    setup,
+    expect: (_s, t) => {
+      const m = new TweenManager()
+      const target = { x: 0, y: 0 }
+      m.to({ target, to: { x: 10 }, duration: 1, yoyo: true, repeat: 1 })
+      m.update(0.75) // 第一遍走到 75% → x = 7.5
+      const snap: TweenSnapshot = m.snapshot()
+      t.eq([target.x, snap.tick, snap.tweens.length], [7.5, 1, 1], '0.75 s：x = 7.5，快照里有 1 个 tween')
+      t.eq(JSON.parse(JSON.stringify(snap)).tweens[0]!.elapsed, 0.75, '快照是 JSON 可往返的纯数据')
+      const st: TweenState = snap.tweens[0]!
+      t.eq([st.started, st.done, st.paused, Object.keys(st.from)], [true, false, false, ['x']], 'TweenState：已捕获起点、未完成、未暂停')
+      m.update(0.75) // yoyo：1.0 s 折返 → 1.5 s 时回到 x = 5
+      t.near(target.x, 5, 1e-9, '继续推进到 1.5 s：折返回 x = 5')
+      m.restore(snap)
+      t.eq([target.x, m.active], [7.5, 1], 'restore：目标值与活动数回到快照时刻')
+      m.update(0.75)
+      t.near(target.x, 5, 1e-9, '回滚后重新推进 → 与第一次完全一致')
+      // 已完成的 tween 被移出活动列表；restore 更早的快照要能把它找回来
+      const done = m.to({ target: { x: 0 }, to: { x: 1 }, duration: 0.1 })
+      const early = m.snapshot()
+      m.update(0.2)
+      t.truthy(done.done, '短 tween 完成')
+      m.restore(early)
+      t.eq([done.done, m.active], [false, 2], 'restore 更早的快照：已完成的 tween 从创建表按 id 找回并重新挂回')
     },
   }),
 ]

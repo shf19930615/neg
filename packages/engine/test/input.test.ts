@@ -93,4 +93,34 @@ describe('InputManager', () => {
     expect(c).toEqual(p)
     expect(c.pointers).not.toBe(p.pointers)
   })
+
+  it('悬停位置：set({ mouse }) 下一 tick 生效并保持；省略 = 保持；null = 离开；不产生任何边沿；随快照回滚（旧快照没有该字段也行）', () => {
+    const m = new InputManager()
+    expect(m.state.mouse).toBeNull()
+    expect(isEmptyInput({ mouse: null })).toBe(false) // 给了就是指令（与 false / 0 同理）
+    expect(isIdleInput({ mouse: { x: 3, y: 4 } })).toBe(true) // 悬停不算"按住"
+    m.set({ mouse: { x: 10, y: 20 } })
+    m.beginTick()
+    expect(m.state.mouse).toEqual({ x: 10, y: 20 })
+    m.set({ mouse: { x: 11, y: 20 } })
+    m.beginTick()
+    expect(m.state.mouse).toEqual({ x: 11, y: 20 })
+    m.beginTick() // 什么都没给：保持
+    expect(m.state.mouse).toEqual({ x: 11, y: 20 })
+    for (const b of BUTTONS) expect([m.state.pressed[b], m.state.released[b]]).toEqual([false, false]) // 移动不产生边沿
+    const snap = m.snapshot()
+    expect(snap.pendingMouse).toEqual({ x: 11, y: 20 })
+    m.set({ mouse: null }) // 离开画布
+    m.beginTick()
+    expect(m.state.mouse).toBeNull()
+    m.restore(snap)
+    expect(m.state.mouse).toEqual({ x: 11, y: 20 })
+    m.beginTick()
+    expect(m.state.mouse).toEqual({ x: 11, y: 20 })
+    // 旧快照（加悬停之前）：没有 mouse / pendingMouse → 当作没有悬停，不崩
+    const legacy = { ...snap, current: { ...snap.current, mouse: undefined }, pendingMouse: undefined } as unknown as Parameters<typeof m.restore>[0]
+    m.restore(legacy)
+    expect([m.state.mouse, m.snapshot().pendingMouse]).toEqual([null, null])
+    expect(clonePartial({ mouse: { x: 1, y: 2 } })).toEqual({ axes: undefined, buttons: undefined, pointers: undefined, mouse: { x: 1, y: 2 } })
+  })
 })

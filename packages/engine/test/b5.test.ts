@@ -210,4 +210,32 @@ describe('tween', () => {
     const par = m.parallel(m.to({ target: k, to: { x: 2 }, duration: 1 }), m.to({ target: k, to: { x: 4 }, duration: 2 }))
     expect(par).toHaveLength(2)
   })
+
+  it('snapshot / restore：活动 tween 的状态是纯数据；回滚后重新推进与第一次逐位一致；已完成的 tween 能按 id 找回', () => {
+    const m = new TweenManager()
+    const target = { x: 0, y: 100 }
+    let completed = 0
+    const tw = m.to({ target, to: { x: 10, y: 0 }, duration: 1, delay: 0.5, yoyo: true, repeat: 1, onComplete: () => completed++ })
+    m.update(0.25) // 还在 delay 里：没捕获起点
+    expect(target).toEqual({ x: 0, y: 100 })
+    const waiting = m.snapshot()
+    expect(waiting.tweens[0]).toMatchObject({ started: false, elapsed: 0.25, done: false })
+    m.update(1.0) // elapsed 1.25：第一遍走到 75% → x = 7.5, y = 25
+    expect([target.x, target.y]).toEqual([7.5, 25])
+    const snap = JSON.parse(JSON.stringify(m.snapshot())) // 快照走 JSON 往返
+    expect(snap.tweens[0]).toMatchObject({ started: true, elapsed: 1.25, from: { x: 0, y: 100 } })
+    m.update(0.75) // elapsed 2.0：折返走到一半 → x = 5
+    expect([target.x, tw.done]).toEqual([5, false])
+    m.update(0.5) // elapsed 2.5 = delay 0.5 + 两遍 2.0：完成，回到起点
+    expect([tw.done, m.active, completed, target]).toEqual([true, 0, 1, { x: 0, y: 100 }])
+    expect(m.snapshot().tweens).toEqual([]) // 完成后被移出活动列表
+    m.restore(snap)
+    expect([tw.done, m.active, completed, target]).toEqual([false, 1, 1, { x: 7.5, y: 25 }]) // 目标值写回，不触发 onComplete
+    m.update(0.75)
+    expect([target.x, tw.done]).toEqual([5, false]) // 与第一次逐位一致
+    m.update(0.5)
+    expect([tw.done, completed, target]).toEqual([true, 2, { x: 0, y: 100 }])
+    m.restore(waiting)
+    expect([tw.done, m.active, tw.progress]).toEqual([false, 1, 0])
+  })
 })

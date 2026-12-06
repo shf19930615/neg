@@ -13,6 +13,8 @@ ge 的教训：平衡闭环跑在"蹭墙扣血"的 bug 上，指标全绿。所�
 # 1. 三个 bot 代表三种玩家：random（乱按）/ 有技能的（dodge）/ 站桩（camper）；默认参数来自 demo.simulate
 corepack pnpm neg simulate --demo 99-showcase            # = --bots random,dodge,camper --runs 20 --ticks 18000（游戏：--game <id>；全部游戏：simulate --all --games → validate --all --games）
 #    → reports/<demo>-<stamp>.simulate.{json,md}：每个 blackboard 指标的 mean/min/p10/p50/p90/max、ticks_*、*_rate
+#    公开键很多时（计时簿记 xxxUntil / fireTimer…）在 demo.simulate.metrics 写白名单：报告只聚合这些列（swarm-arena 180+ 列 → 56 列）；
+#    约束用到的指标必须在白名单里 —— 不在 → 报告里没有 → validate 报 actual null
 # 2. 读报告：ticks_p50 是存活时长；score_mean / kills_mean 是正反馈；*_rate 是"有多少局真的结束"
 # 3. 只改 data/tuning.yaml（敌人速度 / 波次 / 道具位置……），不改 constraints
 # 4. 重跑 simulate，直到数值满足设计表述

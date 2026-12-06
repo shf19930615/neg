@@ -14,6 +14,6 @@ API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.j
 
 | 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
-| `render` | 10/10：✓ FrameItem、✓ FrameStats、✓ ItemSpace、✓ Text、✓ TextData、✓ VisualRegistry、✓ VisualSpec、✓ buildFrame、✓ compareItems、✓ sortKey |
+| `render` | 22/22：✓ BitmapTextAlign、✓ BitmapTextSize、✓ FONT_3X5、✓ FONT_GAP、✓ FONT_HEIGHT、✓ FONT_LINE_GAP、✓ FONT_WIDTH、✓ FrameItem、✓ FrameStats、✓ ItemSpace、✓ MISSING_GLYPH、✓ Text、✓ TextData、✓ VisualRegistry、✓ VisualSpec、✓ bitmapTextPixels、✓ bitmapTextSize、✓ buildFrame、✓ compareItems、✓ glyphRows、✓ hasGlyph、✓ sortKey |
 | `@neg/render-pixi` | 5/10：· DEFAULT_TILE_PALETTE、✓ ParticleViews、✓ PixiRenderer、· PixiRendererOptions、· RenderStats、✓ TextureStore、· TileLayerViews、· TilePalette、✓ VisualRegistry、✓ VisualSpec |
 <!-- neg:api:end -->
