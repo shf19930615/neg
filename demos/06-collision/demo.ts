@@ -1,9 +1,9 @@
 import {
-  COLLISION_EVENT, Collider, Position, SpatialHash, StaticGrid, Tag, Velocity, collisionPairs, defineScene, defineSystem, layer,
+  COLLISION_EVENT, Collider, Position, SpatialHash, StaticGrid, Tag, Velocity, Visual, collisionPairs, defineScene, defineSystem, layer, raycast,
   type CollisionPayload, type World,
 } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
-import { round3 } from '../_shared/kit'
+import { findTagged, round3 } from '../_shared/kit'
 import { bots } from './bots'
 import { probes } from './probes'
 import { view } from './view'
@@ -12,20 +12,24 @@ import type { TuningData } from './content'
 /**
  * 06-collision —— 弹球台：球在四面墙 + 两根柱子间弹跳，球与球弹性交换法向速度；紫色的 ghost 谁都不碰。
  * 碰撞响应在 setup 里订阅 Collision 事件完成（引擎只检测、发事件）。
+ * 检测层的另外两件事：触发区（Collider.sensor：青色闸门，球穿过只发事件不反弹）与射线（raycast / raycastAll：桌面下方一束激光，
+ * 每 tick 取最近命中 —— 球经过时命中点从右墙跳到球上）。
  */
 
 export function tuning(world: World): TuningData {
   return world.data.get<TuningData>('tuning')
 }
 
-export const counters = { begin: 0, stay: 0, end: 0, ballBall: 0, ballWall: 0, ballPost: 0 }
+export const counters = { begin: 0, stay: 0, end: 0, ballBall: 0, ballWall: 0, ballPost: 0, gateBegin: 0, gateStay: 0, gateEnd: 0, gateGate: 0 }
 
 export function resetCounters(): void {
   counters.begin = counters.stay = counters.end = counters.ballBall = counters.ballWall = counters.ballPost = 0
+  counters.gateBegin = counters.gateStay = counters.gateEnd = counters.gateGate = 0
 }
 
 /** 弹性响应：墙 → 沿法线反射并推出；球-球 → 交换法向速度分量并各推开一半 */
 export function respond(world: World, e: CollisionPayload): void {
+  if (e.sensor) return // 触发区不是实体接触：不反弹、不推出
   if (e.phase !== 'begin' && e.phase !== 'stay') return
   const pa = world.get(e.a, Position)
   const pb = world.get(e.b, Position)
@@ -86,7 +90,50 @@ export const scene = defineScene({
         p.y += v.vy * dt
       })
     }),
+    // 激光：每 tick 一次 raycast（只看球层与墙层），命中点之前画一串红点，命中点画火花；HUD 读 blackboard
+    defineSystem('sim', 'laser', (world) => {
+      const t = tuning(world)
+      const L = layer(t.layers.ball) | layer(t.layers.wall)
+      const hit = raycast(world, { x: t.laser.x, y: t.laser.y, dx: 1, dy: 0, maxDist: t.laser.maxDist }, L)
+      const reach = hit ? hit.dist : t.laser.maxDist
+      world.blackboard.set('laserDist', hit ? round3(hit.dist) : -1)
+      world.blackboard.set('laserHit', hit ? (world.get(hit.id, Tag)?.value ?? '?') : 'none')
+      let k = 0
+      world.query(Tag, (id, tag) => {
+        if (tag.value !== 'laserDot') return
+        const x = t.laser.x + t.laser.gap * k++
+        const v = world.get(id, Visual)
+        const p = world.get(id, Position)
+        if (!v || !p) return
+        v.alpha = x < reach ? 1 : 0
+        p.x = x
+        p.y = t.laser.y
+      })
+      const spark = findTagged(world, 'laserHit')
+      if (spark >= 0) {
+        const p = world.get(spark, Position)
+        const v = world.get(spark, Visual)
+        if (p && v) {
+          if (hit) {
+            p.x = hit.x
+            p.y = hit.y
+            v.alpha = 1
+          } else v.alpha = 0
+        }
+      }
+    }),
     defineSystem('cleanup', 'stats', (world) => {
+      // 触发区在两种查询里的差别：控制器 / raycast 用的 querySolids 不含它，queryColliders 含
+      const gate = findTagged(world, 'gate')
+      if (gate >= 0) {
+        const gp = world.get(gate, Position)!
+        const rect = { x: gp.x - 1, y: gp.y - 1, w: 2, h: 2 }
+        world.blackboard.set('gateInSolids', world.querySolids(rect).some((s) => s.id === gate) ? 1 : 0)
+        world.blackboard.set('gateInColliders', world.queryColliders(rect).some((s) => s.id === gate) ? 1 : 0)
+      }
+      world.blackboard.set('gateBegin', counters.gateBegin)
+      world.blackboard.set('gateStay', counters.gateStay)
+      world.blackboard.set('gateEnd', counters.gateEnd)
       let speed = 0
       let n = 0
       world.query(Velocity, (_id, v) => {
@@ -137,9 +184,22 @@ export const scene = defineScene({
       })
     }
     world.spawnFrom('ghost', { Position: { x: 60, y: H - 60 }, Velocity: { vx: 40, vy: -30 }, Collider: { layer: LG, mask: 0 } })
+    // 触发区（传感器）+ 激光的点与火花
+    world.spawnFrom('gate', { Position: { x: t.gate.x, y: t.gate.y }, Collider: { w: t.gate.w, h: t.gate.h } })
+    for (let i = 0; i < t.laser.dots; i++) world.spawnFrom('laserDot')
+    world.spawnFrom('laserHit')
     world.events.on<CollisionPayload>(COLLISION_EVENT, (e) => {
-      counters[e.payload.phase]++
-      respond(world, e.payload)
+      const p = e.payload
+      if (p.sensor) {
+        const both = world.get(p.a, Tag)?.value === 'gate' && world.get(p.b, Tag)?.value === 'gate'
+        if (both) counters.gateGate++
+        else if (p.phase === 'begin') counters.gateBegin++
+        else if (p.phase === 'stay') counters.gateStay++
+        else counters.gateEnd++
+        return
+      }
+      counters[p.phase]++
+      respond(world, p)
     })
     // 演示 StaticGrid / SpatialHash 作为公开 API：静态索引数量与一次手动宽相
     const grid: StaticGrid = world.statics
@@ -152,7 +212,7 @@ export const scene = defineScene({
 
 export const demo: DemoDef = {
   id: '06-collision',
-  title: 'Collision：层掩码 / AABB·圆窄相流形 / begin·stay·end / SpatialHash',
+  title: 'Collision：层掩码 / AABB·圆窄相流形 / begin·stay·end / 触发区 / 射线 / SpatialHash',
   modules: ['collision', 'spatial'],
   scene,
   view,
@@ -163,7 +223,7 @@ export const demo: DemoDef = {
   // 平衡闭环标准参数：design/constraints.ts 的区间以 runs 5 × 600 tick 的报告为依据
   // 页面验收指南（壳渲染"应看到 / 试一试"，功能验收一键跑 probes）
   guide: {
-    shouldSee: ['10 个球在四面墙 + 两根柱子间弹跳', '紫色 ghost 穿过一切（mask 0）', 'HUD：配对数、begin/stay/end、球×球 / 球×墙 计数、平均速度 ≈ 初速'],
+    shouldSee: ['10 个球在四面墙 + 两根柱子间弹跳', '紫色 ghost 穿过一切（mask 0）', '右侧半透明青色闸门 = 触发区：球直接穿过，不反弹；HUD gate begin/stay/end 在变', '桌面下方一串红点 = 激光（raycast）：画到最近命中点为止，命中点有白色火花；球经过时火花跳到球上，HUD laser hit 在 ball / wall 之间切换', 'HUD：配对数、begin/stay/end、球×球 / 球×墙 计数、平均速度 ≈ 初速'],
     try: [
       {
         do: '看 10 秒',
@@ -171,7 +231,7 @@ export const demo: DemoDef = {
       },
       {
         do: '点「运行 probe」',
-        expect: 'AABB / 圆 / 混合法线与深度、掩码双向匹配、begin/stay/end 计数全 ✓',
+        expect: 'AABB / 圆 / 混合法线与深度、掩码双向匹配、begin/stay/end 计数、触发区事件、raycast / raycastAll 全 ✓',
       },
     ],
   },

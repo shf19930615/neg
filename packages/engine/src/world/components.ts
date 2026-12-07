@@ -39,6 +39,16 @@ export interface ColliderData {
   mask: number
   /** 静态体：不被响应推动；进静态索引 */
   static: boolean
+  /**
+   * 单向平台：只从上方阻挡角色控制器（下落时能站上去），从下方顶 / 横向穿过，按 ↓+跳可下去（CharacterController2D.dropThrough）。
+   * 碰撞事件照常。可选键：不写就不进哈希 / 快照
+   */
+  oneWay?: boolean
+  /**
+   * 传感器 / 触发区：不阻挡任何控制器（querySolids 不返回它），只产生 Collision 事件（begin / stay / end，payload.sensor = true）。
+   * 传感器之间不配对。可选键，语义同 oneWay
+   */
+  sensor?: boolean
 }
 export const Collider = defineBuiltin<ColliderData>('Collider', (i) => ({
   shape: 'circle',

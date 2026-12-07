@@ -3,7 +3,7 @@ player:
     Position: { x: 40, y: 240 }
     Velocity: { vx: 0, vy: 0 }
     Visual: { key: player, z: 5 }
-    # 碰撞体：只用来与金币（layer 2）配对；平台的阻挡由 CharacterController2D 自己扫掠（mask 1）
+    # 碰撞体：只用来与金币（layer 2）/ 触发区配对；平台的阻挡由 CharacterController2D 自己扫掠（mask 1）
     Collider: { shape: aabb, w: 20, h: 30, layer: 1, mask: 3 }
     Tag: { value: player }
     CharacterState: {}
@@ -13,6 +13,27 @@ platform:
     Collider: { shape: aabb, w: 100, h: 16, layer: 1, mask: 1, static: true }
     Visual: { key: platform, z: 1 }
     Tag: { value: platform }
+oneway:
+  components:
+    Position: { x: 0, y: 0 }
+    Collider: { shape: aabb, w: 100, h: 8, layer: 1, mask: 1, static: true, oneWay: true }
+    Visual: { key: oneway, z: 1 }
+    Tag: { value: oneway }
+mover:
+  components:
+    Position: { x: 0, y: 0 }
+    # 动态碰撞体（非 static）：CharacterController2D 扫掠到它就会被挡
+    Collider: { shape: aabb, w: 24, h: 8, layer: 1, mask: 1 }
+    # 路径 / 速度由 setup 从 tuning 写入（spawnFrom 只合并模板里有的组件，所以这里要有默认值）；dist / pause / dir / vx vy 是状态
+    MovingPlatform: { points: [[182, 156], [182, 60]], speed: 50, mode: pingpong, wait: 0.5 }
+    Visual: { key: mover, z: 1 }
+    Tag: { value: mover }
+zone:
+  components:
+    Position: { x: 0, y: 0 }
+    Collider: { shape: aabb, w: 60, h: 60, layer: 1, mask: 1, static: true, sensor: true }
+    Visual: { key: zone, z: 0, alpha: 0.35 }
+    Tag: { value: zone }
 coin:
   components:
     Position: { x: 0, y: 0 }

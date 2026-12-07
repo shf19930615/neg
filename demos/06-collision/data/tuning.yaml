@@ -2,3 +2,7 @@ view: { w: 400, h: 300 }
 ball: { count: 10, rMin: 6, rMax: 12, speed: 90 }
 wall: 10
 layers: { ball: 1, wall: 2, ghost: 3 }   # 位索引：ball=layer(1) wall=layer(2) ghost=layer(3)
+# 触发区（Collider.sensor）：不阻挡、只发事件 —— 桌面右侧一道青色闸门，球穿过时计 begin / stay / end
+gate: { x: 300, y: 200, w: 40, h: 100 }
+# 激光（raycast / raycastAll）：从左墙内侧向右打一束，每 tick 取最近命中（球或墙），命中点之前画一串红点
+laser: { x: 12, y: 225, maxDist: 380, dots: 19, gap: 20 }

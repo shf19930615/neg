@@ -1,6 +1,6 @@
 {
  "demo": "lights-out",
- "report": "lights-out-20261207-094926.simulate.json",
+ "report": "lights-out-20261207-122905.simulate.json",
  "maxTicks": 4000,
  "runsPerBot": 6,
  "pass": true,

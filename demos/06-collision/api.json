@@ -4,8 +4,8 @@
     "collision",
     "spatial"
   ],
-  "total": 14,
-  "covered": 14,
+  "total": 20,
+  "covered": 20,
   "exports": [
     {
       "module": "collision",
@@ -63,6 +63,24 @@
     },
     {
       "module": "collision",
+      "name": "Ray",
+      "kind": "type",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "RayHit",
+      "kind": "type",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
       "name": "Shape",
       "kind": "type",
       "coveredIn": [
@@ -91,6 +109,42 @@
     {
       "module": "collision",
       "name": "pairKey",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "rayAabb",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "rayCircle",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "raycast",
+      "kind": "value",
+      "coveredIn": [
+        "06-collision"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "collision",
+      "name": "raycastAll",
       "kind": "value",
       "coveredIn": [
         "06-collision"

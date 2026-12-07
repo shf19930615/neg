@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { COLLISION_EVENT, collisionPairs, overlap, pairKey, shapeContainsPoint, type CollisionPayload } from '../src/collision/collision'
+import { COLLISION_EVENT, collisionPairs, overlap, pairKey, rayAabb, rayCircle, raycast, raycastAll, shapeContainsPoint, type CollisionPayload } from '../src/collision/collision'
 import { SpatialHash, StaticGrid } from '../src/spatial/spatial'
-import { CharacterController2D, CharacterState, TopDownController2D } from '../src/physics/physics'
+import { CharacterController2D, CharacterState, MovingPlatform, TopDownController2D, advancePlatforms, platformSystem, platformUnder } from '../src/physics/physics'
 import { layer } from '../src/core/layers'
 import { Collider, Position, Tag, Velocity, createWorld, defineScene, defineSystem, type World } from '../src/world'
 
@@ -264,7 +264,7 @@ describe('CharacterController2D（eg 手感常量）', () => {
     w.restore(snap)
     expect(ctrl.state()).not.toEqual(w.get(L.player(), CharacterState)) // 世界回滚了，控制器对象还是旧的（它不在快照里）
     ctrl.restore()
-    expect(ctrl.state()).toEqual({ grounded: false, hittingWall: false, hittingCeiling: false, coyote: ctrl.coyoteTimeLeft, buffer: 0 })
+    expect(ctrl.state()).toEqual({ grounded: false, hittingWall: false, hittingCeiling: false, coyote: ctrl.coyoteTimeLeft, buffer: 0, drop: 0 })
     expect(run()).toEqual(first)
   })
 })
@@ -298,5 +298,232 @@ describe('TopDownController2D', () => {
     expect(r4.hittingWall).toBe(true)
     const r5 = ctrl.move(0, 100) // 无障碍：不受 skin 影响
     expect(r5.position.y).toBeCloseTo(160, 1)
+  })
+})
+
+describe('单向平台 / 穿单 / 传感器 / 射线 / 移动平台（物理四件套）', () => {
+  const GRAVITY = 1800
+  const MOVE = 260
+  const JUMP = 620
+  function rig(extra: Array<{ x: number; y: number; c: Record<string, unknown> }>, platforms: Array<{ collider: Record<string, unknown>; data: Record<string, unknown> }> = []) {
+    let ctrl!: CharacterController2D
+    let player = 0
+    const scene = defineScene({
+      name: 'ow',
+      systems: [
+        platformSystem(),
+        defineSystem('sim', 'player', (world, dt) => {
+          ctrl.setVelocity(world.input.axes.x * MOVE, ctrl.velocity.y)
+          if (world.input.pressed.a) ctrl.queueJump()
+          if (world.input.released.a) ctrl.releaseJump()
+          if (world.input.axes.y > 0.5 && world.input.pressed.a) ctrl.dropThrough()
+          ctrl.setVelocity(ctrl.velocity.x, ctrl.velocity.y + GRAVITY * dt)
+          ctrl.tryJump(JUMP)
+          ctrl.move(ctrl.velocity.x * dt, ctrl.velocity.y * dt, dt)
+        }),
+      ],
+      setup(world) {
+        // 地面：top = 380（mask 0：不与角色发事件）
+        world.spawn(Position({ x: 400, y: 400 }), Collider({ shape: 'aabb', w: 800, h: 40, layer: layer(0), mask: 0, static: true }), Tag({ value: 'ground' }))
+        for (const e of extra) world.spawn(Position({ x: e.x, y: e.y }), Collider(e.c as never), Tag({ value: 'extra' }))
+        for (const p of platforms) world.spawn(Position({ x: 0, y: 0 }), Collider(p.collider as never), Tag({ value: 'mover' }), MovingPlatform(p.data as never))
+        // 角色带碰撞体（只与 layer(0) 配对：触发区事件 / 乘坐判定要用）
+        player = world.spawn(Position({ x: 100, y: 300 }), Velocity(), Collider({ shape: 'aabb', w: 20, h: 30, layer: layer(0), mask: layer(0) }), Tag({ value: 'player' }), CharacterState())
+        ctrl = new CharacterController2D(world, player, { width: 20, height: 30, coyoteTime: 0.1, jumpBufferTime: 0.12, jumpCutMultiplier: 0.45 })
+      },
+    })
+    return { scene, ctrl: () => ctrl, player: () => player }
+  }
+  const onlyMover = (w: World): number => {
+    let id = -1
+    w.query(MovingPlatform, (x) => {
+      id = x
+    })
+    return id
+  }
+  const ONE_WAY = { x: 100, y: 290, c: { shape: 'aabb', w: 100, h: 8, layer: layer(0), oneWay: true } } // 顶面 286，底面 294
+
+  it('单向平台：从下方顶穿过去、落回时站住；↓+跳穿单；实心平台不受穿单影响；横向穿过', () => {
+    const L = rig([ONE_WAY])
+    const w = createWorld(L.scene)
+    w.step(40)
+    expect(L.ctrl().grounded).toBe(true)
+    expect(L.ctrl().position.y).toBeCloseTo(365, 1) // 地面
+    w.setInput({ buttons: { a: true } })
+    let peak = Infinity
+    for (let i = 0; i < 100; i++) {
+      w.step()
+      peak = Math.min(peak, L.ctrl().position.y)
+    }
+    expect(peak).toBeLessThan(271 - 5) // 顶穿：峰值时底边在平台顶面之上（没被平台挡住）
+    w.step(60)
+    expect(L.ctrl().grounded).toBe(true)
+    expect(L.ctrl().position.y).toBeCloseTo(271, 1) // 落回时站住（顶面 286 − 15）
+    // 穿单：↓ + 跳（先松开跳：pressed 是边沿）
+    w.setInput({ buttons: { a: false } })
+    w.step(1)
+    w.setInput({ axes: { y: 1 }, buttons: { a: true } })
+    w.step(1)
+    expect(L.ctrl().dropTimeLeft).toBeGreaterThan(0)
+    w.setInput({ axes: { y: 1 }, buttons: { a: false } })
+    w.step(60)
+    expect(L.ctrl().position.y).toBeCloseTo(365, 1) // 掉回地面
+    expect(L.ctrl().grounded).toBe(true)
+    // 实心地面上同样操作（挪到没有单向平台的 x=300）：dropThrough 对实心体无效 —— 只是普通一跳（跳起来又落回 365，从不穿下去）
+    L.ctrl().setPosition(300, 365)
+    w.step(1)
+    w.setInput({ axes: { y: 1 }, buttons: { a: true } })
+    w.step(1)
+    w.setInput({ axes: { y: 0 }, buttons: { a: false } })
+    let maxY = -Infinity
+    for (let i = 0; i < 120; i++) {
+      w.step()
+      maxY = Math.max(maxY, L.ctrl().position.y)
+    }
+    expect(maxY).toBeLessThanOrEqual(365.05)
+    expect(L.ctrl().position.y).toBeCloseTo(365, 1)
+    expect(L.ctrl().grounded).toBe(true)
+    // 横向：单向平台在角色腰部高度也不挡
+    const H = rig([{ x: 200, y: 365, c: { shape: 'aabb', w: 40, h: 8, layer: layer(0), oneWay: true } }])
+    const w2 = createWorld(H.scene)
+    w2.step(40)
+    w2.setInput({ axes: { x: 1 } })
+    w2.step(60)
+    expect(H.ctrl().position.x).toBeGreaterThan(240)
+  })
+
+  it('传感器：不阻挡控制器、querySolids 不含 / queryColliders 含、事件 payload.sensor、传感器之间不配对', () => {
+    const L = rig([
+      { x: 150, y: 365, c: { shape: 'aabb', w: 60, h: 40, layer: layer(0), sensor: true, static: true } },
+      { x: 160, y: 365, c: { shape: 'aabb', w: 60, h: 40, layer: layer(0), sensor: true, static: true } },
+    ])
+    const log: CollisionPayload[] = []
+    const w = createWorld(L.scene)
+    w.events.on<CollisionPayload>(COLLISION_EVENT, (e) => log.push(e.payload))
+    w.step(40)
+    const rect = { x: 100, y: 340, w: 100, h: 60 }
+    expect(w.querySolids(rect).some((s) => s.sensor)).toBe(false)
+    expect(w.queryColliders(rect).filter((s) => s.sensor)).toHaveLength(2)
+    expect(w.queryColliders(rect).find((s) => s.id === L.player())?.sensor).toBe(false)
+    // 两个传感器互相重叠：不是事件（只有玩家相关的触发事件）
+    expect(log.filter((e) => e.a !== L.player() && e.b !== L.player())).toHaveLength(0)
+    w.setInput({ axes: { x: 1 } })
+    w.step(60) // 穿过两个触发区走到 x ≈ 300
+    expect(L.ctrl().position.x).toBeGreaterThan(250)
+    expect(L.ctrl().hittingWall).toBe(false)
+    expect(log.filter((e) => e.sensor && e.phase === 'begin').length).toBeGreaterThanOrEqual(2)
+    expect(log.filter((e) => e.sensor && e.phase === 'end').length).toBeGreaterThanOrEqual(1)
+    expect(log.filter((e) => e.sensor && e.phase === 'stay').length).toBeGreaterThan(0)
+    expect(log.filter((e) => !e.sensor)).toHaveLength(0) // 传感器不是实体接触
+  })
+
+  it('射线：rayAabb / rayCircle 数值（含起点在内 / 在后方 / 擦边 / 非单位方向）；raycast 最近、raycastAll 升序、maxDist、mask', () => {
+    expect(rayAabb({ x: 0, y: 0, dx: 1, dy: 0, maxDist: 100 }, 20, 0, 20, 10)).toEqual({ t: 10, nx: -1, ny: 0 })
+    expect(rayAabb({ x: 0, y: 0, dx: 0, dy: 1, maxDist: 100 }, 20, 0, 20, 10)).toBeNull() // 平行错过
+    expect(rayAabb({ x: 20, y: 0, dx: 1, dy: 0, maxDist: 100 }, 20, 0, 20, 10)).toEqual({ t: 0, nx: -1, ny: 0 }) // 起点在盒内：法线 = −方向
+    expect(rayAabb({ x: 40, y: 0, dx: 1, dy: 0, maxDist: 100 }, 20, 0, 20, 10)).toBeNull() // 在后方
+    expect(rayAabb({ x: 0, y: 0, dx: 2, dy: 0, maxDist: 100 }, 20, 0, 20, 10)).toEqual({ t: 5, nx: -1, ny: 0 }) // 方向长度 2：t 按方向计
+    expect(rayAabb({ x: 0, y: 0, dx: 1, dy: 1, maxDist: 100 }, 30, 30, 20, 20)?.t).toBeCloseTo(20, 9) // 斜着命中左上角：t 按方向计（像素距离 20√2）
+    expect(rayCircle({ x: 0, y: 0, dx: 1, dy: 0, maxDist: 100 }, 30, 0, 5)).toEqual({ t: 25, nx: -1, ny: 0 })
+    expect(rayCircle({ x: 0, y: 0, dx: 1, dy: 0, maxDist: 100 }, 30, 6, 5)).toBeNull() // 擦边不过
+    expect(rayCircle({ x: 28, y: 0, dx: 1, dy: 0, maxDist: 100 }, 30, 0, 5)).toEqual({ t: 0, nx: -1, ny: 0 }) // 起点在圆内
+    expect(rayCircle({ x: 40, y: 0, dx: 1, dy: 0, maxDist: 100 }, 30, 0, 5)).toBeNull()
+    expect(rayCircle({ x: 0, y: 0, dx: 0, dy: -2, maxDist: 100 }, 0, -30, 5)?.t).toBeCloseTo(12.5, 9)
+    const WALL = layer(2)
+    const w = createWorld(defineScene({ name: 'ray', systems: [], setup: (x) => void x }))
+    const post = w.spawn(Position({ x: 200, y: 150 }), Collider({ shape: 'circle', r: 12, layer: WALL, mask: 0, static: true }))
+    const wall = w.spawn(Position({ x: 395, y: 150 }), Collider({ shape: 'aabb', w: 10, h: 300, layer: WALL, mask: 0, static: true }))
+    w.spawn(Position({ x: 100, y: 150 }), Collider({ shape: 'aabb', w: 20, h: 20, layer: WALL, mask: 0, static: true, sensor: true }))
+    const hit = raycast(w, { x: 5, y: 150, dx: 1, dy: 0, maxDist: 500 })
+    expect(hit?.id).toBe(post)
+    expect(hit?.dist).toBeCloseTo(183, 9)
+    expect([hit?.x, hit?.y, hit?.nx, hit?.ny]).toEqual([188, 150, -1, 0])
+    const all = raycastAll(w, { x: 5, y: 150, dx: 1, dy: 0, maxDist: 500 })
+    expect(all.map((h) => h.id)).toEqual([post, wall]) // 传感器不算几何
+    expect(all[1]!.dist).toBeCloseTo(385, 9)
+    expect(raycast(w, { x: 5, y: 150, dx: 1, dy: 0, maxDist: 100 })).toBeNull()
+    expect(raycast(w, { x: 5, y: 150, dx: 1, dy: 0, maxDist: 500 }, layer(0))).toBeNull()
+    expect(raycast(w, { x: 5, y: 150, dx: 2, dy: 0, maxDist: 100 })?.x).toBeCloseTo(188, 9) // 非单位方向：命中点一样
+    expect(raycast(w, { x: 5, y: 150, dx: -1, dy: 0, maxDist: 500 })).toBeNull() // 反方向没有东西
+  })
+
+  it('移动平台：pingpong 往返 + 端点停留；乘坐者被带走且保持 grounded；platformUnder 给出速度；快照回滚后路径状态一致', () => {
+    const L = rig([], [{ collider: { shape: 'aabb', w: 40, h: 8, layer: layer(0) }, data: { points: [[100, 300], [100, 200]], speed: 50, mode: 'pingpong', wait: 0.5 } }])
+    const w = createWorld(L.scene)
+    w.step(1) // 平台从 (100, 300) 出发
+    const moverId = onlyMover(w)
+    const mp = w.get(moverId, MovingPlatform)!
+    const mpPos = w.get(moverId, Position)!
+    const top = (): number => mpPos.y - 4
+    expect(mpPos.y).toBeCloseTo(300 - 50 / 60, 9)
+    expect(mp.dist).toBeCloseTo(50 / 60, 9)
+    // 玩家站上去（脚在顶面上方 0.5）
+    L.ctrl().setPosition(100, top() - 15 - 0.5)
+    w.step(1)
+    expect(L.ctrl().grounded).toBe(true)
+    expect(platformUnder(w, L.player())?.id).toBe(moverId)
+    const y0 = L.ctrl().position.y
+    const py0 = mpPos.y
+    w.step(30) // 0.5 s：平台上升 25 px，玩家被带走同样的距离
+    expect(mpPos.y - py0).toBeCloseTo(-25, 9)
+    expect(L.ctrl().position.y - y0).toBeCloseTo(mpPos.y - py0, 9)
+    expect(L.ctrl().grounded).toBe(true)
+    const info = platformUnder(w, L.player())
+    expect(info?.id).toBe(moverId)
+    expect(info?.vy).toBeCloseTo(-50, 6)
+    expect(info?.vx).toBe(0)
+    // 再走约 88 步（一共 2 s）到顶：停 0.5 s（浮点累计可能差一步，所以用循环等它停下）
+    let guard = 0
+    while (mp.pause === 0 && guard++ < 100) w.step()
+    expect(guard).toBeLessThan(100)
+    expect(mpPos.y).toBeCloseTo(200, 6)
+    expect(mp.dir).toBe(-1)
+    expect(mp.pause).toBeGreaterThan(0)
+    expect(mp.vy).toBe(0)
+    expect(platformUnder(w, L.player())?.vy).toBe(0)
+    expect(L.ctrl().grounded).toBe(true)
+    guard = 0
+    while (mp.pause > 0 && guard++ < 40) w.step() // 停留结束
+    expect(guard).toBeLessThan(40)
+    expect(mp.pause).toBe(0)
+    w.step(30)
+    expect(mp.dir).toBe(-1)
+    expect(mpPos.y).toBeCloseTo(225, 1)
+    expect(L.ctrl().position.y).toBeCloseTo(225 - 4 - 15, 1)
+    // 快照 → 再走 20 → 回滚 → 再走 20：哈希一致（路径状态在组件里，不需要回填任何对象）
+    const snap = w.snapshot()
+    w.step(20)
+    const h1 = w.hash()
+    w.restore(snap)
+    L.ctrl().restore()
+    w.step(20)
+    expect(w.hash()).toBe(h1)
+  })
+
+  it('移动平台：loop 闭环 + advancePlatforms 返回移动数', () => {
+    const scene = defineScene({
+      name: 'lp',
+      systems: [platformSystem()],
+      setup(world) {
+        world.spawn(Position({ x: 0, y: 0 }), Collider({ shape: 'aabb', w: 20, h: 6, layer: layer(0) }), MovingPlatform({ points: [[10, 10], [110, 10], [110, 60], [10, 60]], speed: 100, mode: 'loop' }))
+      },
+    })
+    const w = createWorld(scene)
+    const id = onlyMover(w)
+    const p = w.get(id, Position)!
+    expect(advancePlatforms(w)).toBe(1)
+    expect(p.x).toBeCloseTo(10 + 100 / 60, 9)
+    expect(p.y).toBe(10)
+    w.step(59) // 一共 60 次推进 = 100 px：到第一个拐角 (110, 10)
+    const mp = w.get(id, MovingPlatform)!
+    expect(mp.dist).toBeCloseTo(100, 6)
+    expect(p.x).toBeCloseTo(110, 6)
+    expect(p.y).toBeCloseTo(10, 6)
+    w.step(30) // 再走 50 px：到 (110, 60)
+    expect(p.y).toBeCloseTo(60, 6)
+    w.step(90) // 再走 150：绕回起点
+    expect(((mp.dist % 300) + 300) % 300).toBeLessThan(1e-6)
+    expect(p.x).toBeCloseTo(10, 6)
+    expect(p.y).toBeCloseTo(10, 6)
   })
 })

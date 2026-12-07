@@ -1,5 +1,5 @@
-import { defineComponent, type EntityId, type World } from '../world'
-import { Position, Velocity, type SolidInfo } from '../world'
+import { defineComponent, defineSystem, type EntityId, type System, type World } from '../world'
+import { Position, Velocity, Collider, type SolidInfo } from '../world'
 import type { Vec2 } from '../core/math'
 
 /**
@@ -44,9 +44,11 @@ export interface CharacterStateData {
   hittingCeiling: boolean
   coyote: number
   buffer: number
+  /** 穿下单向平台的剩余时间（秒）：> 0 时单向平台不阻挡（dropThrough） */
+  drop: number
 }
 
-export const CharacterState = defineComponent<CharacterStateData>('CharacterState', (i) => ({ grounded: false, hittingWall: false, hittingCeiling: false, coyote: 0, buffer: 0, ...i }))
+export const CharacterState = defineComponent<CharacterStateData>('CharacterState', (i) => ({ grounded: false, hittingWall: false, hittingCeiling: false, coyote: 0, buffer: 0, drop: 0, ...i }))
 
 export class CharacterController2D {
   readonly opts: CharacterControllerOptions
@@ -55,6 +57,7 @@ export class CharacterController2D {
   private hittingCeiling_ = false
   private coyoteTimer = 0
   private jumpBufferTimer = 0
+  private dropTimer = 0
 
   constructor(
     private readonly world: World,
@@ -106,6 +109,18 @@ export class CharacterController2D {
     return this.jumpBufferTimer
   }
 
+  /** 穿下单向平台的剩余时间（秒） */
+  get dropTimeLeft(): number {
+    return this.dropTimer
+  }
+
+  /** 想穿到单向平台下面（↓+跳）：接下来 time 秒内单向平台不阻挡，角色掉下去。站在实心平台上调用无效（照常被挡） */
+  dropThrough(time = 0.15): void {
+    this.dropTimer = time
+    this.grounded_ = false
+    this.coyoteTimer = 0
+  }
+
   setPosition(x: number, y: number): void {
     const p = this.world.get(this.entityId, Position)
     if (p) {
@@ -147,7 +162,7 @@ export class CharacterController2D {
 
   /** 控制器内部状态的纯数据形态（与 CharacterState 同构；计时器不四舍五入 —— 回填必须逐位一致） */
   state(): CharacterStateData {
-    return { grounded: this.grounded_, hittingWall: this.hittingWall_, hittingCeiling: this.hittingCeiling_, coyote: this.coyoteTimer, buffer: this.jumpBufferTimer }
+    return { grounded: this.grounded_, hittingWall: this.hittingWall_, hittingCeiling: this.hittingCeiling_, coyote: this.coyoteTimer, buffer: this.jumpBufferTimer, drop: this.dropTimer }
   }
 
   /** 写回 CharacterState 组件（如果实体有），让状态进哈希。move() 的末尾自动调用 */
@@ -169,6 +184,7 @@ export class CharacterController2D {
     this.hittingCeiling_ = s.hittingCeiling
     this.coyoteTimer = s.coyote
     this.jumpBufferTimer = s.buffer
+    this.dropTimer = s.drop ?? 0
   }
 
   /** 轴分离扫掠移动；返回本 tick 结果 */
@@ -201,6 +217,7 @@ export class CharacterController2D {
     if (this.grounded_) this.coyoteTimer = this.opts.coyoteTime
     else this.coyoteTimer = Math.max(0, this.coyoteTimer - dt)
     this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt)
+    this.dropTimer = Math.max(0, this.dropTimer - dt)
     const collided = this.hittingWall_ || this.hittingCeiling_ || (this.grounded_ && !wasGrounded)
     this.mirror()
     return { position: { x: p.x, y: p.y }, velocity: this.velocity, collided, grounded: this.grounded_, hittingWall: this.hittingWall_, hittingCeiling: this.hittingCeiling_ }
@@ -217,13 +234,18 @@ export class CharacterController2D {
     const y0 = Math.min(p.y, p.y + dy) - hh - 2
     const x1 = Math.max(p.x, p.x + dx) + hw + 2
     const y1 = Math.max(p.y, p.y + dy) + hh + 2
-    return this.world.querySolids({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, this.opts.mask).filter((s) => s.id !== this.entityId)
+    // 穿单（dropThrough）期间单向平台不算数
+    return this.world.querySolids({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, this.opts.mask).filter((s) => s.id !== this.entityId && !(s.oneWay && this.dropTimer > 0))
   }
 
   private overlapsAt(p: Vec2, s: SolidInfo): boolean {
     const hw = this.opts.width / 2
     const hh = this.opts.height / 2
-    if (s.shape === 'aabb') return Math.abs(p.x - s.x) < hw + s.w / 2 && Math.abs(p.y - s.y) < hh + s.h / 2
+    if (s.shape === 'aabb') {
+      if (!(Math.abs(p.x - s.x) < hw + s.w / 2 && Math.abs(p.y - s.y) < hh + s.h / 2)) return false
+      // 单向平台只托住脚在顶面上的角色：从下方顶穿时脚在平台顶面以下，不算落地
+      return !s.oneWay || p.y + hh <= s.y - s.h / 2 + 2
+    }
     const cx = Math.max(p.x - hw, Math.min(p.x + hw, s.x))
     const cy = Math.max(p.y - hh, Math.min(p.y + hh, s.y))
     const dx = s.x - cx
@@ -242,6 +264,8 @@ export class CharacterController2D {
     let best = Math.abs(delta)
     let blocked = false
     for (const s of solids) {
+      // 单向平台：只在下落（y 轴正方向）时从上方阻挡；横向移动与向上顶都穿过去
+      if (s.oneWay && (axis !== 'y' || delta < 0)) continue
       if (s.shape === 'aabb') {
         // 连续：角色视为点，障碍按角色半尺寸膨胀；只看运动方向上的前表面
         const lead = axis === 'x' ? p.x + sign * hw : p.y + sign * hh
@@ -289,7 +313,7 @@ export class CharacterController2D {
   }
 }
 
-/** 俯视控制器：圆形角色，轴分离扫掠（对圆形与 AABB 障碍都二分） */
+/** 俯视控制器：圆形角色，轴分离扫掠（对圆形与 AABB 障碍都精确解；单向平台不阻挡） */
 export class TopDownController2D {
   constructor(
     private readonly world: World,
@@ -321,6 +345,7 @@ export class TopDownController2D {
     let best = Math.abs(delta)
     let blocked = false
     for (const s of this.solids(axis === 'x' ? delta : 0, axis === 'y' ? delta : 0)) {
+      if (s.oneWay) continue // 单向平台是平台跳跃的概念：俯视控制器穿过去
       const mx = axis === 'x'
       const start = mx ? p.x : p.y
       const fixed = mx ? p.y : p.x
@@ -365,3 +390,171 @@ export class TopDownController2D {
   }
 }
 
+
+// ── 移动平台 ─────────────────────────────────────────────────────────────────
+
+/**
+ * 移动平台：数据驱动的路径跟随体 + 自动把站在上面的动态碰撞体一起带走（乘坐）。
+ * 路径是绝对世界坐标（data/*.yaml → spawnFrom 的 MovingPlatform 组件），进度 / 停留 / 方向 / 本 tick 速度都是组件状态 ——
+ * 进哈希、随快照回滚、restore 后不用回填任何对象。平台的碰撞体照常是 Collider（aabb，非 static）：角色控制器扫掠到它就会被挡。
+ * 乘坐者起跳时可继承平台速度：platformUnder(world, entityId) 给出它脚下的平台与本 tick 速度。
+ * 诚实边界：平台把乘坐者带进墙里这件事引擎不解析（乘坐者是直接平移的），由关卡设计保证路径净空。
+ */
+export interface MovingPlatformData {
+  /** 路径关键点 [x, y]（至少 2 个）：loop = 首尾相连的闭环；pingpong = 到两端反向 */
+  points: Array<[number, number]>
+  /** 沿路径的速度（px/s） */
+  speed: number
+  mode: 'loop' | 'pingpong'
+  /** 端点停留（秒）：pingpong 在两端停留；loop 不停留 */
+  wait: number
+  /** 已沿路径走过的距离（状态） */
+  dist: number
+  /** 端点停留剩余（秒，状态） */
+  pause: number
+  /** pingpong 的当前方向 1 / -1（状态） */
+  dir: number
+  /** 本 tick 的速度 px/s（状态：乘坐者起跳时继承） */
+  vx: number
+  vy: number
+}
+
+export const MovingPlatform = defineComponent<MovingPlatformData>('MovingPlatform', (i) => ({ points: [[0, 0], [0, 0]], speed: 0, mode: 'pingpong', wait: 0, dist: 0, pause: 0, dir: 1, vx: 0, vy: 0, ...i }))
+
+type PathPoints = ReadonlyArray<readonly [number, number]>
+
+function pathLength(points: PathPoints, closed: boolean): number {
+  let len = 0
+  const segs = points.length - (closed ? 0 : 1)
+  for (let i = 0; i < segs; i++) {
+    const a = points[i]!
+    const b = points[(i + 1) % points.length]!
+    len += Math.hypot(b[0] - a[0], b[1] - a[1])
+  }
+  return len
+}
+
+/** 沿路径走 dist 处的点：loop 对总长取模（闭合段 last → first）；pingpong 的 dist 已被钳在 [0, L] */
+function pointAt(points: PathPoints, dist: number, closed: boolean): [number, number] {
+  const total = pathLength(points, closed)
+  if (total <= 0) return [points[0]![0], points[0]![1]]
+  let d = closed ? ((dist % total) + total) % total : Math.max(0, Math.min(total, dist))
+  const n = points.length
+  const segs = closed ? n : n - 1
+  for (let i = 0; i < segs; i++) {
+    const a = points[i]!
+    const b = points[(i + 1) % n]!
+    const seg = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (d <= seg) {
+      const t = seg > 0 ? d / seg : 0
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    }
+    d -= seg
+  }
+  const last = points[closed ? 0 : n - 1]!
+  return [last[0], last[1]]
+}
+
+/** 乘坐者判定容差：脚底离平台顶面 ≤ 这个距离（px）就算站着 */
+const RIDE_TOLERANCE = 2
+
+/** 实体脚下的移动平台与本 tick 速度：起跳时继承（ctrl.setVelocity(vx + pl.vx, vy + pl.vy)）；没有 → null */
+export interface PlatformInfo {
+  id: EntityId
+  vx: number
+  vy: number
+}
+
+/** 实体脚下（容差内）的移动平台；多个时取 id 最小的。实体没有 Collider 时按点算 */
+export function platformUnder(world: World, entityId: EntityId, tolerance = RIDE_TOLERANCE): PlatformInfo | null {
+  const p = world.get(entityId, Position)
+  if (!p) return null
+  const c = world.get(entityId, Collider)
+  const hw = c ? (c.shape === 'aabb' ? c.w / 2 : c.r) : 0
+  const hh = c ? (c.shape === 'aabb' ? c.h / 2 : c.r) : 0
+  const feet = p.y + hh
+  let best: PlatformInfo | null = null
+  world.query(Position, MovingPlatform, (id, mp, m) => {
+    const mc = world.get(id, Collider)
+    if (!mc || mc.shape !== 'aabb') return
+    const top = mp.y - mc.h / 2
+    if (feet < top - tolerance || feet > top + tolerance + 1) return
+    if (p.x + hw <= mp.x - mc.w / 2 || p.x - hw >= mp.x + mc.w / 2) return
+    if (!best || id < best.id) best = { id, vx: m.vx, vy: m.vy }
+  })
+  return best
+}
+
+/** 站在平台（移动前的位置）上的动态碰撞体：静态体 / 传感器 / 其他平台不算乘坐者 */
+function ridersOf(world: World, id: EntityId, p: { x: number; y: number }, w: number, h: number): EntityId[] {
+  const top = p.y - h / 2
+  const left = p.x - w / 2
+  const right = p.x + w / 2
+  const out: EntityId[] = []
+  for (const s of world.queryColliders({ x: left, y: top - RIDE_TOLERANCE, w, h: RIDE_TOLERANCE + 1 })) {
+    if (s.id === id || s.static || s.sensor || world.has(s.id, MovingPlatform)) continue
+    const hh = s.shape === 'aabb' ? s.h / 2 : s.r
+    const hw = s.shape === 'aabb' ? s.w / 2 : s.r
+    const feet = s.y + hh
+    if (feet < top - RIDE_TOLERANCE || feet > top + RIDE_TOLERANCE + 1) continue
+    if (s.x + hw <= left || s.x - hw >= right) continue
+    out.push(s.id)
+  }
+  return out
+}
+
+/**
+ * 推进全部移动平台一个 dt，并把乘坐者平移同样的位移。返回移动了的平台数。
+ * platformSystem() 在 pre 阶段调用它（角色控制器在 sim 阶段再相对新位置做自己的扫掠）；需要自己排顺序的游戏可以直接调。
+ */
+export function advancePlatforms(world: World, dt: number = world.fixedDt): number {
+  let moved = 0
+  world.query(Position, MovingPlatform, (id, p, m) => {
+    const closed = m.mode === 'loop'
+    const total = pathLength(m.points, closed)
+    if (m.pause > 0) m.pause = Math.max(0, m.pause - dt)
+    else if (total > 0 && m.speed > 0) {
+      if (closed) m.dist = ((m.dist + m.speed * dt) % total + total) % total
+      else {
+        m.dist += m.dir * m.speed * dt
+        if (m.dist >= total) {
+          m.dist = total
+          m.dir = -1
+          m.pause = m.wait
+        } else if (m.dist <= 0) {
+          m.dist = 0
+          m.dir = 1
+          m.pause = m.wait
+        }
+      }
+    }
+    const [nx, ny] = pointAt(m.points, m.dist, closed)
+    const dx = nx - p.x
+    const dy = ny - p.y
+    // 到达端点那一步的残差是浮点噪声（1e-13）：不算移动，速度记 0（乘坐者起跳时不会继承一个假速度）
+    const moving = Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9
+    m.vx = moving && dt > 0 ? dx / dt : 0
+    m.vy = moving && dt > 0 ? dy / dt : 0
+    if (!moving) return
+    const c = world.get(id, Collider)
+    const riders = c && c.shape === 'aabb' ? ridersOf(world, id, p, c.w, c.h) : []
+    p.x = nx
+    p.y = ny
+    for (const r of riders) {
+      const rp = world.get(r, Position)
+      if (rp) {
+        rp.x += dx
+        rp.y += dy
+      }
+    }
+    moved++
+  })
+  return moved
+}
+
+/** 移动平台系统（pre 阶段）：推进路径 + 带走乘坐者 */
+export function platformSystem(): System {
+  return defineSystem('pre', 'platforms', (world, dt) => {
+    advancePlatforms(world, dt)
+  })
+}

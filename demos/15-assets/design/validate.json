@@ -1,6 +1,6 @@
 {
  "demo": "15-assets",
- "report": "15-assets-20261207-094907.simulate.json",
+ "report": "15-assets-20261207-122832.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,

@@ -11,6 +11,9 @@ export const Tuning = z.object({
   maxFall: z.number().positive(),
   feel: z.object({ coyoteTime: z.number(), jumpBufferTime: z.number(), jumpCutMultiplier: z.number(), width: z.number().positive(), height: z.number().positive() }),
   platforms: z.array(Platform),
+  oneWays: z.array(Platform),
+  mover: z.object({ points: z.array(z.tuple([z.number(), z.number()])), speed: z.number().positive(), wait: z.number().nonnegative(), w: z.number().positive(), h: z.number().positive() }),
+  zone: z.object({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() }),
   spawn: z.object({ x: z.number(), y: z.number() }),
   topdown: z.object({ radius: z.number().positive(), speed: z.number().positive() }),
 })

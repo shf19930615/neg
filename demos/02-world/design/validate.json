@@ -1,6 +1,6 @@
 {
  "demo": "02-world",
- "report": "02-world-20261207-094858.simulate.json",
+ "report": "02-world-20261207-122822.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,

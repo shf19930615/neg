@@ -14,6 +14,6 @@ API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.j
 
 | 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
-| `collision` | 12/12：✓ COLLISION_EVENT、✓ CollisionPayload、✓ CollisionPhase、✓ Manifold、✓ PairMap、✓ PlacedShape、✓ Shape、✓ collisionPairs、✓ overlap、✓ pairKey、✓ shapeContainsPoint、✓ solveCollisions |
+| `collision` | 18/18：✓ COLLISION_EVENT、✓ CollisionPayload、✓ CollisionPhase、✓ Manifold、✓ PairMap、✓ PlacedShape、✓ Ray、✓ RayHit、✓ Shape、✓ collisionPairs、✓ overlap、✓ pairKey、✓ rayAabb、✓ rayCircle、✓ raycast、✓ raycastAll、✓ shapeContainsPoint、✓ solveCollisions |
 | `spatial` | 2/2：✓ SpatialHash、✓ StaticGrid |
 <!-- neg:api:end -->

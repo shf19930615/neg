@@ -1,12 +1,12 @@
 {
  "demo": "06-collision",
- "report": "06-collision-20261207-094900.simulate.json",
+ "report": "06-collision-20261207-122825.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,
  "unfalsifiable": [],
  "constraints": "2b48d6e1ebb74b5d",
- "content": "449b99bfa348d82b",
+ "content": "81188e7c07d80808",
  "results": [
   {
    "metric": "begin_mean",
@@ -33,8 +33,8 @@
  ],
  "runs": {
   "idle": [
-   "e6241def22a1c57b",
-   "c5fa7707f7113c87"
+   "93ffd14b5ccc1068",
+   "7929cb42a32d6c95"
   ]
  }
 }

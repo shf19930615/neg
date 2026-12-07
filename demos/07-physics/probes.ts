@@ -1,10 +1,10 @@
 import {
-  DEFAULT_CHARACTER_OPTIONS, Position, defineProbe,
-  type CharacterControllerOptions, type CharacterStateData, type MoveResult, type Probe, type World,
+  DEFAULT_CHARACTER_OPTIONS, MovingPlatform, Position, advancePlatforms, defineProbe,
+  type CharacterController2D, type CharacterControllerOptions, type CharacterStateData, type MoveResult, type MovingPlatformData, type PlatformInfo, type Probe, type World,
 } from '@neg/engine'
-import { Tag } from '@neg/engine'
+import { Tag, platformUnder } from '@neg/engine'
 import { countRises, findTagged, peakHeight, type TracePoint } from '../_shared/kit'
-import { STAND_Y, controller, traceOf, tuning } from './demo'
+import { ONEWAY_STAND_Y, STAND_Y, controller, traceOf, tuning } from './demo'
 
 interface S {
   trace: TracePoint[]
@@ -22,6 +22,34 @@ const setupOnPlatform2 = (world: World): S => {
 }
 
 const from = (tr: TracePoint[], f: number): TracePoint[] => tr.filter((p) => p.f >= f)
+
+/** 把玩家放到指定位置站着（速度清零）。y 可以给函数：demo.ts 的常量在模块加载时还没初始化（循环导入） */
+const setupAt =
+  (x: number, y: number | (() => number)): ((world: World) => S) =>
+  (world) => {
+    const ctrl = controller(world, findTagged(world, 'player'), tuning(world))
+    ctrl.setPosition(x, typeof y === 'function' ? y() : y)
+    ctrl.setVelocity(0, 0)
+    return { trace: traceOf(world) }
+  }
+
+/** 走一步让移动平台就位，再把玩家放到它的顶面上（脚离顶面 0.5）：返回两者之后的 y 基准 */
+const standOnMover = (w: World): { ctrl: CharacterController2D; mover: number; y0: number; my0: number } => {
+  w.step()
+  const mover = findTagged(w, 'mover')
+  const mp = w.get(mover, Position)!
+  const ctrl = controller(w, findTagged(w, 'player'), tuning(w))
+  ctrl.setPosition(mp.x, mp.y - 4 - 15 - 0.5)
+  ctrl.setVelocity(0, 0)
+  w.step()
+  return { ctrl, mover, y0: ctrl.position.y, my0: mp.y }
+}
+
+const placePlayer = (w: World, x: number, y: number): void => {
+  const ctrl = controller(w, findTagged(w, 'player'), tuning(w))
+  ctrl.setPosition(x, y)
+  ctrl.setVelocity(0, 0)
+}
 
 /** eg 手感四件套 + 不穿透 + 落地 + 状态镜像 + 默认值 */
 export const probes: Probe<S>[] = [
@@ -174,6 +202,121 @@ export const probes: Probe<S>[] = [
       t.falsy(w.alive(coin), '07-physics：碰到即消失')
       t.eq(w.blackboard.get('coins'), 1, '07-physics：HUD coins +1')
       t.gt(t.collisionPairCount('player', 'coin'), 0, 'player × coin 碰撞对')
+    },
+  }),
+
+  // ── 平台游戏四件套：单向平台 / 穿单 / 移动平台 / 触发区 ──────────────────────
+  defineProbe({
+    id: 'one_way_stand',
+    ticks: 60,
+    setup: setupAt(110, () => ONEWAY_STAND_Y),
+    expect: (s, t) => {
+      t.near(Number(t.world.blackboard.get('py')), ONEWAY_STAND_Y, 0.1, '站在单向平台上不掉下去（顶面 92 − 15 = 77）')
+      t.eq(t.world.blackboard.get('grounded'), true, 'grounded')
+      t.eq(t.world.blackboard.get('riding'), -1, '静态平台不算乘坐（riding = -1）')
+      const ys = from(s.trace, 30).map((p) => p.y)
+      t.lt(Math.max(...ys) - Math.min(...ys), 0.5, '最后 30 tick y 不变')
+    },
+  }),
+  defineProbe({
+    id: 'one_way_jump_through',
+    ticks: 120,
+    inputs: [{ f: 5, type: 'key', button: 'a', phase: 'down' }],
+    setup: setupAt(110, () => STAND_Y),
+    expect: (s, t) => {
+      const tr = from(s.trace, 5)
+      const peak = Math.min(...tr.map((p) => p.y))
+      t.lt(peak, ONEWAY_STAND_Y - 3, '从下面顶穿单向平台：峰值中心 ' + peak.toFixed(1) + ' 在站立高度 ' + ONEWAY_STAND_Y + ' 之上')
+      t.between(peakHeight(tr), 100, 115, '跳跃高度不受单向平台影响（h = v²/2g ≈ 106.8）')
+      t.near(Number(t.world.blackboard.get('py')), ONEWAY_STAND_Y, 0.1, '落回时站在单向平台上（77），不是掉回平台 2（177）')
+      t.eq(t.world.blackboard.get('grounded'), true, 'grounded')
+    },
+  }),
+  defineProbe({
+    id: 'one_way_drop_through',
+    ticks: 90,
+    inputs: [
+      { f: 20, type: 'key', button: 'down', phase: 'down' },
+      { f: 20, type: 'key', button: 'a', phase: 'down' },
+      { f: 23, type: 'key', button: 'a', phase: 'up' },
+    ],
+    setup: setupAt(110, () => ONEWAY_STAND_Y),
+    expect: (s, t) => {
+      const tr = s.trace
+      t.near(tr[18]!.y, ONEWAY_STAND_Y, 0.1, '按 ↓+跳 之前站在单向平台上（77）')
+      t.lt(tr[18]!.y, tr[60]!.y, '之后掉下去了')
+      t.near(Number(t.world.blackboard.get('py')), STAND_Y, 0.1, '落到下面的平台 2（177）')
+      t.eq(t.world.blackboard.get('grounded'), true, 'grounded')
+      t.eq(Number(t.world.blackboard.get('drop')), 0, '穿单计时器用完归零')
+      t.eq(tr[60]!.x, 110, '横向没动')
+    },
+  }),
+  defineProbe({
+    id: 'moving_platform_ride',
+    ticks: 1,
+    setup,
+    expect: (_s, t) => {
+      const w = t.world
+      const { ctrl, mover, y0, my0 } = standOnMover(w)
+      t.eq(ctrl.grounded, true, '站上移动平台即 grounded')
+      t.eq(w.blackboard.get('riding'), mover, 'riding = 移动平台的 id（platformUnder）')
+      t.near(Number(w.blackboard.get('rideVy')), -50, 1, 'platformUnder.vy：平台正以 50 px/s 上升')
+      const before = w.get(mover, Position)!.y
+      t.eq(advancePlatforms(w), 1, 'advancePlatforms 返回移动了的平台数')
+      t.near(w.get(mover, Position)!.y - before, -50 / 60, 1e-9, '手动推进一步：上升 50/60')
+      w.step(59)
+      const mp = w.get(mover, Position)!
+      t.near(mp.y - my0, -50, 1e-6, '1 s 后平台上升 50')
+      t.near(ctrl.position.y - y0, mp.y - my0, 1e-6, '乘坐者被带走同样的距离')
+      t.eq(ctrl.grounded, true, '全程 grounded')
+      const info: PlatformInfo | null = platformUnder(w, findTagged(w, 'player'))
+      const data: MovingPlatformData = w.get(mover, MovingPlatform)!
+      t.eq(info?.id, mover, 'platformUnder 仍指向它')
+      t.eq([data.mode, data.pause > 0], ['pingpong', false], 'MovingPlatformData：模式与端点停留（状态在组件里，进哈希）')
+      t.eq(info?.vx, 0, 'platformUnder.vx = 0（只上下）')
+    },
+  }),
+  defineProbe({
+    id: 'jump_inherits_platform_velocity',
+    ticks: 1,
+    setup,
+    expect: (_s, t) => {
+      const w = t.world
+      standOnMover(w)
+      const start = w.tick
+      w.setInput({ buttons: { a: true } })
+      for (let i = 0; i < 100; i++) w.step()
+      const tr = traceOf(w).filter((p) => p.f >= start)
+      const h = peakHeight(tr)
+      t.gt(h, 115, '在上升的平台上起跳：高度 ' + h.toFixed(1) + ' > 静止满跳（继承平台的 50 px/s）')
+      t.lt(h, 140, '但不会无限高：≈ (620 + 50)² / 2g = 124.8')
+      t.eq(countRises(tr), 1, '只跳一次')
+    },
+  }),
+  defineProbe({
+    id: 'sensor_zone',
+    ticks: 1,
+    setup,
+    expect: (_s, t) => {
+      const w = t.world
+      const zone = findTagged(w, 'zone')
+      const player = findTagged(w, 'player')
+      const rect = { x: 340, y: 90, w: 60, h: 60 }
+      t.falsy(w.querySolids(rect).some((s) => s.id === zone), 'querySolids 不含触发区（不阻挡）')
+      t.truthy(w.queryColliders(rect).some((s) => s.id === zone), 'queryColliders 含触发区')
+      t.eq(w.blackboard.get('zoneBegins'), 0, '还没进去')
+      // 玩家走进触发区（矮墙顶部）→ begin → zoneBegins +1；停在里面不再累加；出来再进去 +1
+      placePlayer(w, 390, 145)
+      w.step(2)
+      t.eq(w.blackboard.get('zoneBegins'), 1, '进入触发区一次')
+      w.step(10)
+      t.eq(w.blackboard.get('zoneBegins'), 1, '留在里面不累加（stay 不是 begin）')
+      placePlayer(w, 100, STAND_Y)
+      w.step(2)
+      placePlayer(w, 390, 145)
+      w.step(2)
+      t.eq(w.blackboard.get('zoneBegins'), 2, '出来再进去再 +1')
+      t.eq(w.get(player, Position)!.y, 145, '站在矮墙顶上（触发区里）y 不变：触发区没有阻挡 / 推动玩家')
     },
   }),
 ]

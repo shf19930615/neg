@@ -129,13 +129,18 @@ class StaticGrid { constructor(cellSize = 64)  size  count  add(id, bounds: Rect
 ```ts
 COLLISION_EVENT = 'Collision'
 type CollisionPhase = 'begin' | 'stay' | 'end'
-interface CollisionPayload { a; b; phase; nx; ny; depth; pair }   // a < b；法线 a → b（end 时为 0）；depth 穿透深度
+interface CollisionPayload { a; b; phase; nx; ny; depth; pair; sensor }   // a < b；法线 a → b（end 时为 0）；depth 穿透深度；sensor = 任一方是触发区（Collider.sensor）
 interface Shape { shape: 'aabb' | 'circle'; w; h; r }   interface PlacedShape extends Shape { x; y }   interface Manifold { nx; ny; depth }
 overlap(a: PlacedShape, b: PlacedShape): Manifold | null   // AABB-AABB 最小平移轴；圆-圆；AABB-圆（法线一律 a → b）
 shapeContainsPoint(s, px, py): boolean   pairKey(a, b): string
 type PairMap = Map<string, [EntityId, EntityId]>   collisionPairs(world): PairMap   // 上一 tick 的配对表
 solveCollisions(world): PairMap   // World.step 在 post 之后自动调用（WorldOptions.collision = false 可关）；
-                                  // 宽相 SpatialHash + 掩码双向匹配 + 跳过静态-静态 → 窄相 → 对比上一 tick 发 begin / stay / end
+                                  // 宽相 SpatialHash + 掩码双向匹配 + 跳过静态-静态 / 传感器-传感器 → 窄相 → 对比上一 tick 发 begin / stay / end
+// 射线（方向不必归一化：maxDist / dist / t 都按"方向的长度"计，单位向量 = 像素；传感器不算几何；起点在形状内 → t = 0、法线 = −方向）
+interface Ray { x; y; dx; dy; maxDist }   interface RayHit { id; dist; x; y; nx; ny }   // nx / ny = 表面法线，指向射线来的一方
+rayAabb(ray, cx, cy, w, h): { t; nx; ny } | null   rayCircle(ray, cx, cy, r): { t; nx; ny } | null   // 形状层原语（slab 法 / 二次方程）
+raycast(world, ray, mask?): RayHit | null   // 最近命中（实心体：静态 + 动态）：激光瞄准 / 视线 / 落点探测
+raycastAll(world, ray, mask?): RayHit[]    // 全部命中，按距离升序（穿透武器 / 链式闪电）
 ```
 
 ## physics 角色控制器 physics
@@ -144,15 +149,25 @@ solveCollisions(world): PairMap   // World.step 在 post 之后自动调用（Wo
 interface CharacterControllerOptions { width; height; coyoteTime; jumpBufferTime; jumpCutMultiplier; skin; mask; bisectIterations? }
 DEFAULT_CHARACTER_OPTIONS = { width: 20, height: 30, coyoteTime: 0.1, jumpBufferTime: 0.1, jumpCutMultiplier: 0.45, skin: 0.01, mask: ALL }
 interface MoveResult { position; velocity; collided; grounded; hittingWall; hittingCeiling }
-const CharacterState   // 组件：{ grounded, hittingWall, hittingCeiling, coyote, buffer } —— 控制器 mirror() 写入，进哈希
+const CharacterState   // 组件：{ grounded, hittingWall, hittingCeiling, coyote, buffer, drop } —— 控制器 mirror() 写入，进哈希
 class CharacterController2D {
   constructor(world, entityId, opts?)   // 绑定实体的 Position / Velocity；障碍来自 world.querySolids（扫掠路径范围）
-  position  velocity  grounded  hittingWall  hittingCeiling  inCoyoteWindow  hasQueuedJump  coyoteTimeLeft  jumpBufferTimeLeft
+  position  velocity  grounded  hittingWall  hittingCeiling  inCoyoteWindow  hasQueuedJump  coyoteTimeLeft  jumpBufferTimeLeft  dropTimeLeft
   setPosition(x, y)  setVelocity(vx, vy)  queueJump()  releaseJump()  tryJump(impulse): boolean  mirror()
+  dropThrough(time = 0.15)   // ↓+跳：接下来 time 秒内单向平台（Collider.oneWay）不阻挡 → 掉下去；站在实心平台上只是普通一跳
   state(): CharacterStateData   restore()   // 镜像的纯数据形态（逐位一致）/ world.restore() 之后用它回填控制器（对象不在快照里）；queueJump / tryJump 放在 move() 之前（mirror 在 move 末尾刷新）
   move(dx, dy, dt?): MoveResult   // 轴分离扫掠：X 再 Y；AABB 精确连续、圆精确接触；不穿透；无阻挡时不退让
+                                  // 单向平台（Collider.oneWay）：只在下落时从上方阻挡；横向穿过、向上顶穿、落回站住
 }
-class TopDownController2D { constructor(world, entityId, { radius, skin, mask }?)  move(dx, dy): MoveResult & { moved } }
+class TopDownController2D { constructor(world, entityId, { radius, skin, mask }?)  move(dx, dy): MoveResult & { moved } }   // 单向平台不阻挡（俯视没有"上")
+
+// 移动平台：数据驱动的路径跟随体 + 自动带走站在上面的动态碰撞体；路径是绝对世界坐标，进度 / 停留 / 方向 / 本 tick 速度都是组件状态（进哈希、随快照回滚）
+interface MovingPlatformData { points: [x, y][]; speed; mode: 'loop' | 'pingpong'; wait; dist; pause; dir; vx; vy }   // loop = 首尾相连的闭环；pingpong = 到两端反向并在端点停 wait 秒
+const MovingPlatform   // 组件：实体还要有 aabb Collider（非 static）—— 角色控制器扫掠到它就会被挡
+platformSystem(): System   // 放进场景（pre 阶段）：推进路径 + 带走乘坐者；角色控制器在 sim 阶段再相对新位置做自己的扫掠
+advancePlatforms(world, dt?): number   // 同一件事的函数形态（返回移动了的平台数）：需要自己排顺序时直接调
+interface PlatformInfo { id; vx; vy }   platformUnder(world, entityId, tolerance?): PlatformInfo | null   // 实体脚下的移动平台与本 tick 速度：起跳时 ctrl.setVelocity(vx + pl.vx, vy + pl.vy) 继承
+// 乘坐者 = 脚底离平台顶面 ≤ 2 px 且横向重叠的动态碰撞体（不含静态体 / 传感器 / 其他平台）；引擎不解析"平台把乘坐者挤进墙"，由关卡设计保证路径净空
 ```
 
 ## tilemap 瓦片地图 tilemap
@@ -345,7 +360,7 @@ interface System { name; stage; fn(world, dt) }
 interface SceneDef { name; systems; setup?(world); isOver?(world) }
 defineComponent<T>(name, defaults)   defineBuiltin<T>(name, defaults)（仅引擎内）
 componentByName(name)  registeredComponents()
-// 内置：Position{x,y,px,py} Velocity{vx,vy} Collider{shape,w,h,r,layer,mask,static} Visual{key,z,ox,oy,scale,rotation,flipX,space} Tag{value}
+// 内置：Position{x,y,px,py} Velocity{vx,vy} Collider{shape,w,h,r,layer,mask,static,oneWay?,sensor?}（oneWay = 单向平台，sensor = 触发区：只发事件）Visual{key,z,ox,oy,scale,rotation,flipX,space} Tag{value}
 class DataStore { has  keys  get<T>(key)（缺则抛） replace(all) toJSON }
 defineSystem(stage, name, fn)  defineScene(def)  createWorld(scene, opts)
 class World {
@@ -355,7 +370,8 @@ class World {
   // 写入时校验：组件数据必须 JSON 可往返 —— NaN / Infinity / 函数 / 类实例 / Map / Date / 循环引用直接抛错并指出位置（曾静默进快照 → restore 后失真）
   get(id, def)  has(id, ...defs)  count(def)  ids()
   query(a, fn)  query(a, b, fn)  query(a, b, c, fn)  query(a, b, c, d, fn)  queryRaw(names, fn)   // 最多 4 个组件：多了抛错（曾静默丢弃第 5 个）
-  querySolids(rect, mask?)       // 与矩形相交的碰撞体（静态走索引 + 动态扫描）
+  querySolids(rect, mask?)       // 与矩形相交的实心体（静态走索引 + 动态扫描；不含传感器）—— 控制器 / raycast 用它
+  queryColliders(rect, mask?)    // 同上但含传感器（触发区）："这个范围里有什么"的查询
   step(n = 1)  hash()  snapshot()  restore(s)  save()  load(json)  reload(data)
   dump(names, limit)  stats()  systems()  eventCounts()  recentEvents(n)
   static stages

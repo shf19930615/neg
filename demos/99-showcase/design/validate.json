@@ -1,6 +1,6 @@
 {
  "demo": "99-showcase",
- "report": "99-showcase-20261207-094917.simulate.json",
+ "report": "99-showcase-20261207-122844.simulate.json",
  "maxTicks": 18000,
  "runsPerBot": 20,
  "pass": true,

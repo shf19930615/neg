@@ -41,7 +41,8 @@ description: 按设计实现系统 / 场景 / 视图：L0 逻辑进 demo.ts 的 
 17. **瓦片贴图**：关卡 tileset 写 `image: <forge key>.png`（如 terrain.png → 键 terrain：整张精灵表按 tileSourceRect 切，或 sliceSheet 的帧 terrain_<id>）→ `TileLayer` 实体一个就画整层；没有贴图才退回调色板纯色。带贴图的卷轴游戏不要再每格一个精灵实体（climb-peak 曾因此 710 个实体）。
 18. **平衡报告与大数据文件**：`demo.simulate.metrics: ['score', 'wave', …]` 是报告列的白名单（约束用到的指标必须在里面，否则 validate 报 actual null；不写 = 全部公开键，180+ 列不可读）；关卡这类 JSON 放 `data/` 下并在 `content.ts` 的 `schemas` 里登记（如 `'levels/peak01': Level`）→ 浏览器侧编译期校验 + 热重载，页面不用手动 safeParse。
 19. **间接写法同样被禁**（外部评审补的洞）：`globalThis.Math.random()`、`const M = Math; M.random()`、`new Date().getTime()`、`(0, Date).now()`、`eval` / `Function`、`Promise` / `async` / `await`、动态 `import()`、`Reflect` / `Proxy` 在模拟层（engine、demo / 游戏逻辑）eslint 直接红 —— 别在 lint 报错之后换一种写法绕，那是同一种东西。字符串拼接出来的动态访问 eslint 拦不住，但 l0 测试进程里有运行时陷阱（`tools/l0-trap.mjs`）：模拟层源码真的调到墙钟 / 非种子随机，用例失败并指出文件。demo / 游戏逻辑层值导入 `@neg/core-api` 也红（只能 `import type { DemoDef }`；`design/constraints.ts` 是 Node 侧文件，不受此限）。
-20. **组件数据是 JSON 可往返的纯数据，写入时就校验**：`spawn / add / spawnFrom` 里出现 NaN / Infinity / 函数 / 类实例 / Map / Date / 循环引用 → 抛错并指出位置（曾静默进快照，restore 后失真）。可选键不写就不进哈希（写 `undefined` 也行：JSON 往返会去掉它）；`world.query` 最多 4 个组件（多了抛错，曾静默丢弃第 5 个）。
+20. **平台游戏四件套别自己造**（T9）：单向平台 = `Collider.oneWay: true`（从下面顶穿、落回站住；↓+跳 `ctrl.dropThrough()`）；移动平台 = `MovingPlatform` 组件（模板里要有默认值 —— `spawnFrom` 只合并模板里有的组件）+ `platformSystem()` 放场景第一个系统（pre 阶段），路径写绝对坐标，起跳时 `platformUnder(world, id)` 拿速度继承；触发区 = `Collider.sensor: true`（只发事件，`payload.sensor` 时别做碰撞响应）；视线 / 激光 / 落点 = `raycast / raycastAll(world, { x, y, dx, dy, maxDist }, mask)`（方向不必归一化，dist 按方向长度计）。
+21. **组件数据是 JSON 可往返的纯数据，写入时就校验**：`spawn / add / spawnFrom` 里出现 NaN / Infinity / 函数 / 类实例 / Map / Date / 循环引用 → 抛错并指出位置（曾静默进快照，restore 后失真）。可选键不写就不进哈希（写 `undefined` 也行：JSON 往返会去掉它）；`world.query` 最多 4 个组件（多了抛错，曾静默丢弃第 5 个）。
 
 ## 常见错误
 

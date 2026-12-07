@@ -1,6 +1,6 @@
 {
  "demo": "swarm-arena",
- "report": "swarm-arena-20261207-094936.simulate.json",
+ "report": "swarm-arena-20261207-122915.simulate.json",
  "maxTicks": 18000,
  "runsPerBot": 12,
  "pass": true,

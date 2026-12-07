@@ -1,6 +1,6 @@
 {
  "demo": "climb-peak",
- "report": "climb-peak-20261207-094925.simulate.json",
+ "report": "climb-peak-20261207-122904.simulate.json",
  "maxTicks": 3600,
  "runsPerBot": 5,
  "pass": true,
@@ -137,16 +137,16 @@
  ],
  "runs": {
   "runner": [
-   "1db0b4ca9dedcb5c",
-   "5d72bd4f57f3e1a1"
+   "de1681bb9766555d",
+   "650cd7eaae6202ec"
   ],
   "jumper": [
-   "7502177dc8d5d17c",
-   "7f1502b8dacef4b9"
+   "fcfebe51033db622",
+   "c11d473a91c76039"
   ],
   "idle": [
-   "32e7053e73e90b0d",
-   "865e61330560c89c"
+   "4f13d38e8d21ae5f",
+   "a28b2f837335cdfa"
   ]
  }
 }

@@ -24,3 +24,19 @@ post:
     Collider: { shape: circle, r: 12, layer: 4, mask: 2, static: true }
     Visual: { key: post, z: 1 }
     Tag: { value: post }
+gate:
+  components:
+    Position: { x: 0, y: 0 }
+    Collider: { shape: aabb, w: 40, h: 100, layer: 4, mask: 2, static: true, sensor: true }   # 传感器：只看见 ball，不发实体接触
+    Visual: { key: gate, z: 0, alpha: 0.3 }
+    Tag: { value: gate }
+laserDot:
+  components:
+    Position: { x: -100, y: -100 }
+    Visual: { key: laserDot, z: 4 }
+    Tag: { value: laserDot }
+laserHit:
+  components:
+    Position: { x: -100, y: -100 }
+    Visual: { key: laserHit, z: 5, alpha: 0 }
+    Tag: { value: laserHit }

@@ -1,6 +1,6 @@
 {
  "demo": "08-tilemap",
- "report": "08-tilemap-20261207-094901.simulate.json",
+ "report": "08-tilemap-20261207-122826.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,
@@ -42,12 +42,12 @@
  ],
  "runs": {
   "walker": [
-   "4f2cb99c15863152",
-   "4f2cb99c15863152"
+   "e53ce24caa0c0ccc",
+   "e53ce24caa0c0ccc"
   ],
   "idle": [
-   "feb5a96bf34f81e5",
-   "feb5a96bf34f81e5"
+   "dca3b338ae6be4e4",
+   "dca3b338ae6be4e4"
   ]
  }
 }

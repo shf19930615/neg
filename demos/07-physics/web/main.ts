@@ -15,9 +15,13 @@ const shell: Shell = mountDemo(demo, view, {
     ['landed this tick', String(world.blackboard.get('landedThisTick') ?? false)],
     ['px / py', `${world.blackboard.get('px')} / ${world.blackboard.get('py')}`],
     ['mirror grounded', String(world.blackboard.get('mirrorGrounded') ?? '-')],
+    ['drop left (s)', Number(world.blackboard.get('drop') ?? 0)],
+    ['riding / vy', `${world.blackboard.get('riding')} / ${world.blackboard.get('rideVy')}`],
+    ['mover dist', Number(world.blackboard.get('moverDist') ?? -1)],
+    ['zone begins', Number(world.blackboard.get('zoneBegins') ?? 0)],
     ['coins', Number(world.blackboard.get('coins') ?? 0)],
     ['topdown hit / x', `${world.blackboard.get('topdownHit')} / ${world.blackboard.get('topdownX')}`],
-    ['controls', '←→ move · Space/↑ jump (tap = short, hold = full) · 3 coins = over'],
+    ['controls', '←→ move · Space/↑ jump (tap = short, hold = full) · ↓+Space = drop through one-way · 3 coins = over'],
   ],
 })
 void shell

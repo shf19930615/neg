@@ -46,6 +46,10 @@ export interface SolidInfo {
   layer: number
   mask: number
   static: boolean
+  /** 单向平台（只从上方阻挡角色控制器） */
+  oneWay: boolean
+  /** 传感器：不阻挡，只发事件（querySolids 不返回，queryColliders 返回） */
+  sensor: boolean
 }
 
 export interface WorldStats {
@@ -329,17 +333,27 @@ export class World {
     }
   }
 
-  /** 与矩形相交的碰撞体（静态 + 动态），可按层掩码过滤。 */
+  /** 与矩形相交的实心体（静态 + 动态，不含传感器），可按层掩码过滤 —— 角色控制器 / raycast 用它。 */
   querySolids(rect: Rect, mask: number = ALL_LAYERS): SolidInfo[] {
+    return this.queryCollidersImpl(rect, mask, false)
+  }
+
+  /** 与矩形相交的全部碰撞体，含传感器（触发区 / 拾取范围这类「里面有什么」的查询）。 */
+  queryColliders(rect: Rect, mask: number = ALL_LAYERS): SolidInfo[] {
+    return this.queryCollidersImpl(rect, mask, true)
+  }
+
+  private queryCollidersImpl(rect: Rect, mask: number, withSensors: boolean): SolidInfo[] {
     const out: SolidInfo[] = []
     const push = (id: EntityId): void => {
       const pd = this.stores.get(Position.name)?.get(id) as PositionData | undefined
       const cd = this.stores.get(Collider.name)?.get(id) as ColliderData | undefined
       if (!pd || !cd || (mask & cd.layer) === 0) return
+      if (!withSensors && cd.sensor) return
       const hw = cd.shape === 'aabb' ? cd.w / 2 : cd.r
       const hh = cd.shape === 'aabb' ? cd.h / 2 : cd.r
       if (!rectsOverlap(rect, { x: pd.x - hw, y: pd.y - hh, w: hw * 2, h: hh * 2 })) return
-      out.push({ id, x: pd.x, y: pd.y, shape: cd.shape, w: cd.w, h: cd.h, r: cd.r, layer: cd.layer, mask: cd.mask, static: cd.static })
+      out.push({ id, x: pd.x, y: pd.y, shape: cd.shape, w: cd.w, h: cd.h, r: cd.r, layer: cd.layer, mask: cd.mask, static: cd.static, oneWay: cd.oneWay === true, sensor: cd.sensor === true })
     }
     for (const id of this.statics.query(rect)) push(id)
     // 动态体：线性扫描（数量小；B4 性能目标 10× 时再引入动态空间哈希）

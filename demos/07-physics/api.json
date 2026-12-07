@@ -3,8 +3,8 @@
   "modules": [
     "physics"
   ],
-  "total": 7,
-  "covered": 7,
+  "total": 13,
+  "covered": 13,
   "exports": [
     {
       "module": "physics",
@@ -62,7 +62,61 @@
     },
     {
       "module": "physics",
+      "name": "MovingPlatform",
+      "kind": "value",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "MovingPlatformData",
+      "kind": "type",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "PlatformInfo",
+      "kind": "type",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
       "name": "TopDownController2D",
+      "kind": "value",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "advancePlatforms",
+      "kind": "value",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "platformSystem",
+      "kind": "value",
+      "coveredIn": [
+        "07-physics"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "physics",
+      "name": "platformUnder",
       "kind": "value",
       "coveredIn": [
         "07-physics"

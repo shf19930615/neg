@@ -1,6 +1,6 @@
 {
  "demo": "sample-game",
- "report": "sample-game-20261207-094927.simulate.json",
+ "report": "sample-game-20261207-122906.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,
