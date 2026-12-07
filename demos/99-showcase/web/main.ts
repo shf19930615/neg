@@ -1,6 +1,6 @@
 import { Rng, TweenManager, makePlaceholder, setAudioBridge, synthAudio, type PixelBuffer } from '@neg/engine'
 import { FixedStepLoop } from '@neg/platform'
-import { mountDemo, type HudRow, type Shell } from '../../_shared/web/shell'
+import { mountDemo, type HudRow, type Shell } from '@neg/shell'
 import api from '../api.json'
 import { demo } from '../demo'
 import { view } from '../view'

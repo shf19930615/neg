@@ -1,0 +1,35 @@
+{
+  "name": "@neg/shell",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "neg 浏览器壳：canvas + 验收指南 + HUD + API 覆盖面板 + window.__neg 调试句柄 + yaml 热重载（demos / games / 仓库外项目共用；neg screenshot / stress / ship 依赖的页面契约只在这里实现）",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./style.css": "./src/style.css"
+  },
+  "files": [
+    "dist",
+    "src/style.css"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@neg/core-api": "workspace:*",
+    "@neg/engine": "workspace:*",
+    "@neg/platform": "workspace:*",
+    "@neg/render-pixi": "workspace:*"
+  },
+  "devDependencies": {
+    "tsup": "catalog:",
+    "typescript": "catalog:"
+  }
+}

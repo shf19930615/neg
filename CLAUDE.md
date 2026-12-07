@@ -22,7 +22,7 @@ neg 是一个 **AI-first 的 2D 游戏引擎**（无头、确定性、数据驱�
 13. **bot 必须确定性**：随机只用 `ctx.rng`；有记忆的 bot 实现 `reset()`。PartialInput 是合并语义：省略 = 保持，**给了 false / 0 就是指令**（松开 / 归零一定要显式给；跑 bot 的循环对任何提供了字段的输入都会 setInput）。
 14. **报告不污染**：测试写临时目录，不要往 `reports/` 写 fixture 产物（否则 `neg validate` 会读到错误的"最新报告"）。
 15. **资产是规格不是手工文件**：像素 / 音频资产由 `data/forge.yaml`（生成器 + 参数 + seed + 预算）经 `neg assets gen` 产出，`assets/` 里的 PNG / WAV 与 `manifest.json` 一起提交；预算 / 延续门禁不过一个文件都不写（`--force` 是人的决策）；改了生成器 / seed / raw 源文件必须 `gen` 并让 `neg assets check` 绿；探针 FAIL 不看图，全 ✓ 才 Read 联系表 / 波形图（`/asset`）。**人做资源走同一条管线**：交付物用 `neg assets import` 登记成 `generator: file`（必须 `--license`），不要手改 `assets/`；游戏代码只认 key，换资源零改动。
-16. **做游戏不改引擎**：`games/<name>` 是用引擎做的游戏（`pnpm new` 脚手架），逻辑层同样是 L0；做游戏时**不碰 packages/ 与 demos/**，每次"不得不改"或"别扭"**当场**记进该游戏的 FRICTION.md（不要留到最后写），README 在第一次可玩时就写 —— 引擎是否适合做游戏只由这些记录和 `docs/FITNESS.md` 的 T1–T7 证明，不由 demo 数量证明。
+16. **做游戏不改引擎**：`games/<name>` 是用引擎做的游戏（`pnpm new` 脚手架），仓库外也能做（`neg init <dir> "<标题>"`：同一套模板 + 自己的 package.json / vite / tsconfig / eslint，引擎包用 pnpm `link:` 指回本仓库，`pnpm check` 一条龙）；逻辑层同样是 L0（仓库外靠脚手架带出的 tsconfig + `@neg/tools/lint` 同一份规则）；做游戏时**不碰 packages/ 与 demos/**，每次"不得不改"或"别扭"**当场**记进该游戏的 FRICTION.md（不要留到最后写），README 在第一次可玩时就写 —— 引擎是否适合做游戏只由这些记录和 `docs/FITNESS.md` 的 T1–T7 证明，不由 demo 数量证明。
 
 ## 仓库地图
 
@@ -35,14 +35,15 @@ CLAUDE.md              本文件
 packages/engine        L0 @neg/engine：src/<module>/（core input world probe … assets 含 PNG 编解码与锻造）零依赖
 packages/render-pixi   L1 Renderer 接口的 PixiJS v7 实现
 packages/platform      L3 Platform 接口、WebPlatform、FixedStepLoop、startGame
+packages/shell         L3.5 @neg/shell 浏览器壳：mountDemo / mountGame（canvas + 验收指南 + HUD + API 面板 + window.__neg + 热重载）+ style.css；demos / games / 仓库外项目同一份
 packages/content       L2 YAML → zod → 数据表；negContent vite 插件（热重载）
 packages/core-api      L4 操作层：loadProject(tsx) / runHeadless / replay / bots / probes / simulate / constraints / coverage / assets（generateAssets / checkAssets）
-packages/tools         L4 neg CLI、MCP server（neg_* 工具）、截图(Playwright)、visual-diff(pixelmatch)、dev server
-demos/                 @neg/demos：vite 多页；每个模块一个 demo；_shared/ 壳与工具
-games/                 @neg/games：用引擎做的游戏（pnpm new 脚手架；games/_shared 复用 demos 的壳 + 闸门测试）；docs/FITNESS.md 适合度记录
+packages/tools         L4 neg CLI、MCP server（neg_* 工具）、截图(Playwright)、visual-diff(pixelmatch)、dev server；lint/neg-eslint.mjs 分层规则本体（仓库外项目经 @neg/tools/lint 用同一份）
+demos/                 @neg/demos：vite 多页；每个模块一个 demo；_shared/ 工具（壳在 @neg/shell）
+games/                 @neg/games：用引擎做的游戏（pnpm new 脚手架；games/_shared 是 @neg/shell 的别名 + 闸门测试）；docs/FITNESS.md 适合度记录
 tools/verify-layering.mjs   分层反证（内存虚拟探针 + ESLint lintText）
 tools/gen-demo.mjs          新建 demo 脚手架
-tools/gen-game.mjs          新建游戏脚手架（pnpm new）
+tools/gen-game.mjs          新建游戏脚手架：pnpm new（仓库内 games/<name>）与 neg init（仓库外独立项目）同一套模板
 tools/l0-trap.mjs          L0 运行时陷阱：vitest 的 l0 工程（engine / content / core-api / demo / 游戏的测试）里，模拟层源码调到墙钟 / 非种子随机即失败
 <project>/design/validate.json   提交的平衡裁决（neg validate --write-gate）：每条规则当时的实际值 + 约束指纹 + 数值指纹 + 前 2 局哈希，vitest 对账
 demos/15-assets/assets/      锻造落盘的 PNG / WAV + manifest.json（neg assets gen 产出，提交）
@@ -52,7 +53,7 @@ demos/15-assets/raw/         人 / 生图模型交付的源文件（generator: f
 reports/               reports/baseline/ 提交；shots/ diff/ *.simulate.* 本地产物
 ```
 
-分层依赖只能向下：engine ← content/platform ← core-api ← tools；render-pixi 依赖 engine + platform 接口；demos 依赖全部（逻辑层只能 type-import 表现层）。
+分层依赖只能向下：engine ← content/platform ← core-api ← tools；render-pixi 依赖 engine + platform；shell 依赖 platform + render-pixi（core-api 只 import type）；demos 依赖全部（逻辑层只能 type-import 表现层 / 壳）。
 
 ## 命令
 
@@ -77,6 +78,8 @@ corepack pnpm neg ship --all                               # T5：生产构建 +
 corepack pnpm new my-game "我的游戏"                      # 脚手架 games/my-game（不改任何共享文件）
 corepack pnpm neg probe --game my-game                     # --game <id>：单个游戏；--games 须与 --all 连用（全部游戏）。simulate / validate / screenshot / stress / ship 同
 corepack pnpm neg dev --games                              # http://127.0.0.1:5174/my-game/
+corepack pnpm neg init ../my-game "我的游戏"                 # 仓库外的独立项目（自己的 package.json / vite / tsconfig；之后在 <dir> 里 pnpm install → pnpm validate → pnpm check）
+corepack pnpm neg --project <dir> probe|simulate|validate|screenshot|stress|ship|dev   # --project <dir>：任意项目目录（仓库内 demo / 游戏目录按多页项目处理；仓库外用目录自己的 vite.config.ts，报告落 <dir>/reports）
 corepack pnpm neg assets import raw/hero.png --as hero --demo 15-assets --license <作者 / 来源 / 许可>   # 登记人做资源（改 forge.yaml，之后 gen）
 corepack pnpm neg dev               # vite dev server（data/*.yaml 热重载）
 corepack pnpm verify:layering       # 分层反证
@@ -93,7 +96,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **加 demo**：`node tools/gen-demo.mjs NN-name "标题" <m>`（脚手架含 constraints 占位 / simulate / guide）；**demo.ts 必须导出 `components = [...]`**（工具层创建 World 时显式注册）；**`guide` 必写**（页面上的「应看到 / 试一试」—— 看页面的人据此判断显示与功能是否正常；功能验收用面板上的「运行 N 个 probe」一键跑）；在 `_shared/demos.ts` 与 `_shared/schemas.ts` 各登记一行（gen-demo 已做）。
 - **加 / 改数值**：只改 `data/*.yaml`；改完跑 `neg probe` + `neg simulate` + `neg validate`。大块结构化数据（关卡 JSON）也放 `data/` 下，并在 `content.ts` 的 `schemas` 里登记（如 `'levels/peak01': Level`）→ 编译期校验 + 热重载；公开键很多时在 `demo.simulate.metrics` 写报告列的白名单。
 - **加资产**：`data/forge.yaml` 加一条（内置生成器或 `forge.ts` 里写一个）→ `neg assets gen` → issues 全 ✓ → Read 联系表 / 波形图 → 浏览器 fetch + `decodePng / decodeWav` 接入（WAV 样本用 `WebAudio.load(key, samples, sampleRate)`）→ `assets/` 一起提交 → `neg assets check`。
-- **加游戏**：`pnpm new <name> "<标题>"`（games/<name>：脚手架自带 guide / probes / bots / constraints / forge / FRICTION.md；加游戏不改任何共享文件 —— 入口 / schema / 测试 / hub 按目录自动发现）→ 按工作流做 → 门禁同 demo（probe / simulate / validate / screenshot / stress / ship）。
+- **加游戏**：`pnpm new <name> "<标题>"`（games/<name>：脚手架自带 guide / probes / bots / constraints / forge / FRICTION.md；加游戏不改任何共享文件 —— 入口 / schema / 测试 / hub 按目录自动发现）→ 按工作流做 → 门禁同 demo（probe / simulate / validate / screenshot / stress / ship）。**仓库外**：`neg init <dir> "<标题>"` 生成同样的游戏 + 独立的 package.json（依赖钉成引擎正在用的版本、`link:` 指回仓库）/ vite.config.ts（fs.allow 放行引擎目录）/ tsconfig ×3 / vitest / eslint（规则来自 `@neg/tools/lint`）/ 闸门对账测试；端到端测试 `packages/tools/test/external.test.ts` 每次 `pnpm check` 都在临时目录里真跑一遍。
 - **换人做资源**：`neg assets brief` 出合同 → `neg assets import <file> --as <key> --license <许可>`（复制到 `raw/`、改 forge.yaml、保留旧 budget / keepFrames）→ `neg assets gen` → `neg assets check` → 更新 visual-diff 基线。无头场景 file 资产进 `skipped`：demo 用占位符顶上，页面从 `assets/` 换入。
 - **改引擎**：必须有对应单元测试；任何会让既有哈希失效的改动要同步更新 demo 测试期望并说明原因。
 - **CLI 与 MCP 共用 core-api**，不要让两边行为分叉；MCP 的 stdout 是传输通道，日志只能写 stderr。
@@ -109,6 +112,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 
 ## 当前状态
 
+- **T8 ✓ 仓库外可用**：壳从 `demos/_shared/web` 挪进 `@neg/shell` 包（页面契约 `<canvas id="game">` + `window.__neg` 只实现一次；样式 `@neg/shell/style.css`）；`neg init <dir>` 外部脚手架 + `--project <dir>` 贯通 screenshot / visual-diff / stress / ship / dev（`ProjectRef`：vite 根 / 页面 / 报告目录三个坐标）；eslint 规则本体抽到 `packages/tools/lint/neg-eslint.mjs`（仓库与外部项目同一份）；端到端测试：init → pnpm install → typecheck / lint（含反证）→ validate / test（含闸门反证）→ probe / screenshot / ship（含无头哈希对账）
 - **B11 ✓ 适合度门禁**：`neg stress`（T4：**每帧成本** `Game.work()` + 软件光栅化是门禁；帧节奏先量环境基线；GC 后 soak；demo.stress 标准参数）、`neg ship`（T5：生产构建 + 首屏字节 + 构建产物冒烟 + 真机清单）、`games/` 包 + `pnpm new` 脚手架 + games 闸门、CLI `--game/--games`；压力测试抓到并修掉 Graphics 圆 / 粒子 / 瓦片重建几何体、文字重建视图、vite 多页构建漏入口
 - **T3 ✓ 三游戏适合度测试**（`docs/FITNESS.md`）：lights-out / swarm-arena / climb-peak 在无先验上下文的会话里做出，做游戏期间引擎改动 0 次、摩擦 47 条记进各自 FRICTION.md；据此修进引擎 / 工具 17 处（restore 别名、快速点击丢 tap、热重载串台、精灵 w/h、`-0` 哈希、控制器 `state/restore`、`uiSystem` 数据 root、probe `inputs` 函数、首帧前纹理钩子、壳 `settle`、瓦片 / 文字视图复用、stress 看成本…），其余 18 个排进待办（悬停鼠标、瓦片贴图、`Visual.tint/alpha`…，见 FITNESS §3）
 - **T6 ✓ 摩擦清零**：待办里的引擎缺口全部补上 —— `InputState.mouse`（悬停位置）、`Visual.tint / alpha`、同类型规格间复用显示对象（`PixiRenderer.rebuilds` 是观测点）、`TileLayer` 贴图（`tileset.image`）、3×5 像素字模 + `bitmapText` 视图、`Emitter.config`、`TweenManager.snapshot / restore`、`demo.simulate.metrics` 白名单、`ShellOptions.onFrame`、`negContent` 接管有 schema 的 JSON、forge 图片 / 音效分命名空间。**表现别再凑**：受击 / 无敌 / 淡出用 tint / alpha，震屏放 `onFrame`，卷轴地形用一个 `TileLayer` 实体，报告列用白名单（/build 15–18）

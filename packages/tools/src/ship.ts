@@ -3,13 +3,15 @@ import { join, relative, resolve } from 'node:path'
 import { build, preview, type PreviewServer } from 'vite'
 import { defaultSceneKey, getScene, loadProject, runHeadless } from '@neg/core-api'
 import { launchChromium } from './screenshot'
+import { repoProjectRoot, type ProjectKind, type ProjectRef } from './project'
 
 /**
  * 发布门禁（T5）：生产构建（vite build）→ 每个入口的首屏字节预算 → 真实 Chromium 加载构建产物（0 JS 错误 / 0 加载失败）
  * → 打印真机清单（触屏 / 音频解锁 / 存档 / 横竖屏 / 60 fps：这些只能在真机上由人确认，诚实地说工具证不了）。
  */
 
-export type ShipProject = 'demos' | 'games'
+/** 用 ProjectKind（含仓库外项目 'external'） */
+export type ShipProject = ProjectKind
 
 export interface ShipEntry {
   id: string
@@ -34,7 +36,10 @@ export interface ShipSmoke {
 
 export interface ShipOptions {
   root: string
-  project?: ShipProject
+  /** 哪个多页项目（默认 demos）。给了 ref 时忽略 */
+  project?: ProjectKind
+  /** 项目坐标（仓库外的项目 / 任意目录）；不给 = 仓库内 <root>/<project>（整个多页项目） */
+  ref?: ProjectRef
   /** 只报告 / 冒烟这些入口（构建仍是整个项目） */
   only?: string[]
   outDir?: string
@@ -46,7 +51,7 @@ export interface ShipOptions {
 
 export interface ShipResult {
   ok: boolean
-  project: ShipProject
+  project: ProjectKind
   outDir: string
   totalMb: number
   entries: ShipEntry[]
@@ -120,26 +125,30 @@ export function firstScreenSizes(htmlFile: string): { htmlKb: number; jsKb: numb
 }
 
 export async function runShip(opts: ShipOptions): Promise<ShipResult> {
-  const project = opts.project ?? 'demos'
-  const projectDir = join(opts.root, project)
+  const kind = opts.project === 'games' ? 'games' : 'demos'
+  const ref = opts.ref ?? repoProjectRoot(opts.root, kind)
+  const project = ref.kind
+  const projectDir = ref.viteRoot
   const configFile = join(projectDir, 'vite.config.ts')
   if (!existsSync(configFile)) throw new Error(`vite config not found: ${configFile}`)
-  const outDir = resolve(opts.outDir ?? join(opts.root, 'reports', 'ship', project))
+  // 多页项目 = 一个 root 下很多入口（outDir/<id>/index.html）；仓库外项目 = 一个入口（outDir/index.html）
+  const multi = ref.kind !== 'external'
+  const outDir = resolve(opts.outDir ?? join(ref.reportsDir, 'ship', multi ? project : ref.id))
   const maxKb = opts.maxKb ?? 1500
   if (!opts.skipBuild) {
     await build({ configFile, root: projectDir, logLevel: 'silent', build: { outDir, emptyOutDir: true } })
   }
   const all = walk(outDir)
   const totalMb = Math.round((all.reduce((s, f) => s + statSync(f).size, 0) / (1024 * 1024)) * 100) / 100
-  // 入口 = outDir/<id>/index.html（hub index.html 不算）；relative 在 Windows 下是反斜杠
+  // 入口 = outDir/<id>/index.html（多页项目的 hub index.html 不算；仓库外项目只有 outDir/index.html）；relative 在 Windows 下是反斜杠
   const entryIds = (f: string): string[] => relative(outDir, f).split(/[\\/]/)
   const entries: ShipEntry[] = all
     .filter((f) => {
       const parts = entryIds(f)
-      return parts.length === 2 && parts[1] === 'index.html'
+      return multi ? parts.length === 2 && parts[1] === 'index.html' : parts.length === 1 && parts[0] === 'index.html'
     })
     .map((f) => {
-      const id = relative(outDir, f).split(/[\\/]/)[0]!
+      const id = multi ? relative(outDir, f).split(/[\\/]/)[0]! : ref.id
       const s = firstScreenSizes(f)
       return { id, firstScreenKb: Math.round((s.htmlKb + s.jsKb + s.cssKb) * 10) / 10, ...s }
     })
@@ -164,7 +173,7 @@ export async function runShip(opts: ShipOptions): Promise<ShipResult> {
         page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) errors.push(`${r.status()} ${r.url()}`) })
         let hash = ''
         try {
-          await page.goto(`${base}${e.id}/index.html?deterministic=1&seed=0`, { waitUntil: 'load', timeout: 30_000 })
+          await page.goto(`${base}${multi ? `${e.id}/` : ''}index.html?deterministic=1&seed=0`, { waitUntil: 'load', timeout: 30_000 })
           await page.waitForFunction(() => (window as unknown as { __neg?: { isReady: boolean } }).__neg?.isReady === true, null, { timeout: 30_000 })
           hash = await page.evaluate(() => (window as unknown as { __neg: { stepTo(t: number): { hash: string } } }).__neg.stepTo(30).hash)
         } catch (err) {
@@ -174,9 +183,10 @@ export async function runShip(opts: ShipOptions): Promise<ShipResult> {
         const ok = errors.length === 0 && hash.length > 0
         if (!ok) problems.push(`${e.id}: 构建产物冒烟失败（${errors.join('；') || 'no hash'}）`)
         let headlessHash: string | null = null
-        if (project === 'demos') {
+        if (multi ? project === 'demos' : true) {
           try {
-            const p = await loadProject(join(opts.root, 'demos', e.id))
+            // 多页项目按入口 id 找目录；仓库外项目就是项目目录本身
+            const p = await loadProject(multi ? join(ref.viteRoot, e.id) : ref.dir)
             const key = defaultSceneKey(p)
             // 与壳一致：deterministic 模式下页面跑的是 demo.screenshot.bot
             const botKey = p.demo?.screenshot?.bot ?? null

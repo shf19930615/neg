@@ -15,6 +15,7 @@
     "@neg/engine": "workspace:*",
     "@neg/platform": "workspace:*",
     "@neg/render-pixi": "workspace:*",
+    "@neg/shell": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

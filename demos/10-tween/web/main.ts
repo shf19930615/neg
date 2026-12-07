@@ -1,4 +1,4 @@
-import { mountDemo, type HudRow, type Shell } from '../../_shared/web/shell'
+import { mountDemo, type HudRow, type Shell } from '@neg/shell'
 import api from '../api.json'
 import { demo } from '../demo'
 import { view } from '../view'

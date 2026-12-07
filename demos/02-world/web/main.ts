@@ -1,5 +1,5 @@
 import { Position, Tag } from '@neg/engine'
-import { mountDemo, type HudRow, type Shell } from '../../_shared/web/shell'
+import { mountDemo, type HudRow, type Shell } from '@neg/shell'
 import { findTagged, round3 } from '../../_shared/kit'
 import api from '../api.json'
 import { demo, tuning } from '../demo'

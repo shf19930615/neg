@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "neg L4 工具层：neg CLI、MCP server（Claude Code 原生驾驭引擎）、截图（Playwright）、视觉回归（pixelmatch）、dev server",
+  "description": "neg L4 工具层：neg CLI、MCP server（Claude Code 原生驾驭引擎）、截图（Playwright）、视觉回归（pixelmatch）、dev server、分层 lint 规则本体（./lint，仓库外项目用）",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
@@ -16,10 +16,12 @@
       "default": "./dist/index.js"
     },
     "./cli": "./dist/cli.js",
-    "./mcp": "./dist/mcp.js"
+    "./mcp": "./dist/mcp.js",
+    "./lint": "./lint/neg-eslint.mjs"
   },
   "files": [
-    "dist"
+    "dist",
+    "lint"
   ],
   "scripts": {
     "build": "tsup",

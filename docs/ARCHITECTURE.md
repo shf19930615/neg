@@ -17,16 +17,17 @@
 ## 2. 分层与强制
 
 ```
-demos/<id>/            L0 逻辑（demo/bots/probes/view/content/test）+ web/*.ts（DOM）
-packages/tools         L4  neg CLI · MCP server · screenshot(Playwright) · visual-diff(pixelmatch) · dev
+demos/<id>/            L0 逻辑（demo/bots/probes/view/content/test）+ web/*.ts（DOM）；games/<name>/ 与仓库外项目（neg init）同一条线
+packages/tools         L4  neg CLI · MCP server · screenshot(Playwright) · visual-diff(pixelmatch) · dev · lint/neg-eslint.mjs（规则本体，仓库外共用）
 packages/core-api      L4  loadProject(tsx) · runHeadless · replay · bots · probes · simulate · constraints · coverage
 packages/platform      L3  Platform 接口 · WebPlatform · FixedStepLoop · startGame
+packages/shell         L3.5 浏览器壳 @neg/shell：mountDemo / mountGame（canvas + 验收指南 + HUD + API 面板 + window.__neg + 热重载）+ style.css
 packages/content       L2  YAML → zod → 数据表 · negContent vite 插件（热重载）
 packages/render-pixi   L1  Renderer 接口的 PixiJS v7 实现（形状/精灵/文字；插值；屏幕空间层）
 packages/engine        L0  零依赖：core · input · world · probe ·（后续 collision physics tilemap camera tween animation particles render audio assets）
 ```
 
-依赖只能向下。**三道防线**（`pnpm verify:layering` 81 项反证，每一类违规都必须"失败得正确"）。**诚实边界：防顺手，不防蓄意绕过** —— 前两道认的是写法（字面拼写 + 已知的间接写法），字符串拼接出来的动态访问只能靠第 3.5 层（测试进程里的运行时陷阱）与 review：
+依赖只能向下。**三道防线**（`pnpm verify:layering` 84 项反证，每一类违规都必须"失败得正确"）。**诚实边界：防顺手，不防蓄意绕过** —— 前两道认的是写法（字面拼写 + 已知的间接写法），字符串拼接出来的动态访问只能靠第 3.5 层（测试进程里的运行时陷阱）与 review：
 
 1. **tsconfig**：L0 工程 `lib: [ES2022]`（无 dom）、`types: []`、独立 `tsconfig.test.json`（测试不能用同一个 project —— `@types/node` 会泄漏进 src，这条是反证跑出来的）。效果：`document/window/fetch/console/process/Buffer/setTimeout/performance/node:fs/@neg/platform` 在 L0 全是"不存在的名字"。
 2. **eslint**：`no-restricted-properties`（`Math.random/Date.now/performance.now`，tsconfig 挡不住）+ `no-restricted-globals`（DOM/定时器；L0 另禁 `globalThis/eval/Function/Promise/Reflect/Proxy`）+ `no-restricted-syntax`（模拟层禁任何 `.random/.now/.getTime`、`new Date()`、`async/await`、动态 `import()`）+ `no-eval/no-new-func` + `no-restricted-imports`（engine 禁一切 `@neg/*`；逻辑层禁表现层**值**导入；demo / 游戏逻辑层另禁值导入 `@neg/core-api`，`allowTypeImports`）。表现层/平台层可用 DOM 但仍禁字面的非确定性 —— 合法破例必须 `eslint-disable-next-line` 并写理由。间接写法这一层是外部评审补的：此前 `globalThis.Math.random()`、`const M = Math; M.random()`、`new Date().getTime()`、`(0, Date).now()`、`eval`、`async` 在 eslint 与 tsc 双双放行，而文档写着"不依赖纪律"。
@@ -57,7 +58,7 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 ## 6. demo × 覆盖率主线
 
 - `demos/<NN-name>/demo.ts` 导出 `DemoDef { id, title, modules, includes?, scene, view, bots, probes, constraints?, screenshot }`。
-- 一个 demo 既是**浏览器页**（`_shared/web/shell.ts`：WebPlatform + PixiRenderer + startGame + HUD + "API 覆盖"面板 + `window.__neg` 调试句柄），也是**无头场景**（`neg probe` / `neg run` / `neg inspect` / `neg simulate`），还有**截图基线**（`neg visual-diff`）。
+- 一个 demo 既是**浏览器页**（`@neg/shell` 的 `mountDemo`：WebPlatform + PixiRenderer + startGame + HUD + "API 覆盖"面板 + `window.__neg` 调试句柄 —— demos / games / 仓库外项目同一份，`neg screenshot / stress / ship` 依赖的页面契约只在这里实现），也是**无头场景**（`neg probe` / `neg run` / `neg inspect` / `neg simulate`），还有**截图基线**（`neg visual-diff`）。
 - **覆盖率强制**（`@neg/core-api/coverage.ts`）：TS 编译器 API 枚举每个 barrel 的导出（展开 `export *`，区分 value/type）→ 扫描 demo 全部源码的标识符（类型位置的引用也算；属性访问只认 `import * as M from '@neg/...'`）→ 任一导出未被触及即 `ok=false`、退出码 1。同一份数据写进 `demos/<id>/api.json` 供页面面板使用，`demos/_shared/coverage.test.ts` 让它成为 vitest 闸门。
 - 没被 demo 认领的模块必须出现在 `demos/coverage.ignore.json`（带 `reason` + `until`，过期即失败）。**没有 demo 的模块不允许合入。**
 - probe（`@neg/engine/probe`）：`defineProbe({ id, ticks, inputs, setup, expect })`，脚本化输入（key/pointer 按 tick；方向键同时驱动轴，与平台键盘映射一致），`AssertTools`（eq/near/gt/between/hashEquals/noErrors/eventCount/collisionPairCount）。`runProbeTwice` 是确定性回归。
@@ -75,6 +76,7 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 - **人做资源的入口（B10）**：`generator: file` 的资产从 `raw/` 读源文件（`loadFile`），经抠底色 / 裁留白 / 缩放 / 减色（音频：重采样 / 掐静音 / 淡入淡出 / 归一）后走**同一条**探针 / 预算 / 清单 / 目检管线，另需 `license`（gen / check 的发布门禁）；`neg assets import` 把交付文件登记进 `raw/` + `forge.yaml`，`neg assets brief` 给人写交付合同。游戏代码只认 key：原型期生成 → 后期换人做资源，代码零改动。无头场景没有文件系统 → file 资产进 `skipped`（页面用占位符，再从 `assets/` 换入真文件）。
 - **设计约束**：`defineConstraints(name, c => c('ticks_p50', {bot}).between(a,b))` → `neg validate` 逐条 pass/fail，并标记不可证伪规则（阈值超出 `maxTicks`）。**裁决是要提交的文件**：`neg validate --write-gate` 写 `design/validate.json`（每条规则当时的实际值 + 约束指纹 + 数值指纹 + 每个 bot 前 2 局的终局哈希），vitest 断言它是 pass 且与"现在"一致 —— 改区间 / 改 note / 改 yaml / 改逻辑都要重跑 simulate + validate，区间的改动连同当时的实际值一起进 git 历史（此前通过与否只写进被 gitignore 的 reports/，测试从不看）。
 - **报告**：`reports/<demo>-<stamp>.simulate.{json,md}` / `.validate.md`；`latestReport` 按前缀取最新；测试必须用临时 root（硬规则 14）。
+- **仓库外项目（T8）**：`neg init <dir> "<标题>"` 用 `pnpm new` 同一套模板生成一个独立 pnpm 项目：`package.json`（引擎包 `link:` 指回仓库、其余依赖钉成引擎正在用的版本、`neg` bin 来自 `@neg/tools`、`pnpm check` 一条龙）、`vite.config.ts`（单页；`server.fs.allow` 放行引擎目录 —— 链接的包真实路径在项目之外）、tsconfig ×3（与仓库同一份 base）、`vitest.config.ts`（`@neg/*` external）、`eslint.config.js`（规则本体 `@neg/tools/lint`，与仓库的 `eslint.config.js` 同一份）、闸门对账测试。CLI 侧一切项目都归一到 `ProjectRef`（`packages/tools/src/project.ts`：vite 根 / 页面 / 报告目录）—— `--project <dir>` 贯通 screenshot / visual-diff / stress / ship / dev / simulate / validate；仓库内 `demos|games/<id>` 目录按多页项目处理，其他目录按外部项目（vite 根 = 目录本身、页面 `index.html`、报告落 `<dir>/reports`）。端到端测试 `packages/tools/test/external.test.ts` 每次都在临时目录里真跑：init → install → typecheck / lint（含 DOM / 墙钟反证）→ validate / test（含放宽区间即红）→ probe / screenshot / ship（含无头哈希对账）。
 
 ## 8. 路线图（批次即闸门）
 
@@ -91,6 +93,7 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | **B11 ✓** | 适合度门禁：`FrameTimes` / `Game.perf`（帧节奏）/ `Game.work`（每帧成本）/ `Platform.now` / `PixiRenderer.nodeCount`、`demo.stress` 负载倍率（13-render ×8 ≈ 950 精灵、06-collision ×20、12-particles ×10）、`neg stress`（成本 + 环境基线 + CDP 强制 GC 的 soak；`stressProblems` 纯函数可单测）、`neg ship`（vite build + 首屏字节 + 构建产物冒烟 + 真机清单）、`games/` 包 + `pnpm new` 脚手架 + games 闸门测试、CLI `--game/--games`、MCP `neg_stress/neg_ship`。压力测试抓到并修掉：每个圆一个 Graphics 几何体（→ 共享纹理精灵）、粒子每帧重建几何体（→ 精灵池）、瓦片层每帧重画 Graphics（→ 精灵池）、文字一变就销毁重建 PIXI.Text（→ 原地改 text）、vite 多页构建漏了 rollupOptions.input（生产产物只有 hub） |
 | **T3 ✓** | 三游戏适合度测试（`docs/FITNESS.md`）：lights-out（解谜）/ swarm-arena（竞技场射击）/ climb-peak（平台跳跃）各在一个无先验上下文的会话里按工作流做出，**做游戏期间引擎源码改动 0 次**，别扭全部记进各自 FRICTION.md（14 + 19 + 14 条）。按记录修进引擎：restore 别名、快速点击丢 tap、热重载串台、精灵 w/h 被忽略、`-0` 哈希、控制器回填（`CharacterController2D.state/restore`）、`uiSystem((world) => root)`、probe `inputs` 函数、`ShellOptions.settle`、stress 看成本不看节奏 |
 | **T6 ✓** | 摩擦清零（按三个游戏的 FRICTION）：输入层 `InputState.mouse`（悬停位置，L0）；`Visual.tint / alpha`（逐实体着色 / 透明度）；视图复用（切 `Visual.key` 换纹理、矩形原地重画、`PixiRenderer.rebuilds` 观测点）；`TileLayer` 贴图（`tileset.image` → 子纹理；climb-peak 从 ~670 个精灵实体换回 1 个实体）；3×5 像素字模 + `bitmapText` 视图（不依赖系统字体）；`Emitter.config` 逐字段覆盖预设；`TweenManager.snapshot / restore`；`simulate.metrics` 白名单（swarm-arena 180+ 列 → 56）；`ShellOptions.onFrame`；`negContent` 接管有 schema 的 JSON；forge 的图片 / 音效分命名空间；games 闸门的 guide 走 `loadProject` |
+| **T8 ✓** | 仓库外可用：壳进 `@neg/shell` 包（页面契约单实现；样式从包引）；`neg init` 外部脚手架（独立 package.json / vite / tsconfig / vitest / eslint，纪律随脚手架带出去，依赖钉版本 + `link:`）；`ProjectRef` 把浏览器侧命令（screenshot / visual-diff / stress / ship / dev）与报告路径统一到任意目录（`--project <dir>`）；eslint 规则本体抽成 `packages/tools/lint/neg-eslint.mjs`（仓库 + 外部同一份，反证 81 → 84）；端到端测试 external.test.ts。踩到的坑：pnpm 12 对被忽略的构建脚本直接报错（外部项目要 `pnpm-workspace.yaml` 的 `allowBuilds`）、两份 vite 类型（项目的与 `@neg/content` 解析到的引擎那份）在 TS 看来是两个声明（显式转一次）、离线 install 依赖 registry 元数据缓存（先离线再在线）、tsc / eslint 的报错在 stdout（反证要拼 stdout） |
 | **R1 ✓ 外部评审修复** | 一次独立评审（另一个 AI）指出的问题逐条核实后修：分层防线补间接写法（eslint 13 个新反证 + L0 测试的运行时陷阱 `tools/l0-trap.mjs`，vitest 拆成 l0 / platform / web 三个 project）与 demo 层值导入 `@neg/core-api` 的禁令；平衡闭环成为闸门（`design/validate.json` + 指纹 + 前 2 局哈希对账，21 个项目的裁决已提交）；`PixiRenderer.resize()` 同步视口尺寸；PNG 解码的尺寸与 inflate 输出上限；`queryRaw` 超过 4 个组件报错；组件写入时校验 JSON 可往返；`NEG_STRICT_GATES=1` 下缺依赖的测试套件失败而不是跳过；文档漂移 |
 | **B10 ✓** | 人做资源的入口：`generator: file` + `ForgeOptions.loadFile`（无头跳过）、像素整理 scalePixels / quantizePalette / keyColor / trimPixels、音频 trimSilence / fadeEdges、清单来源（source / src / author / license / labels）；core-api `importAsset`（raw/ + forge.yaml 保留注释）/ `writeAssetBrief`、license 政策；CLI `neg assets import|brief`；15-assets 的 bg 改为外部文件资产 |
 | **B9 ✓** | 资产锻造：L0 PNG 编解码（零依赖 deflate / inflate、逐行滤波）、图像探针 / 预算 / 联系表 / 延续比对、波形图、音序合成（滑频 / 频率吸附无缝循环 / 混音 / 归一 / 低通 / 重采样）、WAV 解码、ForgeSpec → runForge / 清单 / diff；core-api `generateAssets / checkAssets`、`loadProject` 读 forge.ts；CLI `neg assets`、MCP `neg_assets`；`/asset` 技能。顺手修掉：bot 的松开被 isEmptyInput 吞掉、WebAudio 不重采样（快 2.18 倍） | `15-assets`（重做） |

@@ -159,7 +159,7 @@ export const constraints = defineConstraints('${id}', (c) => {
 `)
 
 write('web/main.ts', `
-import { mountDemo, type Shell } from '../_shared/web/shell'
+import { mountDemo, type Shell } from '@neg/shell'
 import api from '../api.json'
 import { demo } from '../demo'
 import { view } from '../view'

@@ -3,8 +3,9 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { chromium, type Browser } from 'playwright'
 import { PNG } from 'pngjs'
-import { demoUrl, startDevServer, type DevServer } from './dev'
+import { pageUrl, startDevServer, type DevServer } from './dev'
 import { shotName } from './visual-diff'
+import { inRepoProject, type ProjectKind, type ProjectRef } from './project'
 
 /**
  * 确定性截图 + 页面健康检查：vite dev + Playwright Chromium 打开 ?deterministic=1 的 demo 页 → window.__neg.stepTo(tick) → 截 #game。
@@ -26,10 +27,12 @@ export interface ScreenshotBudget {
 }
 
 export interface ScreenshotOptions {
-  /** 哪个多页项目（默认 demos；games = 用引擎做的游戏） */
-  project?: 'demos' | 'games'
+  /** 哪个多页项目（默认 demos；games = 用引擎做的游戏）。给了 ref 时忽略 */
+  project?: ProjectKind
   root: string
   demo: string
+  /** 项目坐标（仓库外的项目 / 任意目录）；不给 = 仓库内 <root>/<project>/<demo> */
+  ref?: ProjectRef
   tick: number
   bot?: string | null
   seed?: number
@@ -98,8 +101,9 @@ export async function launchChromium(extraArgs: string[] = []): Promise<Browser>
   return chromium.launch({ headless: true, args: [...SWIFTSHADER_ARGS, ...extraArgs], ...(exe ? { executablePath: exe } : {}) })
 }
 
-export function defaultShotPath(root: string, name: string): string {
-  return join(root, 'reports', 'shots', `${name}.png`)
+/** 截图落点：<reportsDir>/shots/<name>.png */
+export function defaultShotPath(reportsDir: string, name: string): string {
+  return join(reportsDir, 'shots', `${name}.png`)
 }
 
 /** PNG 像素统计：不同颜色数 + 墨水比（背景 = 出现最多的颜色） */
@@ -120,12 +124,12 @@ export function imageStats(pngBytes: Buffer): ImageStats {
 type NegHandle = { isReady?: boolean; stepTo(t: number): { tick: number; hash: string }; stats?: () => RenderStatsLike }
 
 export async function takeScreenshot(opts: ScreenshotOptions): Promise<ScreenshotResult> {
-  const demosDir = join(opts.root, opts.project ?? 'demos')
+  const ref = opts.ref ?? inRepoProject(opts.root, opts.project === 'games' ? 'games' : 'demos', opts.demo)
   let dev: DevServer | null = null
   let browser: Browser | null = null
   const jsErrors: string[] = []
   try {
-    dev = await startDevServer(demosDir, { logLevel: 'silent' })
+    dev = await startDevServer(ref.viteRoot, { logLevel: 'silent' })
     browser = await launchChromium()
     const page = await browser.newPage({ viewport: { width: opts.width ?? 800, height: opts.height ?? 600 }, deviceScaleFactor: 1 })
     page.on('pageerror', (e) => jsErrors.push(`pageerror: ${e.message}`))
@@ -136,7 +140,7 @@ export async function takeScreenshot(opts: ScreenshotOptions): Promise<Screensho
     page.on('response', (r) => {
       if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) jsErrors.push(`http ${r.status()}: ${r.url()}`)
     })
-    const url = demoUrl(dev.url, opts.demo, { deterministic: '1', seed: opts.seed ?? 0, bot: opts.bot ?? undefined })
+    const url = pageUrl(dev.url, ref.page, { deterministic: '1', seed: opts.seed ?? 0, bot: opts.bot ?? undefined })
     await page.goto(url, { waitUntil: 'load' })
     await page.waitForFunction(() => (window as unknown as { __neg?: NegHandle }).__neg?.isReady === true, null, { timeout: 60_000 })
     const stepped = await page.evaluate((tick) => (window as unknown as { __neg: NegHandle }).__neg.stepTo(tick), opts.tick)
@@ -145,8 +149,8 @@ export async function takeScreenshot(opts: ScreenshotOptions): Promise<Screensho
       const c = document.querySelector('#game') as HTMLCanvasElement | null
       return c ? { width: c.width, height: c.height } : { width: 0, height: 0 }
     })
-    const name = shotName(opts.demo, opts.tick, opts.bot, opts.seed)
-    const out = opts.out ?? defaultShotPath(opts.root, name)
+    const name = shotName(ref.id, opts.tick, opts.bot, opts.seed)
+    const out = opts.out ?? defaultShotPath(ref.reportsDir, name)
     mkdirSync(dirname(out), { recursive: true })
     await page.locator('#game').screenshot({ path: out })
     const image = imageStats(readFileSync(out))

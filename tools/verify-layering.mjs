@@ -76,6 +76,7 @@ const DEMOS_WEB = 'demos/tsconfig.web.json'
 const GAMES_L0 = 'games/tsconfig.json'
 const GAMES_WEB = 'games/tsconfig.web.json'
 const ENGINE_TEST = 'packages/engine/tsconfig.test.json'
+const SHELL = 'packages/shell/tsconfig.json'
 const CORE_PROBE = 'src/__layer_probe__.ts'
 const DEMO_PROBE = '00-smoke/__layer_probe__.ts'
 const DEMO_WEB_PROBE = '00-smoke/web/__layer_probe__.ts'
@@ -88,7 +89,7 @@ async function main() {
   console.log('\n[tsconfig] 类型系统强制：L0 的 lib/types 让平台 API 成为"不存在的名字"')
 
   // 基线：真实项目本身必须 0 错误，否则反证没有意义
-  for (const rel of [ENGINE, ENGINE_TEST, DEMOS_L0, DEMOS_WEB, GAMES_L0, GAMES_WEB]) {
+  for (const rel of [ENGINE, ENGINE_TEST, SHELL, DEMOS_L0, DEMOS_WEB, GAMES_L0, GAMES_WEB]) {
     const { options, fileNames, dir } = loadTsconfig(rel)
     const program = ts.createProgram({ rootNames: fileNames, options, host: makeHost(options, dir) })
     const n = ts.getPreEmitDiagnostics(program).length
@@ -151,6 +152,8 @@ async function main() {
   await lintCheck('render-pixi window（应通过）', 'packages/render-pixi/src/x.ts', 'export const w = window;', 'no-restricted-globals', false, '表现层允许 DOM')
   await lintCheck('render-pixi Math.random', 'packages/render-pixi/src/x.ts', 'export const r = Math.random();', 'no-restricted-properties', true, '表现层仍禁非确定性')
   await lintCheck('platform Math.random', 'packages/platform/src/x.ts', 'export const r = Math.random();', 'no-restricted-properties', true, '平台层仍禁非确定性（帧时间来自 rAF 回调参数）')
+  await lintCheck('shell document（应通过）', 'packages/shell/src/x.ts', 'export const d = document;', 'no-restricted-globals', false, '浏览器壳允许 DOM（canvas / HUD / 面板）')
+  await lintCheck('shell Math.random', 'packages/shell/src/x.ts', 'export const r = Math.random();', 'no-restricted-properties', true, '浏览器壳仍禁非确定性（壳的装饰效果也只能由 tick 驱动）')
   await lintCheck('tools Math.random（应通过）', 'packages/tools/src/x.ts', 'export const r = Math.random();', 'no-restricted-properties', false, '工具层不设限')
   await lintCheck('engine test Math.random（应通过）', 'packages/engine/test/x.test.ts', 'export const r = Math.random();', 'no-restricted-properties', false, '测试不设限')
 

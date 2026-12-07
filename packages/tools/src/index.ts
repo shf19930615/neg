@@ -3,8 +3,10 @@
  */
 export { reportsDir, stamp, writeSimulateReport, writeValidationReport, latestReport, readReport, writeJson, validationGatePath, readValidationGate, writeValidationGate } from './reports'
 export { diffPng, baselinePath, diffPath, shotName } from './visual-diff'
-export { startDevServer, demoUrl } from './dev'
+export { startDevServer, demoUrl, pageUrl } from './dev'
 export type { DevServer, DevServerOptions } from './dev'
+export { inRepoProject, repoProjectRoot, externalProject, resolveProject } from './project'
+export type { ProjectRef, ProjectKind } from './project'
 export { findChromiumExecutable, launchChromium, takeScreenshot, defaultShotPath } from './screenshot'
 export type { ScreenshotOptions, ScreenshotResult } from './screenshot'
 export { runStress, stressTargets, stressProblems, measureFloor, formatStress, DEFAULT_STRESS_BUDGET } from './stress'

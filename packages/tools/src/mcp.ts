@@ -10,7 +10,7 @@ import {
   getScene, inspectRun, listDemos, listGames, listProject, loadProject, replayRecord, runDemoProbes, runHeadless, simulate, validateConstraints, writeApiJson,
   type Bot, type InputRecord, type Project,
 } from '@neg/core-api'
-import { latestReport, readReport, writeSimulateReport, writeValidationReport } from './reports'
+import { latestReport, readReport, reportsDir, writeSimulateReport, writeValidationReport } from './reports'
 import { baselinePath, diffPath, diffPng, shotName } from './visual-diff'
 import { takeScreenshot } from './screenshot'
 import { summarize } from './assets-command'
@@ -264,14 +264,14 @@ export async function startMcp(opts: McpOptions = {}): Promise<void> {
       const s = seed ?? sc?.seed ?? 0
       const shot = await takeScreenshot({ root: rootDir, demo, tick: t, bot: b, seed: s, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h })
       const name = shotName(demo, t, b, s)
-      const baseline = baselinePath(rootDir, name)
+      const baseline = baselinePath(reportsDir(rootDir), name)
       if (update || !existsSync(baseline)) {
         const { copyFileSync, mkdirSync } = await import('node:fs')
         mkdirSync(resolve(baseline, '..'), { recursive: true })
         copyFileSync(shot.path, baseline)
         return text({ ok: true, updated: true, baseline, hash: shot.hash })
       }
-      return text({ ...diffPng(baseline, shot.path, diffPath(rootDir, name)), hash: shot.hash })
+      return text({ ...diffPng(baseline, shot.path, diffPath(reportsDir(rootDir), name)), hash: shot.hash })
     },
   )
 

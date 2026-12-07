@@ -53,8 +53,8 @@ export const demo: DemoDef = {
   id: '00-smoke',
   title: 'Smoke：平台层 + 渲染后端 + 内容层',
   modules: ['@neg/platform', '@neg/render-pixi', '@neg/content', '@neg/content/vite'],
-  // smoke = harness demo：_shared 里的浏览器壳（WebPlatform / startGame / PixiRenderer 的真实接线）计入覆盖
-  includes: ['../_shared/web/shell.ts', '../_shared/web/hud.ts', '../_shared/web/panel.ts', '../_shared/web/vite-env.d.ts'],
+  // smoke = harness demo：浏览器壳 @neg/shell（packages/shell/src：WebPlatform / startGame / PixiRenderer 的真实接线）计入覆盖 —— 它就是这个 demo 页面的实现
+  includes: ['../../packages/shell/src/shell.ts', '../../packages/shell/src/hud.ts', '../../packages/shell/src/panel.ts', '../../packages/shell/src/guide.ts'],
   scene,
   view,
   viewSize: { w: 400, h: 300 },

@@ -1,8 +1,8 @@
-import { join } from 'node:path'
 import type { Browser, Page } from 'playwright'
 import { listDemos, listGames, loadProject } from '@neg/core-api'
-import { demoUrl, startDevServer, type DevServer } from './dev'
+import { pageUrl, startDevServer, type DevServer } from './dev'
 import { launchChromium } from './screenshot'
+import { inRepoProject, type ProjectKind, type ProjectRef } from './project'
 
 /**
  * 压力测试（T4）：真实 Chromium（无头 + SwiftShader）里跑 `?stress=L&bot=` 的页面，测两样互不相同的东西：
@@ -67,7 +67,7 @@ export interface StressFloor {
 
 export interface StressResult {
   demo: string
-  project: 'demos' | 'games'
+  project: ProjectKind
   level: number
   bot: string | null
   seconds: number
@@ -87,8 +87,11 @@ export interface StressResult {
 
 export interface StressOptions {
   root: string
-  project?: 'demos' | 'games'
+  /** 哪个多页项目（默认 demos）。给了 ref 时忽略 */
+  project?: ProjectKind
   demo: string
+  /** 项目坐标（仓库外的项目 / 任意目录）；不给 = 仓库内 <root>/<project>/<demo> */
+  ref?: ProjectRef
   level?: number
   seconds?: number
   soak?: number
@@ -212,9 +215,10 @@ export async function stressTargets(root: string, project: 'demos' | 'games' = '
 }
 
 export async function runStress(opts: StressOptions): Promise<StressResult> {
-  const project = opts.project ?? 'demos'
-  const p = await loadProject(join(opts.root, project, opts.demo))
-  if (!p.demo) throw new Error(`${opts.demo} has no demo.ts`)
+  const ref = opts.ref ?? inRepoProject(opts.root, opts.project === 'games' ? 'games' : 'demos', opts.demo)
+  const project = ref.kind
+  const p = await loadProject(ref.dir)
+  if (!p.demo) throw new Error(`${ref.dir} has no demo.ts`)
   const sc = p.demo.stress ?? {}
   const level = opts.level ?? sc.level ?? 1
   const seconds = opts.seconds ?? sc.seconds ?? 10
@@ -222,7 +226,7 @@ export async function runStress(opts: StressOptions): Promise<StressResult> {
   const bot = opts.bot === undefined ? (sc.bot ?? p.demo.screenshot?.bot ?? null) : opts.bot
   const budget: StressBudget = { ...DEFAULT_STRESS_BUDGET, ...(sc.budget ?? {}), maxOver33: sc.budget?.maxOver33 ?? Math.round(seconds * 30 * 0.05) }
   const own = !opts.shared
-  const dev = opts.shared?.dev ?? (await startDevServer(join(opts.root, project), { logLevel: 'silent' }))
+  const dev = opts.shared?.dev ?? (await startDevServer(ref.viteRoot, { logLevel: 'silent' }))
   const browser = opts.shared?.browser ?? (await launchChromium(soakSeconds > 0 ? ['--enable-precise-memory-info'] : []))
   try {
     const width = p.demo.viewSize?.w ?? 800
@@ -242,7 +246,7 @@ export async function runStress(opts: StressOptions): Promise<StressResult> {
     // 资源加载失败按响应 URL 判（favicon 不算）；console 里的 'Failed to load resource' 没有 URL，交给 response 处理
     page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) errors.push(`${r.status()} ${r.url()}`) })
     page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) errors.push(m.text()) })
-    const url = demoUrl(dev.url, opts.demo, { stress: level, seed: p.demo.screenshot?.seed ?? 0, bot: bot ?? undefined })
+    const url = pageUrl(dev.url, ref.page, { stress: level, seed: p.demo.screenshot?.seed ?? 0, bot: bot ?? undefined })
     await page.goto(url, { waitUntil: 'load' })
     await page.waitForFunction(() => (window as unknown as { __neg?: { isReady: boolean } }).__neg?.isReady === true, null, { timeout: 120_000 })
     await page.waitForTimeout(2000) // 预热：JIT / 纹理上传 / 首帧
@@ -282,7 +286,7 @@ export async function runStress(opts: StressOptions): Promise<StressResult> {
     }
     const problems: string[] = [...errors.map((e) => `JS 错误：${e}`), ...stressProblems({ perf, work, floor, budget, soak })]
     await page.close()
-    return { demo: opts.demo, project, level, bot, seconds, perf, work, floor, batches: raw.batches, visible: raw.visible, budget, soak, problems, ok: problems.length === 0 }
+    return { demo: ref.id, project, level, bot, seconds, perf, work, floor, batches: raw.batches, visible: raw.visible, budget, soak, problems, ok: problems.length === 0 }
   } finally {
     if (own) {
       await browser.close()

@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { Command, InvalidArgumentError } from 'commander'
 import {
   computeCoverage, defaultSceneKey, formatCoverage, formatDemoProbeReport, getScene, inspectRun, listDemos, listProject, loadProject,
   replayRecord, runDemoProbes, runHeadless, simulate, validateConstraints, writeApiJson, writeReadmeTables,
   type ListKind, type ValidationResultLike,
 } from '@neg/core-api'
-import { latestReport, readReport, reportsDir, writeJson, writeSimulateReport, writeValidationGate, writeValidationReport } from './reports'
+import { latestReport, readReport, writeJson, writeSimulateReport, writeValidationGate, writeValidationReport } from './reports'
 import { baselinePath, diffPath, diffPng, shotName } from './visual-diff'
 import { registerAssetsCommand } from './assets-command'
 import { formatStress, runStress, stressTargets } from './stress'
 import { formatShip, runShip } from './ship'
-import { demoUrl, startDevServer } from './dev'
+import { demoUrl, pageUrl, startDevServer } from './dev'
+import { inRepoProject, repoProjectRoot, resolveProject, type ProjectRef } from './project'
 import { listGames } from '@neg/core-api'
 import { spawnSync } from 'node:child_process'
 import { formatHealth, launchChromium, takeScreenshot } from './screenshot'
@@ -20,9 +21,13 @@ import { formatHealth, launchChromium, takeScreenshot } from './screenshot'
 /**
  * neg —— AI 与终端共用的命令行。所有命令输出单行 JSON（--pretty 美化）；出错 stderr {"error"} 并退出 1。
  * 与 MCP server 共用 @neg/core-api，两边行为不分叉。
+ * 项目定位：--demo <id> / --game <id>（仓库内的多页项目 demos/、games/）或 --project <dir>（任意目录，含 neg init 生成的仓库外项目）。
  */
 
 const LIST_KINDS: (ListKind | 'games')[] = ['scenes', 'bots', 'components', 'systems', 'stages', 'data', 'constraints', 'templates', 'probes', 'demos', 'games']
+
+/** 本 CLI 所在的引擎仓库根（new / init 的脚手架脚本在 <root>/tools/）：按 CLI 自己的位置找，与 --root / cwd 无关（仓库外项目也用得到） */
+const ENGINE_ROOT = resolve(import.meta.dirname, '..', '..', '..')
 
 interface GlobalOpts {
   root: string
@@ -41,7 +46,7 @@ program
   .description('neg — AI-first 2D game engine: headless tooling')
   .version('0.1.0')
   .option('-r, --root <dir>', 'repo root (demos/, reports/, docs/)', process.env['NEG_ROOT'] ?? process.cwd())
-  .option('-p, --project <dir>', 'project directory (overrides --demo)', process.env['NEG_PROJECT'])
+  .option('-p, --project <dir>', 'project directory: a repo demo/game dir, or any external project made with `neg init` (overrides --demo)', process.env['NEG_PROJECT'])
   .option('-d, --demo <id>', 'demo (or game with --games) id under <root>/demos|games')
   .option('--game <id>', 'game id under <root>/games')
   .option('--games', 'operate on games/ (the games made with the engine) instead of demos/')
@@ -71,11 +76,14 @@ function projectRoot(o: GlobalOpts): 'demos' | 'games' {
   return o.games || o.game ? 'games' : 'demos'
 }
 
-function demoDir(o: GlobalOpts, id: string): string {
-  const kind = projectRoot(o)
-  const dir = resolve(o.root, kind, id)
-  if (!existsSync(resolve(dir, 'demo.ts'))) throw new Error(`demo "${id}" not found under ${resolve(o.root, kind)}`)
-  return dir
+/** 单个项目的坐标（vite 根 / 页面 / 报告目录）：仓库内的 demo / 游戏，或 --project 指向的任意目录 */
+function projectRef(o: GlobalOpts): ProjectRef {
+  return resolveProject(o.root, projectDir(o))
+}
+
+/** reports.* 系列函数收的是"根"（内部再拼 reports/）：仓库内一个仓库一份，仓库外项目就是项目目录本身 */
+function reportRoot(o: GlobalOpts, ref: ProjectRef): string {
+  return ref.kind === 'external' ? ref.dir : o.root
 }
 
 async function main(): Promise<void> {
@@ -214,7 +222,8 @@ async function main(): Promise<void> {
       const names = local.bots ?? sim?.bots ?? Object.keys(p.bots)
       if (names.length === 0) throw new Error('project has no bots')
       const result = simulate({ scene: getScene(p, key), sceneKey: key, projectName: p.name, bots: p.bots, botNames: names, runs: local.runs ?? sim?.runs ?? 20, ticks: local.ticks ?? sim?.ticks ?? 18_000, seedStart: local.seedStart, data: p.content, components: p.components, metrics: sim?.metrics })
-      const written = writeSimulateReport(o.root, result, p.demo?.id ?? key)
+      // 报告落在项目自己的 reports/（仓库内 = <root>/reports，仓库外项目 = <dir>/reports）
+      const written = writeSimulateReport(reportRoot(o, projectRef(o)), result, p.demo?.id ?? key)
       emit({ ok: true, report: written.json, markdown: written.md, bots: result.bots.map((b) => ({ bot: b.bot, stats: b.stats })), maxTicks: result.maxTicks, runsPerBot: result.runsPerBot })
     })
 
@@ -252,10 +261,12 @@ async function main(): Promise<void> {
       }
       const p = await loadProject(projectDir(o))
       const prefix = p.demo?.id ?? defaultSceneKey(p)
-      const file = local.report ?? latestReport(o.root, prefix)
-      if (!file) throw new Error(`no simulate report for "${prefix}" under ${reportsDir(o.root)} — run \`neg simulate\` first`)
+      const ref = projectRef(o)
+      const root = reportRoot(o, ref)
+      const file = local.report ?? latestReport(root, prefix)
+      if (!file) throw new Error(`no simulate report for "${prefix}" under ${join(root, 'reports')} — run \`neg simulate\` first`)
       const result = validateConstraints(p.constraints ?? { name: prefix, rules: [] }, readReport(file))
-      const md = writeValidationReport(o.root, result, prefix)
+      const md = writeValidationReport(root, result, prefix)
       const gate = local.writeGate && result.pass && result.unfalsifiable.length === 0 ? writeValidationGate(p, result, readReport(file), file) : undefined
       emit({ ...result, report: file, markdown: md, ...(gate ? { gate } : {}) })
       if (!result.pass) process.exitCode = 1
@@ -290,15 +301,17 @@ async function main(): Promise<void> {
     .option('--all', 'every demo (uses demo.screenshot defaults)')
     .action(async (local: { tick?: number; bot?: string; seed?: number; out?: string; all?: boolean }) => {
       const o = opts()
-      const targets = local.all ? (o.games ? listGames(o.root) : listDemos(o.root)).map((d) => d.id) : [o.demo ?? o.game ?? (() => { throw new Error('--demo <id> / --game <id> or --all') })()]
+      const targets: ProjectRef[] = local.all
+        ? (o.games ? listGames(o.root) : listDemos(o.root)).map((d) => inRepoProject(o.root, projectRoot(o), d.id))
+        : [projectRef(o)]
       const results = []
-      for (const id of targets) {
-        const p = await loadProject(demoDir(o, id))
+      for (const ref of targets) {
+        const p = await loadProject(ref.dir)
         const sc = p.demo?.screenshot
         const tick = local.tick ?? sc?.tick ?? 300
         const bot = local.bot ?? sc?.bot ?? null
         const seed = local.seed ?? sc?.seed ?? 0
-        results.push(await takeScreenshot({ root: o.root, project: projectRoot(o), demo: id, tick, bot, seed, out: local.out, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: sc?.budget }))
+        results.push(await takeScreenshot({ root: o.root, ref, demo: ref.id, tick, bot, seed, out: local.out, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: sc?.budget }))
       }
       const ok = results.every((r) => r.ok)
       if (o.pretty) for (const r of results) console.log(formatHealth(r))
@@ -315,27 +328,28 @@ async function main(): Promise<void> {
     .option('--update', 'write current shot as the new baseline')
     .action(async (local: { tick?: number; bot?: string; seed?: number; update?: boolean }) => {
       const o = opts()
-      if (!o.demo && !o.game) throw new Error('--demo <id> or --game <id> is required')
-      const p = await loadProject(demoDir(o, o.demo ?? o.game!))
+      if (!o.demo && !o.game && !o.project) throw new Error('--demo <id> / --game <id> / --project <dir> is required')
+      const ref = projectRef(o)
+      const p = await loadProject(ref.dir)
       const tick = local.tick ?? p.demo?.screenshot?.tick ?? 300
       const bot = local.bot ?? p.demo?.screenshot?.bot ?? null
       const seed = local.seed ?? p.demo?.screenshot?.seed ?? 0
-      const shot = await takeScreenshot({ root: o.root, project: projectRoot(o), demo: o.demo ?? o.game!, tick, bot, seed, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: p.demo?.screenshot?.budget })
+      const shot = await takeScreenshot({ root: o.root, ref, demo: ref.id, tick, bot, seed, width: p.demo?.viewSize?.w, height: p.demo?.viewSize?.h, budget: p.demo?.screenshot?.budget })
       if (o.pretty) console.log(formatHealth(shot))
       if (!shot.ok) {
         emit({ ok: false, health: shot.problems, current: shot.path, hash: shot.hash })
         process.exitCode = 1
         return
       }
-      const name = shotName(o.demo ?? o.game!, tick, bot, seed)
-      const baseline = baselinePath(o.root, name)
+      const name = shotName(ref.id, tick, bot, seed)
+      const baseline = baselinePath(ref.reportsDir, name)
       if (local.update || !existsSync(baseline)) {
         mkdirSync(resolve(baseline, '..'), { recursive: true })
         copyFileSync(shot.path, baseline)
         emit({ ok: true, updated: true, baseline, current: shot.path, hash: shot.hash, image: shot.image, stats: shot.stats })
         return
       }
-      const diff = diffPng(baseline, shot.path, diffPath(o.root, name))
+      const diff = diffPng(baseline, shot.path, diffPath(ref.reportsDir, name))
       emit({ ...diff, hash: shot.hash, ratio: diff.ratio, image: shot.image, stats: shot.stats })
       if (!diff.ok) process.exitCode = 1
     })
@@ -354,13 +368,15 @@ async function main(): Promise<void> {
     .option('--bot <name>', 'bot driving the page (default demo.stress.bot / screenshot.bot)')
     .action(async (local: { all?: boolean; level?: number; seconds?: number; soak?: number; bot?: string }) => {
       const o = opts()
-      const targets = local.all ? await stressTargets(o.root, projectRoot(o)) : [o.demo ?? o.game ?? (() => { throw new Error('--demo <id> / --game <id> or --all') })()]
-      const dev = await startDevServer(resolve(o.root, projectRoot(o)), { logLevel: 'silent' })
+      const targets: ProjectRef[] = local.all
+        ? (await stressTargets(o.root, projectRoot(o))).map((id) => inRepoProject(o.root, projectRoot(o), id))
+        : [projectRef(o)]
+      const dev = await startDevServer(targets[0]!.viteRoot, { logLevel: 'silent' })
       const browser = await launchChromium(['--enable-precise-memory-info'])
       const results = []
       try {
-        for (const demo of targets) {
-          const r = await runStress({ root: o.root, project: projectRoot(o), demo, level: local.level, seconds: local.seconds, soak: local.soak ?? (local.all ? 0 : undefined), bot: local.bot, shared: { dev, browser } })
+        for (const ref of targets) {
+          const r = await runStress({ root: o.root, ref, demo: ref.id, level: local.level, seconds: local.seconds, soak: local.soak ?? (local.all ? 0 : undefined), bot: local.bot, shared: { dev, browser } })
           results.push(r)
           if (o.pretty) console.log(formatStress(r))
         }
@@ -378,14 +394,18 @@ async function main(): Promise<void> {
     .command('ship')
     .description('T5 gate: vite production build → first-screen size budget per entry → load the BUILT pages in Chromium (0 JS errors / 0 failed loads) → real-device checklist. Exit 1 on any problem')
     .option('--games', 'ship the games/ project instead of demos/')
-    .option('--all', 'report every entry (default with --demo: only that entry)')
+    .option('--all', 'report every entry (default with --demo / --game / --project: only that one)')
     .option('--out <dir>', 'build output directory (default reports/ship/<project>)')
     .option('--max-kb <n>', 'first-screen budget per entry in KB (default 1500)', intArg)
     .option('--no-build', 'reuse the existing build output')
     .option('--no-smoke', 'skip loading the built pages')
     .action(async (local: { games?: boolean; all?: boolean; out?: string; maxKb?: number; build: boolean; smoke: boolean }) => {
       const o = opts()
-      const r = await runShip({ root: o.root, project: local.games || o.games ? 'games' : 'demos', only: local.all || !o.demo ? undefined : [o.demo], outDir: local.out ? resolve(local.out) : undefined, maxKb: local.maxKb, skipBuild: local.build === false, skipSmoke: local.smoke === false })
+      // 单个项目（--demo / --game / --project）只报告它；否则整个多页项目
+      const single = o.project || o.demo || o.game ? projectRef(o) : null
+      const kind = single?.kind === 'games' || local.games || o.games || o.game ? 'games' : 'demos'
+      const ref = single && single.kind === 'external' ? single : repoProjectRoot(o.root, kind)
+      const r = await runShip({ root: o.root, project: ref.kind, ref, only: local.all || !single ? undefined : [single.id], outDir: local.out ? resolve(local.out) : undefined, maxKb: local.maxKb, skipBuild: local.build === false, skipSmoke: local.smoke === false })
       if (o.pretty) {
         console.log(formatShip(r))
         console.log('')
@@ -394,26 +414,45 @@ async function main(): Promise<void> {
       if (!r.ok) process.exitCode = 1
     })
 
-  // ── new ──────────────────────────────────────────────────────────────────
+  // ── new / init ────────────────────────────────────────────────────────────
   program
     .command('new')
-    .description('Scaffold a game under games/<name> (demo.ts + bots + probes + view + content + forge + constraints + web + tests + FRICTION.md); no shared-file edits needed')
+    .description('Scaffold a game under <root>/games/<name> (demo.ts + bots + probes + view + content + forge + constraints + web + tests + FRICTION.md); no shared-file edits needed')
     .argument('<name>', 'lowercase / digits / -')
     .argument('[title]', 'human title', undefined)
     .action((name: string, title?: string) => {
-      const r = spawnSync(process.execPath, [resolve(opts().root, 'tools', 'gen-game.mjs'), name, ...(title ? [title] : [])], { stdio: 'inherit' })
+      const r = spawnSync(process.execPath, [resolve(ENGINE_ROOT, 'tools', 'gen-game.mjs'), name, '--root', opts().root, ...(title ? [title] : [])], { stdio: 'inherit' })
+      if (r.status !== 0) process.exitCode = r.status ?? 1
+    })
+
+  program
+    .command('init')
+    .description('Scaffold a standalone project OUTSIDE the engine repo (<dir>/ = its own package.json / vite config / tsconfigs + the same demo/bots/probes/forge/constraints/tests as `neg new`); engine packages are linked with pnpm link:')
+    .argument('<dir>', 'project directory to create (must not contain demo.ts)')
+    .argument('[title]', 'human title', undefined)
+    .action((dir: string, title?: string) => {
+      const r = spawnSync(process.execPath, [resolve(ENGINE_ROOT, 'tools', 'gen-game.mjs'), basename(resolve(dir)), '--out', resolve(dir), '--engine', ENGINE_ROOT, ...(title ? [title] : [])], { stdio: 'inherit' })
       if (r.status !== 0) process.exitCode = r.status ?? 1
     })
 
   // ── dev ──────────────────────────────────────────────────────────────────
   program
     .command('dev')
-    .description('Start the demos (or games with --games) vite dev server (data/*.yaml hot reload)')
+    .description('Start the demos (or games with --games, or one project with --project) vite dev server (data/*.yaml hot reload)')
     .option('--port <n>', '', intArg)
     .option('--games', 'serve games/ (default port 5174) instead of demos/')
     .option('--open', 'print demo URLs')
     .action(async (local: { port?: number; games?: boolean; open?: boolean }) => {
       const o = opts()
+      if (o.project) {
+        // 单个项目（仓库外的 neg init 项目，或仓库内某个 demo / 游戏目录）：vite 根按项目坐标来，页面只有一个
+        const ref = projectRef(o)
+        const dev = await startDevServer(ref.viteRoot, { port: local.port ?? 5173 })
+        const p = await loadProject(ref.dir)
+        emit({ url: dev.url, demos: [{ id: ref.id, title: p.demo?.title ?? ref.id, url: pageUrl(dev.url, ref.page) }] })
+        console.error(`[neg] dev: ${dev.url}  (Ctrl+C to stop)`)
+        await new Promise<void>(() => {})
+      }
       const kind = local.games || o.games ? 'games' : 'demos'
       const port = local.port ?? (kind === 'games' ? 5174 : 5173)
       const dev = await startDevServer(resolve(o.root, kind), { port })

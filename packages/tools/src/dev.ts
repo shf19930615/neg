@@ -37,10 +37,15 @@ export async function startDevServer(demosDir: string, opts: DevServerOptions = 
   }
 }
 
-/** demo 页 URL：<base>/<id>/index.html?... */
-export function demoUrl(base: string, id: string, params: Record<string, string | number | boolean | undefined> = {}): string {
+/** 页面 URL：<base>/<page>?...（page 相对 vite 根：多页 = <id>/index.html，仓库外项目 = index.html） */
+export function pageUrl(base: string, page: string, params: Record<string, string | number | boolean | undefined> = {}): string {
   const qs = new URLSearchParams()
   for (const [k, v] of Object.entries(params)) if (v !== undefined) qs.set(k, String(v))
   const q = qs.toString()
-  return `${base.replace(/\/$/, '')}/${id}/index.html${q ? `?${q}` : ''}`
+  return `${base.replace(/\/$/, '')}/${page.replace(/^\//, '')}${q ? `?${q}` : ''}`
+}
+
+/** demo 页 URL：<base>/<id>/index.html?...（仓库内多页项目） */
+export function demoUrl(base: string, id: string, params: Record<string, string | number | boolean | undefined> = {}): string {
+  return pageUrl(base, `${id}/index.html`, params)
 }

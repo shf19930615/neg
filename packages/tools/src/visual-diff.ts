@@ -40,13 +40,13 @@ export function diffPng(baseline: string, current: string, diffImage: string, op
   return { baseline, current, diffImage, diffPixels, totalPixels, ratio, ok: ratio <= maxRatio }
 }
 
-/** 基线路径：reports/baseline/<name>.png */
-export function baselinePath(root: string, name: string): string {
-  return `${root}/reports/baseline/${name}.png`
+/** 基线路径：<reportsDir>/baseline/<name>.png（仓库内 = <root>/reports；仓库外项目 = <dir>/reports，见 project.ts） */
+export function baselinePath(reportsDir: string, name: string): string {
+  return `${reportsDir}/baseline/${name}.png`
 }
 
-export function diffPath(root: string, name: string): string {
-  return `${root}/reports/diff/${name}.png`
+export function diffPath(reportsDir: string, name: string): string {
+  return `${reportsDir}/diff/${name}.png`
 }
 
 export function shotName(demo: string, tick: number, bot?: string | null, seed?: number): string {

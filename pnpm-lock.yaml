@@ -281,6 +281,9 @@ importers:
       '@neg/render-pixi':
         specifier: workspace:*
         version: link:../packages/render-pixi
+      '@neg/shell':
+        specifier: workspace:*
+        version: link:../packages/shell
       zod:
         specifier: 'catalog:'
         version: 3.25.76
@@ -315,6 +318,9 @@ importers:
       '@neg/render-pixi':
         specifier: workspace:*
         version: link:../packages/render-pixi
+      '@neg/shell':
+        specifier: workspace:*
+        version: link:../packages/shell
       zod:
         specifier: 'catalog:'
         version: 3.25.76
@@ -412,6 +418,28 @@ importers:
       pixi.js:
         specifier: 'catalog:'
         version: 7.4.3
+    devDependencies:
+      tsup:
+        specifier: 'catalog:'
+        version: 8.5.1(postcss@8.5.34)(supports-color@7.2.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/shell:
+    dependencies:
+      '@neg/core-api':
+        specifier: workspace:*
+        version: link:../core-api
+      '@neg/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@neg/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@neg/render-pixi':
+        specifier: workspace:*
+        version: link:../render-pixi
     devDependencies:
       tsup:
         specifier: 'catalog:'

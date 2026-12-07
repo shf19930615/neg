@@ -389,6 +389,8 @@ startGame({ ..., beforeFirstRender?: (world) => void })   // renderer.init 之�
 Game.perf()   // 帧节奏：rAF 间隔的环形缓冲（FrameTimes）—— 由浏览器合成器节流（无头软件合成下空画布也只有 30 fps），只能相对环境基线解读
 Game.work()   // 每帧成本：固定步进 + 渲染器 sync 的主线程耗时（Platform.now 在 rAF 回调首尾各读一次）—— 引擎 / 游戏能负责的数字；neg stress 的门禁看它
 Game.perfReset()   // 清空两个缓冲，开一个新测量窗口
+// 浏览器壳 @neg/shell（packages/shell；demos / games / 仓库外项目同一份，样式 `@neg/shell/style.css`）：mountDemo = mountGame(demo, view, opts: ShellOptions) → Shell { game, platform, input, storage, renderer, textures, canvas, hudLoop, restart }
+// 页面契约（neg screenshot / stress / ship 依赖）：<canvas id="game">、window.__neg.{ isReady, stepTo(tick), stats(), perf(), work(), renderer }；可选节点 #guide / #hud / #api
 mountDemo(demo, view, { ..., settle?: () => Promise<void> | void })   // 页面异步就绪（fetch assets/ 换入文件纹理等）：window.__neg.isReady 等它做完 → 截图 / 压力测试不会观测到半成品
 mountDemo(demo, view, { ..., onFrame?: (ctx: { world; game; renderer; stats; dt }) => void })   // 每个渲染帧之后：震屏衰减、tween 驱动的表现放这里（不必再自己开第三个 rAF 循环）
 class WebAudio implements AudioBridge { constructor({ context?, volume?, muted? })  unlock(): Promise<boolean>（用户手势里调）  load(key, samples, sampleRate?)（与 ctx 不同就线性重采样）  play(key, bus)  bgm(key|null)  setVolume  mute  ready  state  played  keys()  destroy() }
@@ -499,6 +501,8 @@ neg assets check [--demo|--project] [--out dir]                 文件 ↔ 清�
 neg assets import <src.png|wav> --as <key> [--demo|--project] [--w --h --frames --labels] [--no-scale] [--quantize n] [--key 0xRRGGBB] [--trim] [--seconds --loop --trim-db --normalize --fade] --author --license
                                                             登记人 / 生图模型交付的源文件：复制到 raw/ + 改 forge.yaml（游戏代码只认 key）
 neg assets brief [--demo|--project] [--out dir]                交付合同（尺寸 / 帧序 / 预算 / 来源 / 参考图），默认 reports/assets/<id>/brief
+neg init <dir> "<title>"                                  仓库外的独立项目：pnpm new 同一套模板 + package.json（@neg/* 用 pnpm link: 指回引擎仓库，依赖钉版本）+ vite.config.ts + tsconfig ×3 + vitest / eslint 配置 + 闸门对账测试；之后在 <dir> 里 pnpm install → pnpm validate → pnpm check
+--project <dir>                                         任何命令：任意项目目录（仓库内 demos|games/<id> 按多页项目处理；仓库外用目录自己的 vite.config.ts，页面 index.html，报告落 <dir>/reports）。screenshot / visual-diff / stress / ship / dev 都认
 neg new <name> "<title>"                                  脚手架 games/<name>（demo / bots / probes / view / content / forge / constraints / web / tests / FRICTION.md）
 neg list games                                             用引擎做的游戏
 neg dev [--games] [--port]                                 demos（5173）或 games（5174）的 vite dev server

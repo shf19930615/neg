@@ -10,6 +10,7 @@ import { renderGuide } from './guide'
  * demo 浏览器壳：canvas + 验收指南（应看到 / 试一试 / 页面内跑 probes）+ HUD + "API 覆盖"面板 + startGame + window.__neg 调试句柄 + yaml 热重载。
  * 契约（neg screenshot 依赖）：<canvas id="game">、window.__neg.isReady、window.__neg.stepTo(tick)。
  * URL 参数：deterministic=1（不启动循环，供截图）、seed=、bot=、stress=<n>（负载倍率 → world.data stress，neg stress 用）。
+ * 页面节点（都可以没有；没有就不画那一块）：<canvas id="game">、#guide / #hud / #api（一般在 <aside> 里）。
  */
 
 export interface ShellOptions {
@@ -55,6 +56,14 @@ declare global {
   interface Window {
     __neg?: Game & { isReady: boolean; version: string; stats?: () => RenderStats; renderer?: PixiRenderer }
   }
+}
+
+/** @neg/content 的 vite 插件广播的热重载载荷（neg:content / neg:content-error） */
+interface NegContentPayload {
+  key: string
+  project?: string
+  value?: unknown
+  message?: string
 }
 
 export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOptions = {}): Shell {
@@ -136,14 +145,16 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   )
   if (opts.hud && hudEl) void game.ready.then(() => hudLoop.start())
 
-  // 只应用本项目的数据：多个页面共享一个 dev server，别的 demo / 游戏改 yaml 也会广播（曾把别人的 tuning 灌进本页）
-  const own = (payload: { project?: string }): boolean => payload.project === undefined || payload.project === demo.id
-  import.meta.hot?.on('neg:content', (payload: { key: string; value: unknown; project?: string }) => {
+  // 只应用本项目的数据：多个页面共享一个 dev server，别的 demo / 游戏改 yaml 也会广播（曾把别人的 tuning 灌进本页）。
+  // HMR 句柄不引 vite 的类型（本包不依赖 vite）：有 vite dev server 就热重载，生产构建 / 仓库外没有 vite 时就是普通页面
+  const hot = (import.meta as unknown as { hot?: { on(event: string, cb: (payload: NegContentPayload) => void): void } }).hot
+  const own = (payload: NegContentPayload): boolean => payload.project === undefined || payload.project === demo.id
+  hot?.on('neg:content', (payload) => {
     if (!own(payload)) return
     game.reloadKey(payload.key, payload.value)
     console.info('[neg:content] reloaded', payload.key)
   })
-  import.meta.hot?.on('neg:content-error', (payload: { key: string; message: string; project?: string }) => {
+  hot?.on('neg:content-error', (payload) => {
     if (!own(payload)) return
     console.error('[neg:content] invalid (old data kept):', payload.message)
   })
@@ -153,3 +164,6 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   }
   return { demo, game, platform, input: platform.input, storage: platform.storage, renderer, textures, canvas, hudLoop, restart }
 }
+
+/** 同一个壳，游戏视角的名字（games/ 与仓库外项目用 mountGame；不传 api 就没有"API 覆盖"面板） */
+export const mountGame = mountDemo

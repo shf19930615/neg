@@ -86,7 +86,9 @@ corepack pnpm neg validate --demo <id> --write-gate     # 通过的裁决 → de
 
 **T5 发布**：`neg ship --all` / `neg ship --games`：生产构建、每个入口首屏字节 ≤ 预算、构建产物在 Chromium 里 0 错误、与无头哈希对照；输出的**真机清单**（触屏 / 音频解锁 / 存档 / 横竖屏 / 真机帧率 / 弱网）只能由人在目标设备上确认 —— 这是"适合做游戏"的最后一关。
 
-**做游戏**：`pnpm new <name> "<title>"` → games/<name>（脚手架自带指南 / probes / constraints / forge / FRICTION.md）→ 按 design → build → playtest → balance → review → ship 走，**不改引擎源码**；每次不得不改 / 别扭**当场**记进 FRICTION.md（不要留到最后写：climb-peak 的会话中断，记录全丢），README 在第一次可玩时就写 —— 那是引擎适合度的真实分数（`docs/FITNESS.md`）。
+**做游戏**：`pnpm new <name> "<title>"` → games/<name>（脚手架自带指南 / probes / constraints / forge / FRICTION.md）→ 按 design → build → playtest → balance → review → ship 走，**不改引擎源码**；
+
+**在仓库外做游戏**：`corepack pnpm neg init ../my-game "<title>"`（在引擎仓库里执行）→ 到 `../my-game` 里 `pnpm install`（引擎包用 `link:` 指回仓库，其余依赖钉成引擎正在用的版本）→ `pnpm validate`（simulate + 写裁决）→ `pnpm dev`（http://127.0.0.1:5173/）。同一套模板、同一套门禁：`pnpm probe / simulate / validate / screenshot / stress / ship`（都是 `neg --project . …`）、`pnpm typecheck / lint / test`（tsconfig 无 DOM、eslint 规则来自 `@neg/tools/lint`：分层纪律随脚手架带出去）、`pnpm check` 一条龙；报告与截图落在项目自己的 `reports/`。改了引擎 → 仓库里 `pnpm build` → 外部项目立即生效（链接的是 dist，不用重新 install）。每次不得不改 / 别扭**当场**记进 FRICTION.md（不要留到最后写：climb-peak 的会话中断，记录全丢），README 在第一次可玩时就写 —— 那是引擎适合度的真实分数（`docs/FITNESS.md`）。
 
 ## 附：命令速查
 
@@ -104,6 +106,7 @@ corepack pnpm neg validate --demo <id> --write-gate     # 通过的裁决 → de
 | 换人做资源 | `corepack pnpm neg assets brief --demo <id>`（交付合同）→ `neg assets import raw/<key>.png --as <key> --license <许可>` → `neg assets gen` → `neg assets check` |
 | 性能门禁（T4） | `corepack pnpm neg stress --all` / `neg stress --games --demo <id> --soak 30`：每帧成本 p50 / p95 / p99、超预算帧、帧节奏（对照环境基线）、soak 内存与场景树 |
 | 发布门禁（T5） | `corepack pnpm neg ship --all` / `neg ship --games`：生产构建 + 首屏字节 + 构建产物冒烟 + 真机清单 |
-| 新建游戏 | `corepack pnpm new <name> "<标题>"` → `neg dev --games`（5174） |
+| 新建游戏（仓库内） | `corepack pnpm new <name> "<标题>"` → `neg dev --games`（5174） |
+| 新建游戏（仓库外） | `corepack pnpm neg init <dir> "<标题>"` → 在 <dir> 里 `pnpm install && pnpm validate && pnpm dev`；任何 neg 命令 `pnpm neg <command>`（= `neg --project . <command>`） |
 | 文本化调试器 | MCP：`neg_session_open → input → step → snapshot → step → restore → inspect` |
 | API 文档 | MCP `neg_docs({ topic })` / `docs/ENGINE_API.md` |

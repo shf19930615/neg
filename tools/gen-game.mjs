@@ -1,27 +1,68 @@
 #!/usr/bin/env node
-// 新建游戏脚手架：pnpm new <name> "<标题>"（或 node tools/gen-game.mjs <name> "<标题>"）
-// 生成 games/<name>/：demo.ts（场景 + 指南）/ bots.ts / probes.ts / view.ts / content.ts / forge.ts / design/constraints.ts /
-// data/*.yaml / web/main.ts / index.html / test/probes.test.ts / README.md / FRICTION.md（适合度测试的摩擦记录）
-// 加游戏不需要改任何共享文件（入口 / schema / 测试 / hub 都按目录自动发现）。
-// 之后：pnpm install（首次）→ neg assets gen --game <name> → neg probe --game <name> → neg simulate --game <name> →
-//      neg validate --game <name> --write-gate → neg screenshot --games --demo <name> → neg stress --games --demo <name> → neg ship --games
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+// 新建游戏脚手架 —— 同一套模板，两种落点：
+//   仓库内：pnpm new <name> "<标题>"（或 node tools/gen-game.mjs <name> "<标题>"）→ games/<name>/，壳走 games/_shared（demos 的壳）
+//   仓库外：neg init <dir> "<标题>"（或 node tools/gen-game.mjs <name> "<标题>" --out <dir> --engine <引擎仓库>）
+//           → <dir>/ 是一个独立的 pnpm 项目：package.json（引擎包用 pnpm link: 指回引擎仓库）、vite.config.ts、tsconfig ×3、
+//             vitest / eslint 配置 —— 分层（tsconfig 无 DOM + eslint 规则本体来自 @neg/tools/lint）与确定性纪律随脚手架带出去
+// 生成：demo.ts（场景 + 指南）/ bots.ts / probes.ts / view.ts / content.ts / forge.ts / design/constraints.ts / data/*.yaml /
+//       web/main.ts / index.html / test/README.md / FRICTION.md（适合度测试的摩擦记录）
+// 之后（仓库内）：pnpm install（首次）→ neg assets gen --game <name> → neg probe --game <name> → neg simulate --game <name> →
+//                neg validate --game <name> --write-gate → neg screenshot --games --demo <name> → neg stress --games --demo <name> → neg ship --games
+// 之后（仓库外）：<dir> 里 pnpm install → pnpm validate → pnpm dev / pnpm check
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { basename, join, resolve } from 'node:path'
 
-const [id, title = id] = process.argv.slice(2)
+// ── 参数 ──────────────────────────────────────────────────────────────────────
+const flags = {}
+const pos = []
+for (let i = 2; i < process.argv.length; i++) {
+  const a = process.argv[i]
+  if (a === '--root' || a === '--out' || a === '--engine') flags[a.slice(2)] = process.argv[++i]
+  else pos.push(a)
+}
+const mode = flags.out ? 'project' : 'repo'
+const id = String(pos[0] ?? '').toLowerCase()
+const title = pos.slice(1).join(' ') || pos[0] || ''
+const ENGINE = resolve(flags.engine ?? resolve(import.meta.dirname, '..'))
 if (!id || !/^[a-z][a-z0-9-]*$/.test(id)) {
-  console.error('usage: pnpm new <name> "<title>"   (name: 小写字母 / 数字 / -)')
+  console.error(`usage:\n  pnpm new <name> "<title>"                    # 仓库内 games/<name>/   (name: 小写字母 / 数字 / -)\n  neg init <dir> "<title>"                      # 仓库外的独立项目（目录名 = id）`)
   process.exit(1)
 }
-const root = resolve(import.meta.dirname, '..')
-const dir = join(root, 'games', id)
+if (mode === 'repo' && !existsSync(join(ENGINE, 'games', '_shared'))) {
+  console.error(`not an engine repo: ${ENGINE}（games/ 不存在；--root 指向 neg 仓库）`)
+  process.exit(1)
+}
+if (mode === 'project' && !existsSync(join(ENGINE, 'packages', 'shell', 'dist', 'index.js'))) {
+  console.error(`engine not built: ${ENGINE}（缺 packages/shell/dist —— 先在引擎仓库里 pnpm build）`)
+  process.exit(1)
+}
+const root = flags.root ? resolve(flags.root) : ENGINE
+const dir = mode === 'repo' ? join(root, 'games', id) : resolve(flags.out)
+if (id !== basename(dir).toLowerCase() && mode === 'project') console.error(`note: id 取目录名 ${id}（目录是 "${basename(dir)}"）`)
 if (existsSync(join(dir, 'demo.ts'))) {
-  console.error(`game ${id} already exists`)
+  console.error(`game "${id}" already exists: ${dir}`)
   process.exit(1)
 }
 for (const d of ['data', 'web', 'test', 'design']) mkdirSync(join(dir, d), { recursive: true })
 const write = (file, content) => writeFileSync(join(dir, file), content.trimStart())
 const T = JSON.stringify(title)
+const fwd = (p) => p.replace(/\\/g, '/')
+
+// 仓库外项目：依赖版本钉死成引擎仓库正在用的（离线 install 能成、两边同一份）；packageManager 同样
+const engineReq = createRequire(join(ENGINE, 'package.json'))
+const versionOf = (name, fallback) => {
+  for (const base of ['', 'demos', 'packages/tools', 'packages/core-api', 'packages/content', 'packages/shell', 'packages/render-pixi']) {
+    try {
+      return JSON.parse(readFileSync(engineReq.resolve(`${name}/package.json`, { paths: [join(ENGINE, base)] }), 'utf8')).version
+    } catch {
+      /* 下一个位置 */
+    }
+  }
+  return fallback
+}
+const enginePackage = JSON.parse(readFileSync(join(ENGINE, 'package.json'), 'utf8'))
+const link = (name) => `link:${fwd(join(ENGINE, 'packages', name))}`
 
 write('demo.ts', `
 import { Position, SilentAudio, Tag, Visual, attachAudio, audioSystem, clamp, defineScene, defineSystem, requestSfx, runForge, sliceSheet, type ForgeSpec, type PixelBuffer, type World } from '@neg/engine'
@@ -296,6 +337,7 @@ const playerFrames: ImageGen = ({ spec }) =>
 export const generators: Record<string, ImageGen> = { player: playerFrames }
 `)
 
+const assetsCmd = mode === 'project' ? 'pnpm neg assets gen --project .' : `neg assets gen --game ${id}`
 write('data/tuning.yaml', `
 view: { w: 400, h: 300 }
 player: { x: 40, speed: 120, radius: 8 }
@@ -332,7 +374,7 @@ label:
 `)
 
 write('data/forge.yaml', `
-# 资产规格（neg assets gen --game ${id}）：player 来自 forge.ts，coin 用内置占位符，pickup 用内置配方
+# 资产规格（${assetsCmd}）：player 来自 forge.ts，coin 用内置占位符，pickup 用内置配方
 version: 1
 seed: 3
 images:
@@ -353,10 +395,11 @@ audio:
   - { key: pickup, file: pickup.wav, generator: pickup, seconds: 0.2 }
 `)
 
+const simCmd = mode === 'project' ? 'pnpm simulate' : `neg simulate --game ${id}`
 write('design/constraints.ts', `
 import { defineConstraints } from '@neg/core-api'
 
-/** 依据：neg simulate --game ${id} --runs 5 --ticks 600（脚手架：runner 吃满 3 枚、停在 x ≈ 326；idle 原地 40）。改成你的游戏后按真实报告重写区间 */
+/** 依据：${simCmd}（脚手架：runner 吃满 3 枚、停在 x ≈ 326；idle 原地 40）。改成你的游戏后按真实报告重写区间 */
 export const constraints = defineConstraints('${id}', (c) => {
   c('score_mean', { bot: 'runner', note: '一直往右走吃完 3 枚金币（报告 3）' }).between(2, 3)
   c('x_mean', { bot: 'runner', note: '吃完第三枚金币时在 x ≈ 326（报告 326；isOver 后不再走）' }).between(310, 340)
@@ -365,9 +408,11 @@ export const constraints = defineConstraints('${id}', (c) => {
 })
 `)
 
+// 壳：仓库内走 games/_shared（demos 的壳的别名）；仓库外直接用 @neg/shell 包（样式也从包里引）
+const shellImport = mode === 'project' ? "import { mountGame, type HudRow, type Shell } from '@neg/shell'\nimport '@neg/shell/style.css'" : "import { mountGame, type HudRow, type Shell } from '../../_shared/web/game'"
 write('web/main.ts', `
 import type { PixelBuffer } from '@neg/engine'
-import { mountGame, type HudRow, type Shell } from '../../_shared/web/game'
+${shellImport}
 import { demo } from '../demo'
 import { view } from '../view'
 import entitiesJson from '../data/entities.yaml'
@@ -395,21 +440,22 @@ void shell.game.ready.then(() => {
 })
 `)
 
+const cssLink = mode === 'project' ? '' : '    <link rel="stylesheet" href="../_shared/web/style.css" />\n'
+const hubLink = mode === 'project' ? '' : '      <div><a href="../index.html">← games</a></div>\n'
+const viewport = mode === 'project' ? '    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />\n' : ''
 write('index.html', `
 <!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <title>${title}</title>
-    <link rel="stylesheet" href="../_shared/web/style.css" />
+${viewport}${cssLink}    <title>${title}</title>
   </head>
   <body>
-    <!-- neg 契约：canvas#game + window.__neg.{isReady, stepTo} -->
+    <!-- neg 契约：canvas#game + window.__neg.{isReady, stepTo}；样式由 @neg/shell/style.css 提供 -->
     <canvas id="game" width="400" height="300"></canvas>
     <aside>
       <h1>${id} <small id="subtitle" style="color:#8a91a0">game</small></h1>
-      <div><a href="../index.html">← games</a></div>
-      <div id="hud"></div>
+${hubLink}      <div id="hud"></div>
     </aside>
     <script type="module" src="./web/main.ts"></script>
   </body>
@@ -432,18 +478,6 @@ describe('${id} probes', () => {
 })
 `)
 
-write('README.md', `
-# ${id} — ${title}
-
-用 neg 做的游戏（\`pnpm new\` 脚手架）。
-
-- 浏览器：\`corepack pnpm neg dev --games\` → http://127.0.0.1:5174/${id}/
-- 无头：\`corepack pnpm neg probe --game ${id}\` / \`neg simulate --game ${id}\` / \`neg validate --game ${id} --write-gate\`
-- 资产：\`corepack pnpm neg assets gen --game ${id} --pretty\`（data/forge.yaml + forge.ts → assets/；换人做资源：\`neg assets import\`）
-- 门禁：\`neg screenshot --games --demo ${id}\` · \`neg stress --games --demo ${id}\` · \`neg ship --games\`
-- 适合度记录：FRICTION.md（造游戏时引擎哪里别扭 —— 这是引擎改进的依据）
-`)
-
 write('FRICTION.md', `
 # ${id} — 引擎适合度记录
 
@@ -460,11 +494,269 @@ write('FRICTION.md', `
 - 真人试玩 10 分钟发现的 bug 数（引擎导致的 / 游戏导致的）：
 `)
 
-console.log(`✓ games/${id}  (${title})
+if (mode === 'repo') {
+  write('README.md', `
+# ${id} — ${title}
+
+用 neg 做的游戏（\`pnpm new\` 脚手架）。
+
+- 浏览器：\`corepack pnpm neg dev --games\` → http://127.0.0.1:5174/${id}/
+- 无头：\`corepack pnpm neg probe --game ${id}\` / \`neg simulate --game ${id}\` / \`neg validate --game ${id} --write-gate\`
+- 资产：\`corepack pnpm neg assets gen --game ${id} --pretty\`（data/forge.yaml + forge.ts → assets/；换人做资源：\`neg assets import\`）
+- 门禁：\`neg screenshot --games --demo ${id}\` · \`neg stress --games --demo ${id}\` · \`neg ship --games\`
+- 适合度记录：FRICTION.md（造游戏时引擎哪里别扭 —— 这是引擎改进的依据）
+`)
+  console.log(`✓ games/${id}  (${title})
 下一步：
   corepack pnpm install                         # 首次加 games/ 工作区时
   corepack pnpm neg assets gen --game ${id} --pretty
   corepack pnpm neg probe --game ${id}
   corepack pnpm neg simulate --game ${id} && corepack pnpm neg validate --game ${id} --write-gate
   corepack pnpm neg dev --games                  # http://127.0.0.1:5174/${id}/
+`)
+  process.exit(0)
+}
+
+// ── 仓库外项目：自己的 package.json / vite / tsconfig / vitest / eslint ─────────────────────
+const pkg = {
+  name: id,
+  private: true,
+  type: 'module',
+  description: `${title} —— 用 neg 做的独立项目（neg init 脚手架）`,
+  packageManager: enginePackage.packageManager ?? 'pnpm@12',
+  scripts: {
+    neg: 'neg --project .',
+    dev: 'neg --project . dev',
+    build: 'neg --project . ship --no-smoke',
+    typecheck: 'tsc -p tsconfig.json && tsc -p tsconfig.web.json && tsc -p tsconfig.test.json',
+    lint: 'eslint .',
+    test: 'vitest run',
+    probe: 'neg --project . probe',
+    simulate: 'neg --project . simulate',
+    validate: 'neg --project . simulate && neg --project . validate --write-gate',
+    screenshot: 'neg --project . screenshot',
+    stress: 'neg --project . stress',
+    ship: 'neg --project . ship',
+    check: 'pnpm typecheck && pnpm lint && pnpm test && pnpm probe && pnpm validate && pnpm screenshot && pnpm ship',
+  },
+  dependencies: {
+    '@neg/content': link('content'),
+    '@neg/core-api': link('core-api'),
+    '@neg/engine': link('engine'),
+    '@neg/platform': link('platform'),
+    '@neg/render-pixi': link('render-pixi'),
+    '@neg/shell': link('shell'),
+    zod: versionOf('zod', '^3.25'),
+  },
+  devDependencies: {
+    '@eslint/js': versionOf('@eslint/js', '^9'),
+    '@neg/tools': link('tools'),
+    '@types/node': versionOf('@types/node', '^24'),
+    eslint: versionOf('eslint', '^9'),
+    tsx: versionOf('tsx', '^4'),
+    typescript: versionOf('typescript', '^5.9'),
+    'typescript-eslint': versionOf('typescript-eslint', '^8'),
+    vite: versionOf('vite', '^7'),
+    vitest: versionOf('vitest', '^3'),
+  },
+}
+write('package.json', JSON.stringify(pkg, null, 2) + '\n')
+// tsconfig.base.json：与引擎仓库同一份（生成时拷贝；引擎改了严格选项就在这里同步）
+write('tsconfig.base.json', readFileSync(join(ENGINE, 'tsconfig.base.json'), 'utf8'))
+
+write('tsconfig.json', `
+{
+  "extends": "./tsconfig.base.json",
+  // 逻辑层 = L0：没有 DOM、没有 node 类型 —— demo.ts / bots.ts / probes.ts / view.ts / content.ts / forge.ts / design/
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": [],
+    "resolveJsonModule": true
+  },
+  "include": ["*.ts", "design/**/*.ts"],
+  "exclude": ["web/**", "test/**", "vite.config.ts", "vitest.config.ts"]
+}
+`)
+
+write('tsconfig.web.json', `
+{
+  "extends": "./tsconfig.base.json",
+  // web 入口 + vite 配置：只有这里能碰 DOM
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "resolveJsonModule": true
+  },
+  "include": ["web/**/*.ts", "vite.config.ts"]
+}
+`)
+
+write('tsconfig.test.json', `
+{
+  "extends": "./tsconfig.json",
+  // 测试允许 Node（所以不能与逻辑层同在一个 project 里：@types/node 会泄漏进 L0）
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["*.ts", "design/**/*.ts", "test/**/*.ts", "vitest.config.ts"]
+}
+`)
+
+write('web/vite-env.d.ts', `
+/// <reference types="vite/client" />
+
+declare module '*.yaml' {
+  const src: Record<string, unknown>
+  export default src
+}
+`)
+
+write('vite.config.ts', `
+import { realpathSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { defineConfig } from 'vite'
+import { negContent, type NegContentOptions } from '@neg/content/vite'
+import type { SchemaMap } from '@neg/content'
+
+/**
+ * 仓库外的 neg 项目：单页（index.html）+ data/*.yaml（schema 在 ./content.ts）。
+ * 引擎包用 pnpm link: 指回引擎仓库（node_modules/@neg/* 是符号链接，真实路径在本项目之外）：
+ *   - dev server 必须放行那个目录（server.fs.allow），否则页面拿到 403 Restricted
+ *   - 链接的包不会被 vite 预构建（当作源码）；它们自己的依赖（pixi.js 等）从引擎仓库的 node_modules 解析
+ *   - 改引擎源码 → 引擎仓库 pnpm build → 这里立刻生效（不用重新 install）
+ */
+const root = fileURLToPath(new URL('.', import.meta.url))
+const require = createRequire(import.meta.url)
+const engineRoot = realpathSync(require.resolve('@neg/engine')).replace(/\\\\/g, '/').split('/packages/engine/')[0]!
+
+export default defineConfig(async () => {
+  const contentFile = fileURLToPath(new URL('./content.ts', import.meta.url))
+  const mod = (await import(pathToFileURL(contentFile).href)) as { schemas?: SchemaMap } // Windows 绝对路径必须是 file:// URL
+  const schemas = mod.schemas ?? {}
+  const contentOptions: NegContentOptions = { schemasFor: () => schemas }
+  return {
+    root,
+    base: './',
+    // 两份 vite 类型（本项目的与 @neg/content 自己解析到的引擎仓库那份）在 TS 看来是两个声明：结构相同，显式转一次
+    plugins: [negContent(contentOptions) as import('vite').Plugin],
+    server: { host: '127.0.0.1', port: 5173, strictPort: false, fs: { allow: [root, engineRoot] } },
+    preview: { port: 4173 },
+    build: { outDir: './dist', emptyOutDir: true, target: 'es2022' },
+  }
+})
+`)
+
+write('vitest.config.ts', `
+import { defineConfig } from 'vitest/config'
+
+// 与引擎仓库同一条规则：@neg/* 经 package exports 解析到 dist，不让 vitest 把链接进来的包当源码内联转换
+// （否则测试文件与 tsx 加载的 demo.ts 拿到不同的 engine 实例 → 组件按名字注册会分裂）。
+// 运行时陷阱（墙钟 / 非种子随机）只在引擎仓库的测试进程里挂（tools/l0-trap.mjs）；这里靠 tsconfig + eslint 挡在前面。
+export default defineConfig({
+  test: { server: { deps: { external: [/^@neg\\//] } }, environment: 'node', testTimeout: 180_000, hookTimeout: 60_000 },
+})
+`)
+
+write('eslint.config.js', `
+// 分层约束（第二道防线）：规则本体来自引擎（@neg/tools/lint，与引擎仓库的 eslint.config.js 同一份），这里只说"哪些文件是哪一层"。
+// 第一道防线是 tsconfig（逻辑层没有 DOM 类型），第三道在引擎仓库里（tools/verify-layering.mjs 的反证）。
+import js from '@eslint/js'
+import tseslint from 'typescript-eslint'
+import { LINT } from '@neg/tools/lint'
+
+export default tseslint.config(
+  { ignores: ['dist/**', 'node_modules/**', 'reports/**', 'assets/**'] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  { files: ['**/*.ts'], rules: { '@typescript-eslint/no-explicit-any': 'off' } },
+
+  // 逻辑层 = L0：禁 DOM / Node / 定时器 / 墙钟 / 非种子随机 / async / 动态代码（含间接写法）；根目录的 *.ts 另外禁值导入 core-api / 壳
+  { files: ['*.ts', 'design/**/*.ts'], rules: LINT.logic },
+  { files: ['*.ts'], rules: LINT.logicImports },
+
+  // web 入口 / 配置 / 测试：放开；web 入口仍禁字面的非确定性（要破例须显式 disable 并写理由）
+  { files: ['web/**', 'test/**', '*.config.ts'], rules: LINT.free },
+  { files: ['web/**'], rules: LINT.webDeterminism },
+)
+`)
+
+write('pnpm-workspace.yaml', `
+# pnpm 10+ 默认不跑依赖的构建脚本且直接报错（ERR_PNPM_IGNORED_BUILDS）：esbuild（tsx / tsup 依赖）的 postinstall 要校验二进制 —— 与引擎仓库同一条
+allowBuilds:
+  esbuild: true
+`)
+
+write('.gitignore', `
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+*.log
+
+# reports: 只提交视觉回归基线，其余（截图 / 报告 / 差异图 / 构建产物）是本地产物
+reports/*
+!reports/baseline/
+reports/baseline/tmp-*
+`)
+
+write('test/gate.test.ts', `
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { checkValidationGate, loadProject, simulate, validateConstraints, type ValidationGate } from '@neg/core-api'
+
+/**
+ * 平衡闸门（与引擎仓库 games/_shared/games.test.ts 同一层）：提交的 design/validate.json 必须 pass，
+ * 且约束指纹 / 数值指纹 / 每个 bot 前 2 局的终局哈希与"现在"一致 —— 改区间、改数值、改逻辑都要重跑 pnpm validate。
+ */
+const DIR = fileURLToPath(new URL('..', import.meta.url))
+
+describe('${id} balance gate', () => {
+  it('约束可证伪；design/validate.json 与现在的约束 / 数值 / 前两局一致', async () => {
+    const p = await loadProject(DIR)
+    expect(p.constraints, '有 bots 就要有 design/constraints.ts').toBeTruthy()
+    const sim = p.demo!.simulate ?? { ticks: 600, runs: 2 }
+    const result = simulate({ scene: p.demo!.scene, sceneKey: p.demo!.id, projectName: p.name, bots: p.bots!, botNames: sim.bots ?? Object.keys(p.bots!), runs: 2, ticks: sim.ticks ?? 600, data: p.content, components: p.components })
+    expect(validateConstraints(p.constraints!, result).unfalsifiable, '有不可证伪的阈值').toEqual([])
+    const gateFile = DIR + '/design/validate.json'
+    const gate = existsSync(gateFile) ? (JSON.parse(readFileSync(gateFile, 'utf8')) as ValidationGate) : null
+    const problems = checkValidationGate(gate, { constraints: p.constraints!, content: p.content, result, standard: { ticks: sim.ticks ?? 18_000, runs: sim.runs ?? 20 } })
+    expect(problems, \`${id} 的平衡闸门：\\n  \${problems.join('\\n  ')}\`).toEqual([])
+  }, 180_000)
+})
+`)
+
+write('README.md', `
+# ${id} — ${title}
+
+用 neg 做的**独立项目**（\`neg init <dir> "${title}"\` 脚手架）：自己的 package.json / vite / tsconfig / 测试，
+引擎包用 pnpm \`link:\` 指回引擎仓库（\`${fwd(ENGINE)}\`；改引擎源码 → 那边 \`pnpm build\` → 这里立刻生效，不用重新 install）。
+
+首次（在本目录）：
+
+    pnpm install        # 依赖全部钉成引擎仓库正在用的版本；离线可装
+    pnpm validate       # simulate + validate --write-gate → design/validate.json（提交它：test/gate.test.ts 对账）
+    pnpm dev            # http://127.0.0.1:5173/
+
+日常：
+
+- \`pnpm dev\`：vite dev server（data/*.yaml 热重载；页面右侧"验收指南"里可一键跑 probes）
+- \`pnpm probe\` / \`pnpm simulate\` / \`pnpm validate\`：无头探针 / 平衡模拟 / 约束闸门
+- \`pnpm neg assets gen --project .\`：data/forge.yaml + forge.ts → assets/（换人做资源：\`pnpm neg assets import\`）
+- \`pnpm screenshot\` · \`pnpm stress\` · \`pnpm ship\`：截图健康 / 帧成本 / 生产构建 + 冒烟（产物在 dist/，报告在 reports/）
+- \`pnpm check\`：typecheck + lint + test + probe + validate + screenshot + ship 一条龙
+- 任何 neg 命令：\`pnpm neg <command>\`（= \`neg --project . <command>\`；\`--project\` 让 CLI 用本目录的 vite.config.ts 与 reports/）
+
+纪律随脚手架带出来了：逻辑层（demo.ts / bots.ts / probes.ts / view.ts / content.ts / forge.ts、design/）是 L0 ——
+tsconfig 没有 DOM / node 类型，eslint 禁墙钟 / 非种子随机 / async / 动态代码（规则本体与引擎仓库同一份：\`@neg/tools/lint\`）；只有 web/ 能碰 DOM。
+- 适合度记录：FRICTION.md（造游戏时引擎哪里别扭 —— 这是引擎改进的依据）
+`)
+
+console.log(`✓ ${dir}  (${title})
+下一步（在 ${dir} 里）：
+  pnpm install          # 引擎包用 link: 指回 ${fwd(ENGINE)}（先在那里 pnpm build）
+  pnpm validate         # simulate + validate --write-gate（写 design/validate.json，提交它）
+  pnpm dev              # http://127.0.0.1:5173/
+  pnpm check            # typecheck + lint + test + probe + validate + screenshot + ship
 `)

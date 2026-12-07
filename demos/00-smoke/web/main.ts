@@ -1,7 +1,7 @@
 import { FIXED_DT, Visual, type World } from '@neg/engine'
 import { FrameTimes, KEY_AXES, KEY_BUTTONS, silentAudio, type Game, type PerfStats, type PerfStatsLike, type WindowLike } from '@neg/platform'
 import { TextureStore, type PixiRendererOptions, type RenderStats, type VisualRegistry } from '@neg/render-pixi'
-import { mountDemo, type HudRow, type Shell } from '../../_shared/web/shell'
+import { mountDemo, type HudRow, type Shell } from '@neg/shell'
 import api from '../api.json'
 import { demo, tuning } from '../demo'
 import { bots } from '../bots'
