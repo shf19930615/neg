@@ -31,6 +31,13 @@ export class ParticleViews {
     return n
   }
 
+  /** 发射器容器里的显示对象总数（容器 + 活着的精灵）：活的粒子数本来就随发射 / 死亡波动，neg stress 的 soak 不把它算进"场景树增长" */
+  get nodeCount(): number {
+    let n = 0
+    for (const e of this.emitters.values()) n += 1 + e.container.children.length
+    return n
+  }
+
   sync(world: World): number {
     const seen = new Set<EntityId>()
     let drawn = 0

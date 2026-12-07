@@ -42,6 +42,10 @@ export interface SoakResult {
   /** 场景树在前 / 后半段的增长：池填满是"前多后少"，泄漏是"一直涨" */
   nodeGrowthFirstHalf: number
   nodeGrowthSecondHalf: number
+  /** 每秒一次的结构节点采样（含首尾） */
+  nodeSamples: number[]
+  /** 后半段里"比上一秒多"的次数：泄漏是每秒都涨，一次性的事件（视图被创建 / 相机停稳）只涨一次 */
+  secondHalfIncreases: number
 }
 
 export interface StressPerf {
@@ -123,8 +127,12 @@ async function sampleMemoryMb(page: Page, cdp: { send(method: string): Promise<u
   return min === Infinity ? 0 : min / (1024 * 1024)
 }
 
+// 场景树增长看结构节点（不含粒子容器）：活的粒子数随发射 / 死亡波动，曾让 13-render / 12-particles 的 soak 把它当成泄漏
 const readNodes = (page: Page): Promise<number> =>
-  page.evaluate(() => (window as unknown as { __neg: { renderer?: { nodeCount?: number } } }).__neg.renderer?.nodeCount ?? -1)
+  page.evaluate(() => {
+    const r = (window as unknown as { __neg: { renderer?: { structuralNodeCount?: number; nodeCount?: number } } }).__neg.renderer
+    return r?.structuralNodeCount ?? r?.nodeCount ?? -1
+  })
 
 /** 环境基线：空白页 + 一张每帧 fillRect 的 2D 画布（同视口）；按视口缓存（--all 复用同一浏览器）。前 0.5 s 是启动抖动，不计 */
 export async function measureFloor(browser: Browser, width: number, height: number, seconds = 1.5): Promise<StressFloor> {
@@ -193,14 +201,17 @@ export function stressProblems(r: { perf: StressPerf; work: StressPerf; floor: S
   // （基线 33 ms 的机器上，成本 9 ms 的页面也会有 5% 的帧掉到 50 ms：合成路径本身吃掉了大半预算）
   const cadenceP95 = Math.max(budget.maxP95Ms, round(floor.p95 * 2, 1))
   const cadenceP99 = Math.max(budget.maxP99Ms, round(floor.p95 * 2, 1))
-  if (perf.p95 > cadenceP95) problems.push(`帧节奏 p95 ${perf.p95} ms > ${cadenceP95}（环境基线 ${floor.p95} ms 的 2 倍 / 预算 ${budget.maxP95Ms} 取大）`)
-  if (perf.p99 > cadenceP99) problems.push(`帧节奏 p99 ${perf.p99} ms > ${cadenceP99}`)
+  // 0.2 ms 容差：rAF 间隔是 vsync 量子（16.7 / 33.3 / 50.0），同一量子偶尔报成 50.1 —— 不是页面变慢
+  if (perf.p95 > cadenceP95 + 0.2) problems.push(`帧节奏 p95 ${perf.p95} ms > ${cadenceP95}（环境基线 ${floor.p95} ms 的 2 倍 / 预算 ${budget.maxP95Ms} 取大）`)
+  if (perf.p99 > cadenceP99 + 0.2) problems.push(`帧节奏 p99 ${perf.p99} ms > ${cadenceP99}`)
   if (work.samples === 0 && perf.over33 > budget.maxOver33) problems.push(`卡顿帧（rAF 间隔 > 40 ms）${perf.over33} 个 > ${budget.maxOver33}`)
   if (soak) {
     if (soak.memoryGrowthPct > budget.maxMemoryGrowthPct) problems.push(`soak ${soak.seconds}s 内存增长 ${soak.memoryGrowthPct}% > ${budget.maxMemoryGrowthPct}%（${soak.memoryStartMb} → ${soak.memoryEndMb} MB）`)
     // 池填满：前半段涨、后半段趋平（≤ 前半的 10%）；泄漏：后半段继续涨
     const pooling = soak.nodeGrowthSecondHalf <= Math.max(2, soak.nodeGrowthFirstHalf * 0.1)
-    if (soak.nodeGrowth > budget.maxNodeGrowth && !pooling) problems.push(`soak ${soak.seconds}s 场景树持续增长 +${soak.nodeGrowth}（${soak.nodesStart} → ${soak.nodesMid} → ${soak.nodesEnd}）：视图泄漏？`)
+    // 后半段至少两次采样都比上一秒多才算"持续增长"（一次性的台阶 —— 相机停稳后剔除边缘的视图创建、hero 停下 —— 不是泄漏）
+    const sustained = soak.secondHalfIncreases >= 2 || soak.nodeGrowthSecondHalf > Math.max(50, Math.abs(soak.nodeGrowthFirstHalf) * 2)
+    if (soak.nodeGrowth > budget.maxNodeGrowth && !pooling && sustained) problems.push(`soak ${soak.seconds}s 场景树持续增长 +${soak.nodeGrowth}（${soak.nodesStart} → ${soak.nodesMid} → ${soak.nodesEnd}）：视图泄漏？`)
   }
   return problems
 }
@@ -264,12 +275,20 @@ export async function runStress(opts: StressOptions): Promise<StressResult> {
     if (soakSeconds > 0) {
       const cdp = await page.context().newCDPSession(page)
       const memoryStart = await sampleMemoryMb(page, cdp)
-      const nodesStart = await readNodes(page)
-      await page.waitForTimeout((soakSeconds / 2) * 1000)
-      const nodesMid = await readNodes(page)
-      await page.waitForTimeout((soakSeconds / 2) * 1000)
+      // 每秒采一次结构节点（至少 4 次）：看的是"每秒都在涨"还是"一次性台阶"
+      const samples = Math.max(4, Math.round(soakSeconds))
+      const nodeSamples: number[] = [await readNodes(page)]
+      const half = Math.floor(samples / 2)
+      for (let i = 1; i <= samples; i++) {
+        await page.waitForTimeout((soakSeconds / samples) * 1000)
+        nodeSamples.push(await readNodes(page))
+      }
       const memoryEnd = await sampleMemoryMb(page, cdp)
-      const nodesEnd = await readNodes(page)
+      const nodesStart = nodeSamples[0]!
+      const nodesMid = nodeSamples[half]!
+      const nodesEnd = nodeSamples[nodeSamples.length - 1]!
+      let secondHalfIncreases = 0
+      for (let i = half + 1; i < nodeSamples.length; i++) if (nodeSamples[i]! > nodeSamples[i - 1]!) secondHalfIncreases++
       await cdp.detach()
       soak = {
         seconds: soakSeconds,
@@ -282,6 +301,8 @@ export async function runStress(opts: StressOptions): Promise<StressResult> {
         nodeGrowth: nodesEnd - nodesStart,
         nodeGrowthFirstHalf: nodesMid - nodesStart,
         nodeGrowthSecondHalf: nodesEnd - nodesMid,
+        nodeSamples,
+        secondHalfIncreases,
       }
     }
     const problems: string[] = [...errors.map((e) => `JS 错误：${e}`), ...stressProblems({ perf, work, floor, budget, soak })]

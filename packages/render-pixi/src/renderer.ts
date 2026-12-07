@@ -452,6 +452,11 @@ export class PixiRenderer implements Renderer {
     return n
   }
 
+  /** 结构节点数 = 场景树减去粒子容器：视图泄漏看它（活的粒子数随发射 / 死亡波动，池大小有界） */
+  get structuralNodeCount(): number {
+    return this.nodeCount - this.particles.nodeCount
+  }
+
   stats(): RenderStats {
     return this.lastStats
   }

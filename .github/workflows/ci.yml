@@ -1,0 +1,92 @@
+name: ci
+
+#neg 的门禁在 CI 上的形态：与本地 pnpm check 同一套（NEG_STRICT_GATES=1：缺 Playwright / dist 的套件失败而不是跳过），
+#再加 CLI 侧的闸门（coverage / probe / screenshot + visual-diff / ship / simulate + validate）与每晚的变异测试。
+#stress（neg stress）不在 CI 上跑：它量的是每帧成本，与机器强相关（GitHub runner 比开发机慢且无 GPU），由本地 / 发布前的门禁负责。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 19 * * *' # 每天北京时间 03:17：变异测试（一次 1–2 小时），避开整点
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: pnpm check（typecheck + lint + build + 测试 + 分层反证）
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # 版本来自 package.json#packageManager
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: corepack pnpm install --frozen-lockfile
+      - name: Playwright Chromium（截图 / 压力 / 发布冒烟 / 直播回归）
+        run: corepack pnpm --filter @neg/tools exec playwright install --with-deps chromium
+      - name: pnpm check（严格门禁：缺依赖即失败；含仓库外项目端到端：neg init → pnpm install → check）
+        run: NEG_STRICT_GATES=1 corepack pnpm check
+
+  gates:
+    name: CLI 闸门（coverage / probe / screenshot + visual-diff / ship / simulate + validate）
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm --filter @neg/tools exec playwright install --with-deps chromium
+      - run: corepack pnpm build
+      - name: coverage 100% + 计划合同 + 有 bots 必有 constraints
+        run: node packages/tools/dist/cli.js --root . coverage
+      - name: probe（demos + games；每个两次哈希一致）
+        run: |
+          node packages/tools/dist/cli.js --root . probe --all
+          node packages/tools/dist/cli.js --root . probe --all --games
+      - name: screenshot 健康 + visual-diff（基线提交在 reports/baseline）
+        run: |
+          node packages/tools/dist/cli.js --root . screenshot --all
+          node packages/tools/dist/cli.js --root . screenshot --all --games
+          for d in demos/*/; do id=$(basename "$d"); if [ -f "$d/demo.ts" ]; then node packages/tools/dist/cli.js --root . visual-diff --demo "$id" || exit 1; fi; done
+          for g in games/*/; do id=$(basename "$g"); if [ -f "$g/demo.ts" ]; then node packages/tools/dist/cli.js --root . visual-diff --game "$id" || exit 1; fi; done
+      - name: simulate + validate（区间来自真实报告；裁决对账在 vitest 里）
+        run: |
+          node packages/tools/dist/cli.js --root . simulate --all
+          node packages/tools/dist/cli.js --root . validate --all
+          node packages/tools/dist/cli.js --root . simulate --all --games
+          node packages/tools/dist/cli.js --root . validate --all --games
+      - name: ship（生产构建 + 首屏字节 + 构建产物冒烟）
+        run: |
+          node packages/tools/dist/cli.js --root . ship --all
+          node packages/tools/dist/cli.js --root . ship --all --games
+      - name: assets check（文件 ↔ 清单 ↔ 生成器）
+        run: node packages/tools/dist/cli.js --root . assets check --demo 15-assets
+
+  mutation:
+    name: 变异测试（collision / physics / rng / hash）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm build
+      - run: corepack pnpm verify:mutation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-report
+          path: reports/mutation/

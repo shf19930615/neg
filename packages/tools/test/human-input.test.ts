@@ -124,10 +124,17 @@ describe('直播页面：切 Visual.key（帧动画）不重建视图（11-anima
           const h = window as unknown as { __neg: { renderer: { rebuilds: number; views: Map<number, { key: string }> } } }
           return { rebuilds: h.__neg.renderer.rebuilds, keys: [...h.__neg.renderer.views.entries()].map(([id, v]) => [id, v.key]) }
         })
+      // 每 250 ms 采一次、采 6 次：idle 是 4 帧 × 15 tick = 60 tick 一圈，相隔整 1 s 的两次快照帧号常常相同（T11 后帧时序更稳，正好踩中）
       const a = await snap()
-      await page.waitForTimeout(1000)
-      const b = await snap()
-      const changed = b.keys.filter(([id, key]) => a.keys.find((x) => x[0] === id)?.[1] !== key).length
+      let changed = 0
+      let prev = a
+      for (let i = 0; i < 5; i++) {
+        await page.waitForTimeout(250)
+        const next = await snap()
+        changed += next.keys.filter(([id, key]) => prev.keys.find((x) => x[0] === id)?.[1] !== key).length
+        prev = next
+      }
+      const b = prev
       expect(changed).toBeGreaterThan(0) // 帧动画确实在换 key
       expect(b.rebuilds - a.rebuilds).toBe(0) // 但没有视图被销毁重建
       await page.close()
