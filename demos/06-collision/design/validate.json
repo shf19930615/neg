@@ -1,6 +1,6 @@
 {
  "demo": "06-collision",
- "report": "06-collision-20261207-122825.simulate.json",
+ "report": "06-collision-20261207-154236.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,

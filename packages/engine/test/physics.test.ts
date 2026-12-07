@@ -9,6 +9,21 @@ const circle = (x: number, y: number, r: number) => ({ shape: 'circle' as const,
 const box = (x: number, y: number, w: number, h: number) => ({ shape: 'aabb' as const, w, h, r: 0, x, y })
 
 describe('collision.narrowphase', () => {
+  it('边界与方向（变异测试抓出来的缺口）：贴面 / 相切不算；四个方向的法线；角对角取 y 轴；不在原点的 containsPoint', () => {
+    expect(overlap(box(0, 0, 10, 10), box(-8, 0, 10, 10))).toEqual({ nx: -1, ny: 0, depth: 2 })
+    expect(overlap(box(0, 0, 10, 10), box(0, 8, 10, 10))).toEqual({ nx: 0, ny: 1, depth: 2 })
+    expect(overlap(box(0, 0, 10, 10), box(8, 8, 10, 10))).toEqual({ nx: 0, ny: 1, depth: 2 }) // px = py → y 轴
+    expect(overlap(box(0, 0, 10, 10), box(6, 8, 10, 10))).toEqual({ nx: 0, ny: 1, depth: 2 }) // px > py → y 轴
+    expect(overlap(circle(0, 0, 5), circle(10, 0, 5))).toBeNull() // 相切
+    expect(overlap(circle(0, 0, 5), circle(-8, 0, 5))).toEqual({ nx: -1, ny: 0, depth: 2 })
+    expect(overlap(box(0, 0, 10, 10), circle(15, 0, 5))).toBeNull() // 相切
+    expect(overlap(box(0, 0, 10, 10), circle(0, 0, 5))).toEqual({ nx: 1, ny: 0, depth: 5 }) // 圆心在盒正中：d = 0 → +x
+    expect(overlap(box(0, 0, 10, 10), circle(-7, 0, 5))).toEqual({ nx: -1, ny: 0, depth: 3 })
+    expect(overlap(box(0, 0, 10, 10), circle(0, -7, 5))).toEqual({ nx: 0, ny: -1, depth: 3 })
+    expect(shapeContainsPoint(box(0, 0, 10, 10), -5, 5)).toBe(true) // 含边界
+    expect(shapeContainsPoint(box(0, 0, 10, 10), 5.001, 0)).toBe(false)
+    expect([shapeContainsPoint(circle(10, 10, 5), 13, 14), shapeContainsPoint(circle(10, 10, 5), 13, 15), shapeContainsPoint(circle(10, 10, 5), 15, 10)]).toEqual([true, false, true]) // 不在原点的圆
+  })
   it('AABB-AABB：最小平移轴 + 深度', () => {
     expect(overlap(box(0, 0, 10, 10), box(8, 0, 10, 10))).toEqual({ nx: 1, ny: 0, depth: 2 })
     expect(overlap(box(0, 0, 10, 10), box(0, -8, 10, 10))).toEqual({ nx: 0, ny: -1, depth: 2 })
@@ -445,6 +460,50 @@ describe('单向平台 / 穿单 / 传感器 / 射线 / 移动平台（物理四�
     expect(raycast(w, { x: 5, y: 150, dx: 1, dy: 0, maxDist: 500 }, layer(0))).toBeNull()
     expect(raycast(w, { x: 5, y: 150, dx: 2, dy: 0, maxDist: 100 })?.x).toBeCloseTo(188, 9) // 非单位方向：命中点一样
     expect(raycast(w, { x: 5, y: 150, dx: -1, dy: 0, maxDist: 500 })).toBeNull() // 反方向没有东西
+  })
+
+  it('射线：每个分支（变异测试抓出来的缺口）—— 四个入射面 / 对角 / 擦角 / 切线 / 非单位方向 / 零方向 / maxDist 边界', () => {
+    type R = Parameters<typeof rayAabb>[0]
+    const B = (dx: number, dy: number, x = 0, y = 0, maxDist = 1000): R => ({ x, y, dx, dy, maxDist })
+    const box20 = (ray: R) => rayAabb(ray, 30, 30, 20, 20) // 盒子 20..40
+    expect(box20(B(1, 0, 0, 30))).toEqual({ t: 20, nx: -1, ny: 0 })
+    expect(box20(B(-1, 0, 60, 30))).toEqual({ t: 20, nx: 1, ny: 0 })
+    expect(box20(B(0, 1, 30, 0))).toEqual({ t: 20, nx: 0, ny: -1 })
+    expect(box20(B(0, -1, 30, 60))).toEqual({ t: 20, nx: 0, ny: 1 })
+    expect(box20(B(1, 1, 0, 0))).toEqual({ t: 20, nx: -1, ny: 0 }) // 先进 x 面
+    expect(box20(B(1, 1, 10, 0))).toEqual({ t: 20, nx: 0, ny: -1 }) // 先进 y 面（x 方向 t=10 已进入，y 面 t=20 才到）
+    expect(box20(B(-1, -1, 60, 60))).toEqual({ t: 20, nx: 1, ny: 0 })
+    const corner = box20(B(1, 1, 19.5, 19.5))
+    expect([corner?.t, corner?.nx, corner?.ny]).toEqual([0.5, -1, 0]) // 斜着擦过左上角（tmin = tmax）
+    expect(box20(B(2, 0, 0, 30))).toEqual({ t: 10, nx: -1, ny: 0 }) // 非单位方向：t 按方向计
+    const inside = box20(B(1, 1, 30, 30))! // 起点在盒内：−方向（归一化，1 ulp 内）
+    expect([inside.t, inside.nx, inside.ny]).toEqual([0, expect.closeTo(-Math.SQRT1_2, 12), expect.closeTo(-Math.SQRT1_2, 12)])
+    expect(box20(B(0, 0, 30, 30))).toEqual({ t: 0, nx: 0, ny: 0 }) // 零方向 + 盒内
+    expect([box20(B(0, 1, 0, 0)), box20(B(0, 1, 50, 0)), box20(B(1, 0, 0, 50)), box20(B(1, 0, 60, 30))]).toEqual([null, null, null, null]) // 平行错过 / 在后方（maxDist 在 raycast 层判）
+    const C = (ray: R, cx = 30, cy = 0, r = 5) => rayCircle(ray, cx, cy, r)
+    expect(C(B(-1, 0, 60, 0))).toEqual({ t: 25, nx: 1, ny: 0 })
+    expect(C(B(0, -1, 30, 60))).toEqual({ t: 55, nx: 0, ny: 1 }) // 从 y=60 向上：命中顶部 (30, 5)，距离 55
+    expect(C(B(0, -1, 30, 35))).toEqual({ t: 30, nx: 0, ny: 1 })
+    expect(C(B(0, 1, 30, -35))).toEqual({ t: 30, nx: 0, ny: -1 }) // 从下方向上：命中底部 (30, −5)
+    expect(C(B(0, 1, 30, 35))).toBeNull() // 圆在射线后方
+    expect(C({ x: 0, y: 5, dx: 1, dy: 0, maxDist: 100 })).toEqual({ t: 30, nx: 0, ny: 1 }) // 相切（disc = 0）也算命中
+    const diagC = C(B(1, 1, 25, -5))! // 斜着命中左上：t 按方向长度（√2）计，法线 = 命中点 − 圆心
+    expect([diagC.t, diagC.nx, diagC.ny]).toEqual([expect.closeTo((Math.SQRT2 * 5 - 5) / Math.SQRT2, 12), expect.closeTo(-Math.SQRT1_2, 12), expect.closeTo(-Math.SQRT1_2, 12)])
+    const cin = C(B(1, 1, 28, 0))! // 起点在圆内、对角
+    expect([cin.t, cin.nx, cin.ny]).toEqual([0, expect.closeTo(-Math.SQRT1_2, 12), expect.closeTo(-Math.SQRT1_2, 12)])
+    expect(C(B(2, 0, 0, 0))).toEqual({ t: 12.5, nx: -1, ny: 0 }) // 非单位方向
+    expect(C(B(0, 0, 0, 0))).toBeNull() // 零方向
+    const WALL = layer(2)
+    const w = createWorld(defineScene({ name: 'ray2', systems: [], setup: (x) => void x }))
+    w.spawn(Position({ x: 200, y: 150 }), Collider({ shape: 'circle', r: 12, layer: WALL, mask: 0, static: true }))
+    w.spawn(Position({ x: 395, y: 150 }), Collider({ shape: 'aabb', w: 10, h: 300, layer: WALL, mask: 0, static: true }))
+    expect(raycast(w, { x: 5, y: 150, dx: 1, dy: 0, maxDist: 183 })?.dist).toBe(183) // 命中距离恰好 = maxDist
+    expect(raycast(w, { x: 5, y: 150, dx: 1, dy: 0, maxDist: 182.9 })).toBeNull()
+    expect(raycastAll(w, { x: 5, y: 150, dx: 1, dy: 0, maxDist: 400 }).map((h) => [h.x, h.y])).toEqual([[188, 150], [390, 150]]) // 命中点
+    // 斜向：从 (50, 300) 沿 (1, −1) 正好穿过中柱中心 → 命中在 (中心 − 12 × 单位方向)，法线 = (−√½, +√½)
+    const diag = raycast(w, { x: 50, y: 300, dx: 1, dy: -1, maxDist: 500 }, WALL)!
+    expect([diag.dist, diag.x, diag.y, diag.nx, diag.ny]).toEqual([expect.closeTo(150 - 12 / Math.SQRT2, 9), expect.closeTo(200 - 12 / Math.SQRT2, 9), expect.closeTo(150 + 12 / Math.SQRT2, 9), expect.closeTo(-Math.SQRT1_2, 12), expect.closeTo(Math.SQRT1_2, 12)])
+    expect(raycast(w, { x: 50, y: 300, dx: 1, dy: -1, maxDist: 100 }, WALL)).toBeNull() // 100 个单位方向长度内没到
   })
 
   it('移动平台：pingpong 往返 + 端点停留；乘坐者被带走且保持 grounded；platformUnder 给出速度；快照回滚后路径状态一致', () => {

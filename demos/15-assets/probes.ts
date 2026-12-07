@@ -2,14 +2,17 @@ import {
   AUDIO_BUDGETS, AUDIO_GENERATORS, FORGE_GENERATORS, INFLATE_MAX_OUTPUT, PNG_MAX_DIMENSION, PNG_MAX_PIXELS, MemoryStorage, PrefixStorage, Rng, SilentAudio, Visual, analyzeAudio, atlasOverlaps, attachAudio, audioSinkOf, audioSystem, defineProbe,
   checkAudioBudget, checkForgeManifest, checkImageBudget, composeAtlas, contactSheet, createPixels, crc32, decodePng, decodeWav, deflateZlib, diffManifests, encodePng, encodeWav, fadeEdges, FileSourceUnavailable,
   fillPixels, filterLowpass, forgeRng, getAlpha, getPixel, hashBytes, hashPixels, inflateZlib, keyColor, makePlaceholder, makeSheet, mergeAudioBudget, mixAudio, normalizeAudio, packAtlas, pixelsEqual, probeImage,
+  bmFontToFont, fontAtlasRects, fontHasGlyph, fontTextPixels, fontTextSize, glyphAdvance, glyphTextureKey, parseBmFont, parseFontFile,
   quantizePalette, requestBgm, requestSfx, resampleAudio, runForge, scalePixels, setPixel, sheetDiff, sliceSheet, synthAudio, synthMelody, trimSilence, trimPixels, validateForgeSpec, validateManifest,
-  waveformImage, wavInfo,
+  waveformImage, wavInfo, type BitmapFont,
+  Text,
   type AssetEntry, type AssetManifest, type Atlas, type AtlasItem, type AtlasRect, type AudioAnalysis, type AudioAssetSpec, type AudioBudget, type AudioGen, type ButtonName, type DecodedWav, type ForgeManifest,
   type AudioGenContext, type FileAudioParams, type FileImageParams, type ForgeManifestEntry, type ForgeOptions, type ForgeResult, type ForgeSpec, type GeneratedAudio, type GeneratedImage, type ImageAssetSpec,
   type ImageBudget, type ImageGen,
   type ImageGenContext, type ImageProbe, type ManifestDiff, type ManifestIssue, type ManifestIssueKind, type MelodyOptions, type QuantizeResult, type TrimResult,
   type NoteSpec, type PixelBuffer, type PlaceholderKind, type PlaceholderSpec, type Probe, type ScriptedInput, type StorageBridge, type SynthKind, type SynthOptions, type WavInfo, type World,
 } from '@neg/engine'
+import { findTagged } from '../_shared/kit'
 import { forgeOf, pixelsOf, readState, touchStorage, tuning, writeState } from './demo'
 import { generators } from './forge'
 import type { ManifestData, SoundsData } from './content'
@@ -123,8 +126,8 @@ export const probes: Probe<S>[] = [
       const heroSpec = s.forge.spec.images.find((x) => x.key === 'hero') as ImageAssetSpec
       t.eq([hero.w, hero.h, hero.frames, hero.file, hero.generator, heroSpec.keepFrames], [96, 16, 6, 'hero.png', 'hero', 2], 'hero.png = 6 帧横排 96×16，前 2 帧锁定')
       t.eq(s.forge.issues, [], '7 个资产预算全过')
-      t.eq(s.forge.skipped, ['bg'], '外部文件资产（bg）没有 loadFile → 跳过（不是问题）')
-      t.eq([t.world.blackboard.get('forgeIssues'), t.world.blackboard.get('forgeAssets'), t.world.blackboard.get('forgeFiles'), t.world.blackboard.get('forgeSkipped'), t.world.blackboard.get('bgHandmade')], [0, 7, 1, 1, false], 'HUD forgeIssues / forgeAssets / forgeFiles / forgeSkipped；无头时 bg 是占位符')
+      t.eq(s.forge.skipped, ['bg', 'tiny12'], '外部文件资产（bg、BMFont 图集 tiny12）没有 loadFile → 跳过（不是问题）')
+      t.eq([t.world.blackboard.get('forgeIssues'), t.world.blackboard.get('forgeAssets'), t.world.blackboard.get('forgeFiles'), t.world.blackboard.get('forgeSkipped'), t.world.blackboard.get('bgHandmade')], [0, 8, 2, 2, false], 'HUD forgeIssues / forgeAssets / forgeFiles / forgeSkipped；无头时 bg 是占位符')
       const p: ImageProbe = hero.probe
       t.between(p.alphaRatio, 0.3, 0.8, 'alphaRatio ∈ (0.3, 0.8)：有留白也有内容')
       t.eq(p.paletteSize, 6, '5 色（斗篷 ×2 / 皮肤 / 眼睛 / 靴子）+ 透明')
@@ -371,7 +374,7 @@ export const probes: Probe<S>[] = [
     expect: (s, t) => {
       const spec: ForgeSpec = s.forge.spec
       t.eq(validateForgeSpec(spec), [], 'forge.yaml 规格合法')
-      t.eq([spec.version, spec.seed, spec.sampleRate, spec.images.map((x) => x.key), spec.audio.map((x) => x.key)], [1, 7, 22050, ['hero', 'tiles', 'bg'], ['jump', 'pickup', 'explosion', 'theme']], '规格内容')
+      t.eq([spec.version, spec.seed, spec.sampleRate, spec.images.map((x) => x.key), spec.audio.map((x) => x.key)], [1, 7, 22050, ['hero', 'tiles', 'bg', 'tiny12'], ['jump', 'pickup', 'explosion', 'theme']], '规格内容')
       // 确定性：再跑一遍 → 同哈希 / 同字节
       const opts: ForgeOptions = { imageGens: generators, review: true }
       const again = runForge(spec, opts)
@@ -567,6 +570,39 @@ export const probes: Probe<S>[] = [
       t.eq([like.get('k'), new PrefixStorage({ get: () => null, set: () => {}, remove: () => {} }, 'p:').keys()], ['v', []], 'StorageBridge 结构兼容；无 keys 的底层返回空')
       inner.clear()
       t.eq(inner.size, 0, 'clear')
+    },
+  }),
+
+  // BMFont（.fnt 文本）→ 图集字体：neg font import 写进 data/fonts.yaml 的就是这份度量；字形纹理在页面上从 assets/tiny12.png 切出
+  defineProbe({
+    id: 'bmfont_atlas',
+    ticks: 1,
+    setup,
+    expect: (_s, t) => {
+      const w = t.world
+      const bm = parseBmFont('info face="x" size=10\ncommon lineHeight=12 base=9\npage id=0 file="p.png"\nchar id=66 x=1 y=2 width=3 height=4 xoffset=-1 yoffset=2 xadvance=5 page=0 chnl=0\nchar id=20013 x=10 y=0 width=10 height=10 xoffset=0 yoffset=1 xadvance=11 page=0 chnl=0\n')
+      t.eq([bm.size, bm.lineHeight, bm.base, bm.pages], [10, 12, 9, ['p.png']], 'parseBmFont：info / common / page')
+      t.eq(bm.glyphs['B'], { x: 1, y: 2, w: 3, h: 4, xoff: -1, yoff: 2, xadv: 5 }, 'parseBmFont：char 行的矩形 / 偏移 / 步进（id = 码点）')
+      t.eq(bm.glyphs['中']?.w, 10, '中文按码点 20013 落到键 中')
+      const font: BitmapFont = bmFontToFont('x', bm, 'xpage')
+      t.eq(fontAtlasRects(font), [
+        { key: 'xpage/B', x: 1, y: 2, w: 3, h: 4 },
+        { key: 'xpage/中', x: 10, y: 0, w: 10, h: 10 },
+      ], 'bmFontToFont → fontAtlasRects：键 = <纹理键>/<字符>（TextureStore.fromAtlas 用它注册）')
+      t.eq([fontTextSize(font, 'B中'), fontTextSize(font, '中B中').w], [{ w: 16, h: 12, lines: 1 }, 27], '图集字体尺寸：xadv 求和（含最后一个）、行高 = lineHeight')
+      t.eq([glyphAdvance(font, 'B'), glyphAdvance(font, '?'), glyphTextureKey(font, '中')], [5, 10, 'xpage/中'], '步进：字形 xadv / 缺字符 = w + gap；纹理键')
+      t.eq([fontHasGlyph(font, '中'), fontHasGlyph(font, '?')], [true, false], 'fontHasGlyph 对图集字体看 glyphs 表')
+      t.truthy(((() => { try { fontTextPixels(font, 'B'); return false } catch { return true } })()), 'fontTextPixels 对图集字体抛错（字形是纹理，没有可数的像素）')
+      // 项目里的 tiny12（neg font import 生成）：data/fonts.yaml 经 FontFile schema 校验 → parseFontFile
+      const ff = parseFontFile(w.data.get('fonts'))
+      const tiny: BitmapFont = ff['tiny12']!
+      t.eq([Object.keys(ff), tiny.atlas?.texture, tiny.atlas?.lineHeight, tiny.atlas?.base, Object.keys(tiny.atlas?.glyphs ?? {}).sort()], [['tiny12'], 'tiny12', 14, 12, ['A', '中']], 'data/fonts.yaml 的 tiny12：图集键 = 资产 key（assets/tiny12.png）')
+      t.eq(fontAtlasRects(tiny).map((r) => [r.key, r.x, r.w]), [['tiny12/A', 0, 12], ['tiny12/中', 12, 12]], 'tiny12 的子矩形')
+      t.eq([tiny.atlas?.glyphs['A']?.xoff, tiny.atlas?.glyphs['A']?.yoff, tiny.atlas?.glyphs['A']?.xadv], [0, 1, 13], 'BMFont 的笔尖偏移 / 步进（视图按它摆精灵）')
+      const forge = w.blackboard.get('_forge') as { spec: { images: Array<{ key: string; generator: string; license?: string }> } }
+      const entry = forge.spec.images.find((x) => x.key === 'tiny12')!
+      t.eq([entry.generator, entry.license?.slice(0, 3)], ['file', 'CC0'], '页图片走资产管线：forge.yaml 的 generator: file + license')
+      t.eq(w.get(findTagged(w, 'bmText'), Text)?.text, 'A中', '页面上的图集字体文字（纹理在 settle 里从 assets/tiny12.png 切出）')
     },
   }),
 ]

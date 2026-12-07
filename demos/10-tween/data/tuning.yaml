@@ -1,3 +1,5 @@
 view: { w: 400, h: 300 }
 gallery: { duration: 2, spacing: 34, y0: 40, rows: 4 }   # 31 个缓动点：每行 8 个，从左到右循环
 demo: { sequenceStep: 0.6, yoyoDuration: 1.2 }
+# 存档友好的补间轨道（sampleTween）：从 y 往上跳 24 px 再回落（yoyo），每 period tick 重复一次；起点 tick 在 blackboard（按 A 重新起跳）
+track: { from: 0, to: -24, duration: 0.6, repeat: 1, yoyo: true, ease: 'quadOut', x: 200, y: 270, period: 120 }

@@ -5,8 +5,8 @@
     "@neg/render-pixi",
     "@neg/content"
   ],
-  "total": 43,
-  "covered": 43,
+  "total": 45,
+  "covered": 45,
   "exports": [
     {
       "module": "tilemap",
@@ -329,6 +329,24 @@
         "08-tilemap",
         "13-render",
         "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "FontFile",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "FontFileData",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
       ],
       "ignored": false
     },

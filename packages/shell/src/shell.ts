@@ -1,7 +1,7 @@
 import { FixedStepLoop, WebInput, WebPlatform, WebStorage, startGame, type Game } from '@neg/platform'
 import { PixiRenderer, TextureStore, type RenderStats, type TilePalette, type VisualRegistry } from '@neg/render-pixi'
 import type { DemoDef } from '@neg/core-api'
-import type { World } from '@neg/engine'
+import type { BitmapFont, World } from '@neg/engine'
 import { renderApiPanel, type ApiInfo } from './panel'
 import { renderHud, type HudRow } from './hud'
 import { renderGuide } from './guide'
@@ -33,6 +33,17 @@ export interface ShellOptions {
    * （T3：lights-out 之外的两个游戏与 99-showcase 都为震屏各开了一个 FixedStepLoop）。
    */
   onFrame?: (ctx: { world: World; game: Game; renderer: PixiRenderer; stats: RenderStats; dt: number }) => void
+  /**
+   * 画布适配（CSS 尺寸，渲染分辨率始终是 viewSize）：
+   *   - 'down'（默认）：视口 / 列比画布小时按比例缩小（手机竖屏、窄窗口），放大不变形 —— 纯 CSS（max-width 100%），横竖屏切换自动跟随
+   *   - 'both'：小的缩、大的也放大到填满可用区域（?fit=1）：JS 在 resize / orientationchange 时按 min(可用宽/画布宽, 可用高/画布高) 重算
+   *   - false：固定 viewSize 像素（?fit=0）
+   * 输入坐标不受影响：WebInput 按 canvas 的 bounding rect 换算成设计坐标。
+   * neg screenshot 把视口设成桌面布局的宽度（画布不缩放），所以基线与这里的适配无关
+   */
+  fit?: false | 'down' | 'both'
+  /** 位图字体表（data/fonts.yaml → parseFontFile）：bitmapText 视图按 spec.font 取；中文走这里 */
+  fonts?: Readonly<Record<string, BitmapFont>>
 }
 
 export type { HudRow, ApiInfo }
@@ -50,6 +61,45 @@ export interface Shell {
   hudLoop: FixedStepLoop
   /** 手动重启（整页重载，回到初始世界） */
   restart: () => void
+  /** 当前生效的画布适配模式 */
+  fit: false | 'down' | 'both'
+}
+
+/**
+ * 画布 CSS 适配：'both' 时把画布放大 / 缩小到可用区域（保持比例），并在视口变化时重算。
+ * 可用宽 = 画布所在列的内容宽（桌面两列布局里是 body 的第一列；手机单列布局里就是视口减 padding）；可用高 = 视口高减 padding。
+ */
+export function applyFit(canvas: HTMLCanvasElement, viewW: number, viewH: number, mode: false | 'down' | 'both'): () => void {
+  canvas.style.maxWidth = ''
+  canvas.style.width = `${viewW}px`
+  canvas.style.height = `${viewH}px`
+  canvas.dataset['fit'] = mode === false ? 'off' : mode
+  if (mode === false) return () => {}
+  if (mode === 'down') {
+    // 纯 CSS：style.css 里 canvas#game[data-fit='down'] { max-width: 100%; height: auto }
+    canvas.style.width = ''
+    canvas.style.height = ''
+    return () => {}
+  }
+  const parent = canvas.parentElement ?? document.body
+  const relayout = (): void => {
+    const availW = Math.max(1, parent.clientWidth - 0.5)
+    const availH = Math.max(1, window.innerHeight - 32)
+    const s = Math.min(availW / viewW, availH / viewH)
+    canvas.style.width = `${Math.floor(viewW * s)}px`
+    canvas.style.height = `${Math.floor(viewH * s)}px`
+  }
+  relayout()
+  // 三种触发：窗口 resize（桌面拖窗口）、orientationchange（手机横竖屏）、父元素尺寸变化（布局换列、面板折叠）
+  window.addEventListener('resize', relayout)
+  window.addEventListener('orientationchange', relayout)
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(relayout)
+  observer?.observe(parent)
+  return () => {
+    window.removeEventListener('resize', relayout)
+    window.removeEventListener('orientationchange', relayout)
+    observer?.disconnect()
+  }
 }
 
 declare global {
@@ -80,12 +130,14 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   const viewSize = demo.viewSize ?? { w: 800, h: 600 }
   canvas.width = viewSize.w
   canvas.height = viewSize.h
-  canvas.style.width = `${viewSize.w}px`
-  canvas.style.height = `${viewSize.h}px`
+  // 画布适配：?fit=1 放大到填满 / ?fit=0 固定像素 / 默认 ShellOptions.fit（'down'：只缩小）
+  const fitParam = params.get('fit')
+  const fit: false | 'down' | 'both' = fitParam === '1' ? 'both' : fitParam === '0' ? false : (opts.fit ?? 'down')
+  applyFit(canvas, viewSize.w, viewSize.h, fit)
 
   const platform = new WebPlatform(canvas, viewSize)
   const textures = opts.textures ?? new TextureStore()
-  const renderer = new PixiRenderer({ visuals: view, width: viewSize.w, height: viewSize.h, background: demo.background, enableFx: !deterministic, textures, tiles: opts.tiles })
+  const renderer = new PixiRenderer({ visuals: view, width: viewSize.w, height: viewSize.h, background: demo.background, enableFx: !deterministic, textures, tiles: opts.tiles, fonts: opts.fonts })
   const bot = botKey ? (demo.bots?.[botKey] ?? null) : null
   const game: Game = startGame({
     platform,
@@ -162,7 +214,7 @@ export function mountDemo(demo: DemoDef, view: VisualRegistry, opts: ShellOption
   const restart = (): void => {
     location.reload()
   }
-  return { demo, game, platform, input: platform.input, storage: platform.storage, renderer, textures, canvas, hudLoop, restart }
+  return { demo, game, platform, input: platform.input, storage: platform.storage, renderer, textures, canvas, hudLoop, restart, fit }
 }
 
 /** 同一个壳，游戏视角的名字（games/ 与仓库外项目用 mountGame；不传 api 就没有"API 覆盖"面板） */

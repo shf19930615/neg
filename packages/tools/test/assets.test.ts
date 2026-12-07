@@ -68,7 +68,7 @@ function logoSource(): PixelBuffer {
 }
 
 describe.skipIf(gate(hasDist, 'dist（先 corepack pnpm build）'))('neg assets', () => {
-  it('gen：写出 7 个资产 + manifest + 7 张目检图；确定性（两次字节一致）；check 读回全一致', async () => {
+  it('gen：写出 8 个资产 + manifest + 8 张目检图；确定性（两次字节一致）；check 读回全一致', async () => {
     const p = await loadProject(DEMO)
     const out = mkdtempSync(join(tmpdir(), 'neg-assets-'))
     const outDir = join(out, 'assets')
@@ -76,11 +76,11 @@ describe.skipIf(gate(hasDist, 'dist（先 corepack pnpm build）'))('neg assets'
     const r = generateAssets(p, { outDir, reviewDir })
     expect(r.issues).toEqual([])
     expect(r.ok).toBe(true)
-    expect(r.written.map((f) => f).sort()).toEqual(['bg.png', 'hero.png', 'jump.wav', 'manifest.json', 'pickup.wav', 'explosion.wav', 'theme.wav', 'tiles.png'].sort())
-    expect(readdirSync(reviewDir).sort()).toEqual(['bg.contact.png', 'explosion.wave.png', 'hero.contact.png', 'jump.wave.png', 'pickup.wave.png', 'theme.wave.png', 'tiles.contact.png'])
-    expect(r.diff?.added).toHaveLength(7) // 首版：全部 added
+    expect(r.written.map((f) => f).sort()).toEqual(['bg.png', 'hero.png', 'jump.wav', 'manifest.json', 'pickup.wav', 'explosion.wav', 'theme.wav', 'tiles.png', 'tiny12.png'].sort())
+    expect(readdirSync(reviewDir).sort()).toEqual(['bg.contact.png', 'explosion.wave.png', 'hero.contact.png', 'jump.wave.png', 'pickup.wave.png', 'theme.wave.png', 'tiles.contact.png', 'tiny12.contact.png'])
+    expect(r.diff?.added).toHaveLength(8) // 首版：全部 added
     const manifest = JSON.parse(readFileSync(join(outDir, 'manifest.json'), 'utf8')) as { images: Array<{ key: string; hash: string }>; audio: Array<{ key: string; hash: string }> }
-    expect(manifest.images.map((e) => e.key)).toEqual(['hero', 'tiles', 'bg'])
+    expect(manifest.images.map((e) => e.key)).toEqual(['hero', 'tiles', 'bg', 'tiny12']) // tiny12 = BMFont 页图片（neg font import 登记的 file 资产）
     expect(manifest.audio.map((e) => e.key)).toEqual(['jump', 'pickup', 'explosion', 'theme'])
     // 再跑一次：字节级一致、diff 全部 unchanged
     const before = readFileSync(join(outDir, 'hero.png'))
@@ -91,7 +91,7 @@ describe.skipIf(gate(hasDist, 'dist（先 corepack pnpm build）'))('neg assets'
     const c = checkAssets(p, { outDir })
     expect(c.issues).toEqual([])
     expect(c.ok).toBe(true)
-    expect(c.files.map((f) => f.key)).toEqual(['hero', 'tiles', 'bg', 'jump', 'pickup', 'explosion', 'theme'])
+    expect(c.files.map((f) => f.key)).toEqual(['hero', 'tiles', 'bg', 'tiny12', 'jump', 'pickup', 'explosion', 'theme'])
     expect(c.files.every((f) => f.hash === manifest.images.find((e) => e.key === f.key)?.hash || f.hash === manifest.audio.find((e) => e.key === f.key)?.hash)).toBe(true)
     // 篡改 hero.png 的一个字节 → CRC 校验失败 → check 红且说明原因
     const hero = readFileSync(join(outDir, 'hero.png'))
@@ -124,7 +124,7 @@ describe.skipIf(gate(hasDist, 'dist（先 corepack pnpm build）'))('neg assets'
     expect([refused.ok, refused.written, refused.issues]).toEqual([false, [], ['hero: 前 2 帧与上一版不同（keepFrames）—— 改旧帧是人的决策，确认后用 --force']])
     expect(readFileSync(join(outDir, 'hero.png')).equals(first)).toBe(true) // 旧文件原封不动
     const forced = generateAssets(changed, { outDir, reviewDir: null, force: true })
-    expect([forced.ok, forced.written.length, forced.diff?.changed]).toEqual([false, 8, ['image:hero']])
+    expect([forced.ok, forced.written.length, forced.diff?.changed]).toEqual([false, 9, ['image:hero']])
     expect(readFileSync(join(outDir, 'hero.png')).equals(first)).toBe(false)
     // 现在旧版就是红的：下一版（再换个披风色）依旧被门禁挡住，直到人再 --force
     const again = generateAssets(p, { outDir, reviewDir: null })
@@ -258,8 +258,8 @@ describe.skipIf(gate(hasDist, 'dist（先 corepack pnpm build）'))('neg assets'
     const gen = await cli(['assets', 'gen', '--demo', '15-assets', '--out', outDir, '--review-dir', reviewDir])
     expect(gen.code).toBe(0)
     const g = gen.json as { ok: boolean; written: string[]; review: string[]; assets: Array<{ key: string; issues: string[]; hash: string }> }
-    expect([g.ok, g.written.length, g.review.length]).toEqual([true, 8, 7])
-    expect(g.assets.map((a) => a.key)).toEqual(['hero', 'tiles', 'bg', 'jump', 'pickup', 'explosion', 'theme'])
+    expect([g.ok, g.written.length, g.review.length]).toEqual([true, 9, 8])
+    expect(g.assets.map((a) => a.key)).toEqual(['hero', 'tiles', 'bg', 'tiny12', 'jump', 'pickup', 'explosion', 'theme'])
     expect(g.assets.every((a) => a.issues.length === 0)).toBe(true)
     const check = await cli(['assets', 'check', '--demo', '15-assets', '--out', outDir])
     expect([check.code, (check.json as { ok: boolean }).ok]).toEqual([0, true])
@@ -279,7 +279,7 @@ describe.skipIf(gate(hasDist, 'dist（先 corepack pnpm build）'))('neg assets'
     expect(existsSync(join(out, 'never'))).toBe(false)
     // --pretty 人类可读；非法 action
     const pretty = await runCli(['assets', 'check', '--demo', '15-assets', '--pretty'])
-    expect(pretty.stdout).toContain('7 个文件 ↔ 清单 一致')
+    expect(pretty.stdout).toContain('8 个文件 ↔ 清单 一致')
     expect((await cli(['assets', 'nope', '--demo', '15-assets'])).code).not.toBe(0)
     expect(existsSync(join(reviewDir, 'hero.contact.png'))).toBe(true)
   })

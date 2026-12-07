@@ -207,6 +207,8 @@ export const scene = defineScene({
     label(world, `placeholders seed ${t.seed}: ${Object.values(hashes).map((h) => h.slice(0, 4)).join(' ')}`, 230, 0xcbd5e1)
     label(world, `synth peaks: ${Object.entries(stats).map(([k, v]) => `${k} ${v.peak.toFixed(2)}`).join('  ')}`, 244, 0xcbd5e1)
     label(world, `a jump · b pickup · x explosion · y bgm · a 也记一次点击（存档）`, 258, 0x94a3b8)
+    // BMFont 图集字体：字形来自 assets/tiny12.png（neg font import 登记的 file 资产）
+    world.spawnFrom('label', { Position: { x: 300, y: 120 }, Visual: { key: 'bmText', z: 90 }, Text: { text: 'A中', size: 0, color: 0xfbbf24, dx: 0, dy: 0 }, Tag: { value: 'bmText' } })
   },
 })
 

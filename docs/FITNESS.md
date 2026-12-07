@@ -125,8 +125,8 @@ demo 侧的压力负载（每帧成本 p50 / p95，含软件光栅化）：06-co
 - 平衡闭环：bot × 多局 simulate → 可证伪约束（三个游戏 55 条约束全部来自真实报告）
 
 **不适合 / 会别扭**（现在）
-- 画布内中文 UI、长文本（位图字模只有 ASCII 常用子集；`text` 视图在无头环境也只有 ASCII 可靠）
-- 要跨存档恢复的动画（tween 快照只在同一个 TweenManager 实例内有效）
+- 画布内长文本 / 混排（T11 之后中文可以了：`neg font bake` 烘焙用到的字 → `bitmapText` 的 `font`；但字模是 12×12 像素数据，字号一大就糙，不在字模里的字画成方框；`text` 视图在无头环境仍只有 ASCII 可靠）
+- 要跨存档恢复的 TweenManager 动画（实例快照只在同一个 TweenManager 内有效）—— 改用纯函数轨道 `sampleTween`（T11）：起点 tick 进 blackboard，save / load 天然一致
 - 对真机 60 fps 有硬要求的项目：只能证明软件光栅化下的成本上限，真机要人测
 - 微信 / Steam：没有任何平台适配代码
 
@@ -134,5 +134,5 @@ demo 侧的压力负载（每帧成本 p50 / p95，含软件光栅化）：06-co
 
 1. **T7**：找人在真机上按 `neg ship` 的真机清单测一轮，并试玩 climb-peak 10 分钟 —— 这是现在唯一没有证据的一层
 2. 拿这三个"已修"的能力再做一轮游戏（第二轮 T3）：验证悬停瞄准、TileLayer 贴图、`tint / alpha`、`bitmapText`、`Emitter.config` 在新会话里真的让"别扭"变少（FRICTION 条数与首次可玩轮次应下降）
-3. 中文字模（字体烘焙进资产管线：`generator: font`）与跨存档的 tween（数据化 spec）
+3. ✓ T11：中文字模（`neg font bake` / `import` → data/fonts.yaml）与跨存档的 tween（`sampleTween` 轨道）
 4. 之后才轮到微信适配（`Platform.target` 已预留，但渲染层依赖 canvas / WebGL）

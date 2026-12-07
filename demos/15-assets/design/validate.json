@@ -1,12 +1,12 @@
 {
  "demo": "15-assets",
- "report": "15-assets-20261207-122832.simulate.json",
+ "report": "15-assets-20261207-154243.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,
  "unfalsifiable": [],
- "constraints": "1ba9f40ceaafdad8",
- "content": "57ada8c1974a56e5",
+ "constraints": "531245807adeed7c",
+ "content": "551ff223f9b721c7",
  "results": [
   {
    "metric": "fixedIssues_mean",
@@ -18,8 +18,8 @@
   {
    "metric": "forgeAssets_mean",
    "op": "between",
-   "expected": "∈ [7, 7]",
-   "actual": 7,
+   "expected": "∈ [8, 8]",
+   "actual": 8,
    "ok": true
   },
   {
@@ -39,16 +39,16 @@
   {
    "metric": "forgeFiles_mean",
    "op": "between",
-   "expected": "∈ [1, 1]",
-   "actual": 1,
+   "expected": "∈ [2, 2]",
+   "actual": 2,
    "ok": true
   },
   {
    "metric": "forgeSkipped_mean",
    "bot": "idle",
    "op": "between",
-   "expected": "∈ [1, 1]",
-   "actual": 1,
+   "expected": "∈ [2, 2]",
+   "actual": 2,
    "ok": true
   },
   {
@@ -106,12 +106,12 @@
  ],
  "runs": {
   "idle": [
-   "fae9d795bc426d4b",
-   "fae9d795bc426d4b"
+   "1d36c65038cd90f3",
+   "1d36c65038cd90f3"
   ],
   "clicker": [
-   "b09c476fefb869f1",
-   "b09c476fefb869f1"
+   "78a89576b246c639",
+   "78a89576b246c639"
   ]
  }
 }

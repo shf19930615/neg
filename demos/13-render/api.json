@@ -4,9 +4,45 @@
     "render",
     "@neg/render-pixi"
   ],
-  "total": 32,
-  "covered": 32,
+  "total": 52,
+  "covered": 52,
   "exports": [
+    {
+      "module": "render",
+      "name": "AtlasGlyph",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "BUILTIN_FONT",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "BUILTIN_FONT_NAME",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "BitmapFont",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
     {
       "module": "render",
       "name": "BitmapTextAlign",
@@ -19,6 +55,15 @@
     {
       "module": "render",
       "name": "BitmapTextSize",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "BmFontFile",
       "kind": "type",
       "coveredIn": [
         "13-render"
@@ -72,6 +117,15 @@
     },
     {
       "module": "render",
+      "name": "FontFileData",
+      "kind": "type",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
       "name": "FrameItem",
       "kind": "type",
       "coveredIn": [
@@ -100,6 +154,15 @@
     {
       "module": "render",
       "name": "MISSING_GLYPH",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "PIXEL_ON",
       "kind": "value",
       "coveredIn": [
         "13-render"
@@ -162,6 +225,15 @@
     },
     {
       "module": "render",
+      "name": "bmFontToFont",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
       "name": "buildFrame",
       "kind": "value",
       "coveredIn": [
@@ -180,6 +252,78 @@
     },
     {
       "module": "render",
+      "name": "fontAtlasRects",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "fontGlyph",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "fontGlyphRows",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "fontHasGlyph",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "fontLineHeight",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "fontTextPixels",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "fontTextSize",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "glyphAdvance",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
       "name": "glyphRows",
       "kind": "value",
       "coveredIn": [
@@ -189,7 +333,43 @@
     },
     {
       "module": "render",
+      "name": "glyphTextureKey",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
       "name": "hasGlyph",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "missingRows",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "parseBmFont",
+      "kind": "value",
+      "coveredIn": [
+        "13-render"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "render",
+      "name": "parseFontFile",
       "kind": "value",
       "coveredIn": [
         "13-render"

@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, RenderTexture, Sprite, Text as PixiText, type IApplicationOptions } from 'pixi.js'
-import { buildFrame, cameraSet, Collider, UiRect, type BitmapTextAlign, type CameraSet, type EntityId, type FrameItem, type FrameStats, type VisualRegistry, type VisualSpec, type World } from '@neg/engine'
+import { BUILTIN_FONT, buildFrame, cameraSet, Collider, UiRect, type BitmapFont, type BitmapTextAlign, type CameraSet, type EntityId, type FrameItem, type FrameStats, type VisualRegistry, type VisualSpec, type World } from '@neg/engine'
 import { BitmapTextView } from './bitmap-text'
 import { TileLayerViews, type TilePalette } from './tiles'
 import { ParticleViews } from './particles'
@@ -25,6 +25,8 @@ export interface PixiRendererOptions {
   resolution?: number
   /** 瓦片调色板（TileLayer 实体） */
   tiles?: TilePalette
+  /** 位图字体表（名字 → BitmapFont；data/fonts.yaml 经 parseFontFile）：bitmapText 视图按 spec.font 取，没有 = 内置 3×5 */
+  fonts?: Readonly<Record<string, BitmapFont>>
 }
 
 export interface RenderStats {
@@ -133,7 +135,8 @@ export class PixiRenderer implements Renderer {
       background: this.opts.background ?? 0x1a1d23,
       antialias: true,
       resolution: this.opts.resolution ?? 1,
-      autoDensity: true,
+      // autoDensity 会让 Pixi 把 canvas.style.width/height 写成分辨率像素：壳的 fit（CSS 适配）与它打架 → 画布 CSS 尺寸只由 @neg/shell 的 applyFit 管
+      autoDensity: false,
     }
     const app = new Application(options)
     app.ticker.stop()
@@ -181,7 +184,7 @@ export class PixiRenderer implements Renderer {
       // 曾把 text 放进键 → HUD 文字每 tick 变一次就销毁 + 新建一个 Text（canvas 栅格化 + 纹理上传 + GC）：
       // 几百实体的游戏里 HUD 一行就吃掉一半帧预算（T3 swarm-arena / climb-peak）
       // 位图文字的颜色每帧经 tint 应用（Text.color 变化不重建）
-      const sizeKey = `${spriteW ?? size.w}x${spriteH ?? size.h}|${item.textSize}|${spec.type === 'bitmapText' ? '' : item.textColor}`
+      const sizeKey = `${spriteW ?? size.w}x${spriteH ?? size.h}|${item.textSize}|${spec.type === 'bitmapText' ? `font:${spec.font ?? ''}` : item.textColor}`
       let view = this.views.get(item.id)
       if (!view) {
         view = this.makeView(item.key, spec, size, sizeKey, text, item.textSize, item.textColor)
@@ -200,8 +203,8 @@ export class PixiRenderer implements Renderer {
       }
       // 位图文字：每帧对一次内容 / 颜色（没变就什么都不做）。着色优先级：Visual.tint → 规格 color → Text.color
       if (view.bitmap) {
-        const bs = view.spec as { color?: number; scale?: number; align?: BitmapTextAlign }
-        view.bitmap.setText(text, bs.scale ?? 1, item.tint ?? bs.color ?? item.textColor, bs.align ?? 'left')
+        const bs = view.spec as { color?: number; scale?: number; align?: BitmapTextAlign; font?: string }
+        view.bitmap.setText(text, bs.scale ?? 1, item.tint ?? bs.color ?? item.textColor, bs.align ?? 'left', this.fontOf(bs.font), this.textures)
       }
       const layer = item.space === 'screen' ? this.screenLayer : this.worldLayer
       if (view.display.parent !== layer) layer.addChild(view.display)
@@ -278,6 +281,11 @@ export class PixiRenderer implements Renderer {
     return true
   }
 
+  /** spec.font → 字体表里的 BitmapFont（没登记 → 内置 3×5） */
+  private fontOf(name?: string): BitmapFont {
+    return (name && this.opts.fonts?.[name]) || BUILTIN_FONT
+  }
+
   private makeView(key: string, spec: VisualSpec, size: { w: number; h: number; r: number }, sizeKey: string, text: string, textSize: number, textColor: number): View {
     let display: Container
     let baseScaleX = 1
@@ -289,7 +297,7 @@ export class PixiRenderer implements Renderer {
       display = t
     } else if (spec.type === 'bitmapText') {
       bitmap = new BitmapTextView()
-      bitmap.setText(text, spec.scale ?? 1, spec.color ?? textColor, spec.align ?? 'left')
+      bitmap.setText(text, spec.scale ?? 1, spec.color ?? textColor, spec.align ?? 'left', this.fontOf(spec.font), this.textures)
       display = bitmap.display
     } else if (spec.type === 'sprite') {
       const sprite = new Sprite(this.textures.get(spec.texture ?? key))

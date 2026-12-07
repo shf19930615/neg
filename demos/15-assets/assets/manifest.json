@@ -46,6 +46,20 @@
       "w": 32,
       "h": 32,
       "frames": 1
+    },
+    {
+      "key": "tiny12",
+      "file": "tiny12.png",
+      "generator": "file",
+      "source": "file",
+      "src": "raw/tiny12.png",
+      "author": "neg 示例",
+      "license": "CC0（neg 自带示例：脚本生成的 12px 位图）",
+      "hash": "8e20ce51",
+      "bytes": 146,
+      "w": 24,
+      "h": 12,
+      "frames": 1
     }
   ],
   "audio": [

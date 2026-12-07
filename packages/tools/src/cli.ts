@@ -10,6 +10,7 @@ import {
 import { latestReport, readReport, writeJson, writeSimulateReport, writeValidationGate, writeValidationReport } from './reports'
 import { baselinePath, diffPath, diffPng, shotName } from './visual-diff'
 import { registerAssetsCommand } from './assets-command'
+import { registerFontCommand } from './font-command'
 import { formatStress, runStress, stressTargets } from './stress'
 import { formatShip, runShip } from './ship'
 import { demoUrl, pageUrl, startDevServer } from './dev'
@@ -356,6 +357,9 @@ async function main(): Promise<void> {
 
   // ── assets ───────────────────────────────────────────────────────────────
   registerAssetsCommand(program, { root: () => opts().root, pretty: () => opts().pretty, projectDir: () => projectDir(opts()), emit })
+
+  // ── font（位图字体：bake 从系统字体烘焙 / import BMFont）──────────────────
+  registerFontCommand(program, { projectDir: () => projectDir(opts()), pretty: () => opts().pretty, emit })
 
   // ── stress ────────────────────────────────────────────────────────────────
   program

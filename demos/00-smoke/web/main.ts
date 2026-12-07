@@ -1,4 +1,4 @@
-import { FIXED_DT, Visual, type World } from '@neg/engine'
+import { FIXED_DT, Visual, parseFontFile, type World } from '@neg/engine'
 import { FrameTimes, KEY_AXES, KEY_BUTTONS, silentAudio, type Game, type PerfStats, type PerfStatsLike, type WindowLike } from '@neg/platform'
 import { TextureStore, type PixiRendererOptions, type RenderStats, type VisualRegistry } from '@neg/render-pixi'
 import { mountDemo, type HudRow, type Shell } from '@neg/shell'
@@ -12,8 +12,10 @@ import * as surface from './platform'
 // yaml 已由 @neg/content/vite 插件在编译期按 content.ts 的 schema 校验
 import entitiesJson from '../data/entities.yaml'
 import tuningJson from '../data/tuning.yaml'
+import fontsJson from '../data/fonts.yaml'
 
-const data = { tuning: tuningJson, entities: entitiesJson }
+const data = { tuning: tuningJson, entities: entitiesJson, fonts: fontsJson }
+const fonts = parseFontFile(fontsJson)
 
 /** 棋盘格占位纹理（B7 资产管线接入后由图集替换） */
 function makeTextures(): TextureStore {
@@ -29,6 +31,7 @@ let hudLast = performance.now()
 
 const shell: Shell = mountDemo(demo, view as VisualRegistry, {
   data,
+  fonts,
   api,
   textures: makeTextures(),
   hud: (world: World, game: Game, stats: RenderStats): HudRow[] => {

@@ -1,4 +1,4 @@
-import { EASE_NAMES, TweenManager, defineProbe, easings, linear, type Probe, type Tween, type TweenSnapshot, type TweenSpec, type TweenState, type World } from '@neg/engine'
+import { EASE_NAMES, Position, TweenManager, defineProbe, easings, linear, sampleTween, tickToSec, tweenFinished, type Probe, type TweenTrack, type Tween, type TweenSnapshot, type TweenSpec, type TweenState, type World } from '@neg/engine'
 import { tuning } from './demo'
 
 interface S {
@@ -122,4 +122,48 @@ export const probes: Probe<S>[] = [
       t.eq([done.done, m.active], [false, 2], 'restore 更早的快照：已完成的 tween 从创建表按 id 找回并重新挂回')
     },
   }),
+
+  // 跨存档的补间轨道：纯函数 sampleTween —— save() 出去的是 JSON，load() 回来接着算，与不存档的运行逐 tick 同哈希
+  defineProbe({
+    id: 'track_cross_save',
+    ticks: 1,
+    setup,
+    expect: (_s, t) => {
+      const w = t.world
+      const track: TweenTrack = { from: 0, to: -24, duration: 0.6, repeat: 1, yoyo: true, ease: 'quadOut' }
+      t.eq([sampleTween(track, 0), sampleTween(track, 0.6), sampleTween(track, 1.2)], [0, -24, 0], '端点：0 → -24 → 折返回 0')
+      t.near(sampleTween(track, 0.3), -24 * (1 - (1 - 0.5) * (1 - 0.5)), 1e-9, 'quadOut 中点：-18')
+      t.eq([tweenFinished(track, 0), tweenFinished(track, 1.19), tweenFinished(track, 1.2), tweenFinished({ ...track, repeat: Infinity }, 1e9)], [false, false, true, false], 'tweenFinished：走完全部遍数才为 true；永远重复永远 false')
+      t.eq([sampleTween({ ...track, delay: 0.5 }, 0.25), sampleTween({ ...track, delay: 0.5 }, 0.5)], [0, 0], 'delay 期间停在起点')
+      t.near(sampleTween({ from: 10, to: 20, duration: 1, ease: 'sineIn' }, 0.5), 10 + 10 * (1 - Math.cos((Math.PI * 0.5) / 2)), 1e-9, '缓动名字生效（sineIn）')
+      t.eq(sampleTween({ from: 10, to: 20, duration: 1, ease: 'nope' }, 0.5), 15, '未知缓动退回 linear')
+      // 场景里的轨道点：值 = sampleTween(轨道, 距起点的时间)，起点在 blackboard
+      const id = w.blackboard.get('_trackId') as number
+      w.step(30)
+      const v30 = Number(w.blackboard.get('trackValue'))
+      t.near(v30, sampleTween(track, tickToSec(30)), 1e-3, '30 tick：轨道值与 sampleTween 一致')
+      t.near(w.get(id, Position)!.y, 270 + sampleTween(track, tickToSec(30)), 1e-9, '轨道点的 y = 基准 + 轨道值')
+      // 存档 → 继续 30 tick → 读档 → 再走 30 tick：轨道点在同一 tick 的值逐位一致，不需要回填任何对象。
+      // （场景里 TweenManager 驱动的画廊 / 黄点 / 粉点不在世界快照里，读档后它们走自己的时间 —— 这正是轨道存在的理由）
+      const saved: string = w.save()
+      const h0 = w.hash()
+      const v60Pre = stepTo60(w, id)
+      w.load(saved)
+      t.eq(w.hash(), h0, 'load 后哈希回到存档时刻')
+      t.near(w.get(id, Position)!.y, 270 + sampleTween(track, tickToSec(30)), 1e-9, '读档瞬间：轨道点回到存档时刻的值')
+      const v60Post = stepTo60(w, id)
+      t.eq([v60Post.value, v60Post.y], [v60Pre.value, v60Pre.y], '读档后重新推进 30 tick：轨道值 / 轨道点 y 与不存档的运行逐位一致')
+      t.truthy(saved.includes('trackStart'), '存档 JSON 里有轨道的起点 tick（公开键）')
+      t.eq(w.blackboard.get('trackDone'), false, '60 tick = 1 s：yoyo 还没走完（1.2 s）')
+      w.step(20)
+      t.eq(w.blackboard.get('trackDone'), true, '80 tick ≈ 1.33 s… 按 period 120 取模后是 1.33 s > 1.2 s：走完')
+      t.near(Number(w.blackboard.get('trackValue')), 0, 1e-9, '走完后停在 from')
+    },
+  }),
 ]
+
+/** 推进 30 tick，返回末尾的轨道值与轨道点 y（track_cross_save 用） */
+function stepTo60(w: World, id: number): { value: number; y: number } {
+  w.step(30)
+  return { value: Number(w.blackboard.get('trackValue')), y: w.get(id, Position)!.y }
+}

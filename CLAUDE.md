@@ -44,7 +44,11 @@ games/                 @neg/games：用引擎做的游戏（pnpm new 脚手架�
 tools/verify-layering.mjs   分层反证（内存虚拟探针 + ESLint lintText）
 tools/gen-demo.mjs          新建 demo 脚手架
 tools/gen-game.mjs          新建游戏脚手架：pnpm new（仓库内 games/<name>）与 neg init（仓库外独立项目）同一套模板
+demos/*/data/fonts.yaml   位图字体（neg font bake / import 生成或手写；运行时零字体依赖）
 tools/l0-trap.mjs          L0 运行时陷阱：vitest 的 l0 工程（engine / content / core-api / demo / 游戏的测试）里，模拟层源码调到墙钟 / 非种子随机即失败
+tools/mutate.mjs           变异测试：对 collision / physics / rng / hash 的源码逐个制造变异（算符 / 边界 / 等式 / 布尔 / 数字），两层测试（engine 单元 → demo probe）谁能抓住；幸存者对照 docs/mutation-baseline.json
+docs/mutation-baseline.json 已登记的变异幸存者（每条带理由）：新幸存者 → pnpm verify:mutation 退出 1
+.github/workflows/ci.yml  CI：pnpm check（严格门禁）+ CLI 闸门 + 每晚变异测试（stress 只在本地 / 发布前跑）
 <project>/design/validate.json   提交的平衡裁决（neg validate --write-gate）：每条规则当时的实际值 + 约束指纹 + 数值指纹 + 前 2 局哈希，vitest 对账
 demos/15-assets/assets/      锻造落盘的 PNG / WAV + manifest.json（neg assets gen 产出，提交）
 demos/15-assets/raw/         人 / 生图模型交付的源文件（generator: file 只读这里；提交）
@@ -78,11 +82,14 @@ corepack pnpm neg ship --all                               # T5：生产构建 +
 corepack pnpm new my-game "我的游戏"                      # 脚手架 games/my-game（不改任何共享文件）
 corepack pnpm neg probe --game my-game                     # --game <id>：单个游戏；--games 须与 --all 连用（全部游戏）。simulate / validate / screenshot / stress / ship 同
 corepack pnpm neg dev --games                              # http://127.0.0.1:5174/my-game/
+corepack pnpm neg font bake --font "SimSun" --size 12 --chars "中文得分" --as zh12 --demo 13-render   # 系统字体 → 像素字模（data/fonts.yaml）
+corepack pnpm neg font import <file.fnt> --as <name> --license <许可> --demo 15-assets               # BMFont → 图集字体 + 页图片进资产管线
 corepack pnpm neg init ../my-game "我的游戏"                 # 仓库外的独立项目（自己的 package.json / vite / tsconfig；之后在 <dir> 里 pnpm install → pnpm validate → pnpm check）
 corepack pnpm neg --project <dir> probe|simulate|validate|screenshot|stress|ship|dev   # --project <dir>：任意项目目录（仓库内 demo / 游戏目录按多页项目处理；仓库外用目录自己的 vite.config.ts，报告落 <dir>/reports）
 corepack pnpm neg assets import raw/hero.png --as hero --demo 15-assets --license <作者 / 来源 / 许可>   # 登记人做资源（改 forge.yaml，之后 gen）
 corepack pnpm neg dev               # vite dev server（data/*.yaml 热重载）
 corepack pnpm verify:layering       # 分层反证
+corepack pnpm verify:mutation       # 变异测试（一次 1–2 小时，不在 pnpm check 里；--file collision|physics|rng|hash 单跑一处）
 corepack pnpm mcp                   # 启动 MCP server（通常由 .mcp.json 自动拉起）
 ```
 
@@ -112,6 +119,8 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 
 ## 当前状态
 
+- **T11 ✓ 中文字模 / 跨存档 tween / 画布适配**：数据驱动的位图字体（`BitmapFont`：像素字模 rows 或 BMFont 图集 atlas；`data/fonts.yaml` + `@neg/content` 的 `FontFile` schema；`neg font bake` 从系统字体烘焙、`neg font import` 导入 .fnt；`bitmapText` 视图 `font:` 选项，壳 `mountDemo({ fonts })`）→ 画布内中文不再依赖系统字体（13-render 用 zh12 画「渲染 / 精灵 N」，15-assets 走完 BMFont 导入管线）；`sampleTween(track, t)` / `tweenFinished` 纯函数轨道（10-tween：save → 继续 → load → 再走，轨道点与不存档的运行逐位一致）；壳 `fit`（默认 down：窄视口按比例缩小，`?fit=1` 放大填满，`?fit=0` 固定；Pixi autoDensity 关掉，画布 CSS 尺寸只归壳管；截图视口改成桌面布局宽度，基线不变）
+- **T10 ✓ CI + 变异测试**：`.github/workflows/ci.yml`（push / PR：`NEG_STRICT_GATES=1 pnpm check` + coverage / probe / screenshot + visual-diff / simulate + validate / ship / assets check；每晚：变异测试；stress 与机器强相关，只在本地跑）；`tools/mutate.mjs` 对 collision / physics / rng / hash 的 886 个变异点逐个问"测试会红吗"—— 第一层 engine 单元测试（直接跑源码）、第二层认领它的 demo / 游戏 probe（快速重建 dist 后走 tsx 加载）；幸存者登记在 `docs/mutation-baseline.json`（带理由），新幸存者即红。第一轮就抓到缺口：rng / hash 没有"算法冻结"的黄金向量（改 mulberry32 / FNV 常数测试照样绿）→ 已补
 - **T9 ✓ 物理四件套**：单向平台（`Collider.oneWay`：从下面顶穿、落回站住、`dropThrough()` ↓+跳 穿下去）、移动平台（`MovingPlatform` 组件 + `platformSystem()`：路径状态进哈希、自动带走乘坐者、`platformUnder()` 让起跳继承平台速度）、触发区（`Collider.sensor`：只发事件 `payload.sensor`，`querySolids` 不含 / `queryColliders` 含）、射线（`raycast / raycastAll / rayAabb / rayCircle`，方向不必归一化，传感器不算几何）；07-physics 加两块单向平台 + 升降台 + 矮墙顶检查点（6 个 probe），06-collision 加闸门触发区 + 激光（3 个 probe）；引擎测试 5 个（含 pingpong / loop / 乘坐 / 回滚同哈希 / 射线数值）；`CharacterState` 多了 `drop` 字段 → 07 / 08 / climb-peak 的裁决重跑
 - **T8 ✓ 仓库外可用**：壳从 `demos/_shared/web` 挪进 `@neg/shell` 包（页面契约 `<canvas id="game">` + `window.__neg` 只实现一次；样式 `@neg/shell/style.css`）；`neg init <dir>` 外部脚手架 + `--project <dir>` 贯通 screenshot / visual-diff / stress / ship / dev（`ProjectRef`：vite 根 / 页面 / 报告目录三个坐标）；eslint 规则本体抽到 `packages/tools/lint/neg-eslint.mjs`（仓库与外部项目同一份）；端到端测试：init → pnpm install → typecheck / lint（含反证）→ validate / test（含闸门反证）→ probe / screenshot / ship（含无头哈希对账）
 - **B11 ✓ 适合度门禁**：`neg stress`（T4：**每帧成本** `Game.work()` + 软件光栅化是门禁；帧节奏先量环境基线；GC 后 soak；demo.stress 标准参数）、`neg ship`（T5：生产构建 + 首屏字节 + 构建产物冒烟 + 真机清单）、`games/` 包 + `pnpm new` 脚手架 + games 闸门、CLI `--game/--games`；压力测试抓到并修掉 Graphics 圆 / 粒子 / 瓦片重建几何体、文字重建视图、vite 多页构建漏入口

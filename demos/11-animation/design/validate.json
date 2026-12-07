@@ -1,6 +1,6 @@
 {
  "demo": "11-animation",
- "report": "11-animation-20261207-122829.simulate.json",
+ "report": "11-animation-20261207-154239.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,

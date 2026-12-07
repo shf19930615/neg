@@ -1,4 +1,4 @@
-import { Camera, Emitter, Position, Text, Visual, activeCamera, buildFrame, cameraSystem, clamp, defineScene, defineSystem, particleSystem, type EntityId, type World } from '@neg/engine'
+import { Camera, Emitter, Position, Tag, Text, Visual, activeCamera, buildFrame, cameraSystem, clamp, defineScene, defineSystem, particleSystem, type EntityId, type World } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
 import { findTagged } from '../_shared/kit'
 import { bots } from './bots'
@@ -44,11 +44,17 @@ export const scene = defineScene({
       if (label) label.text = `hero ${Math.round(p.x)},${Math.round(p.y)}`
       const bitmapLabel = world.get(findTagged(world, 'bitmapLabel'), Text)
       if (bitmapLabel) bitmapLabel.text = `TICK ${world.tick}`
+      // 中文字模（zh12）：内容每 tick 变也只重排精灵
+      const zh = world.get(findTagged(world, 'zhLabel'), Text)
+      if (zh) zh.text = `精灵 ${s.visible}`
+      const zhT = world.get(findTagged(world, 'zhTitle'), Text)
+      if (zhT) zhT.text = '渲染'
       // HUD 文字（屏幕层）：显示本帧剔除统计
       let i = 0
       world.query(Text, (id, td) => {
         const v = world.get(id, Visual)
         if (v?.space !== 'screen') return
+        if (world.get(id, Tag)?.value === 'zhTitle') return // 中文标题也是屏幕层，但不参与 HUD 轮换
         td.text = i === 0 ? `drawn ${s.visible} / ${s.total} · culled ${s.culled}` : i === 1 ? `texts ${s.texts} · batches see HUD` : HUD_TEXTS[2]!
         i++
       })
@@ -76,6 +82,8 @@ export const scene = defineScene({
     }
     // 位图文字：字形来自 L0 的 3×5 字模（FONT_3X5）—— 无头 Chromium 没有中文字体也能画，内容每 tick 变也不重新栅格化
     world.spawnFrom('label', { Position: { x: 330, y: 432 }, Visual: { key: 'bitmap', z: 90 }, Text: { text: 'TICK 0', size: 0, color: 0x4ade80, dx: 0, dy: 0 }, Tag: { value: 'bitmapLabel' } })
+    world.spawnFrom('zhTitle')
+    world.spawnFrom('zhLabel', { Position: { x: 330, y: 410 }, Text: { text: '精灵 0', size: 0, color: 0x4ade80, dx: 0, dy: 0 } })
     for (let i = 0; i < t.labels; i++) {
       world.spawnFrom('label', {
         Position: { x: 40 + i * 76, y: 30 + i * 56 },

@@ -215,6 +215,9 @@ class TweenManager { active  to(spec): Tween  sequence(...tweens)   // 前者完
                     parallel(...tweens)  update(dt)  killAll()
                     snapshot(): TweenSnapshot  restore(s) }           // world.restore() 之后调 restore(s)：活动 tween 的内部状态与目标值回到那个时刻（同一管理器实例内；只保留最近 256 个 tween 的回滚能力）
 // 放 blackboard `_` 私有键（闭包不进哈希）；被插值对象每 tick 镜像进组件
+// ── 纯函数轨道（T11）：值完全由 (轨道, 时刻 t) 决定 —— 用 world.tick 算 t 就是确定性的，起点 tick 进 blackboard → save / load 天然一致，不需要回填任何对象
+interface TweenTrack { from; to; duration; delay?; repeat?; yoyo?; ease? }      // 标量轨道（TweenSpec 是对象字段的）
+sampleTween(track, t): number   tweenFinished(track, t): boolean                 // 与 Tween 共用同一段遍历节奏（traverse）；repeat = Infinity 永远不完成
 ```
 
 ## animation 帧动画 animation
@@ -260,13 +263,22 @@ type ItemSpace = 'world' | 'screen'
 interface FrameItem { id; key; z; x; y（含插值、Visual 偏移、Text 偏移）; rotation; scaleX; scaleY; space; text?; textSize; textColor; tint?; alpha? }
 //   Visual.tint / Visual.alpha：逐实体着色 / 透明度（可选键：不写不进哈希）—— 受击闪白、无敌变色、淡出不靠换 key 与缩放
 //   VisualSpec.sprite = { type:'sprite'; texture?; w?; h?; tint? }：尺寸 = spec.w/h → UiRect → 纹理原尺寸（不看 Collider）× Visual.scale
-//   VisualSpec.bitmapText = { type:'bitmapText'; color?; scale?; align?: 'left'|'center'|'right' }：内容来自 Text 组件，字形来自 3×5 像素字模（不依赖系统字体）
+//   VisualSpec.bitmapText = { type:'bitmapText'; color?; scale?; align?: 'left'|'center'|'right'; font? }：内容来自 Text 组件，字形来自位图字体（font = 字体表里的名字，不写 = 内置 3×5；不依赖系统字体）
 FONT_WIDTH = 3  FONT_HEIGHT = 5  FONT_GAP = 1  FONT_LINE_GAP = 2
 FONT_3X5: Record<string, readonly number[]>                             // 数字 / 大写字母（小写映射上去）/ 常用标点；每字形 5 行 × 3 位（左 = 4）
 MISSING_GLYPH                                                              // 字模里没有的字符（中文…）画的空心框
 glyphRows(ch): readonly number[] | null   hasGlyph(ch): boolean
 bitmapTextSize(text): { w; h; lines }                                      // 字模像素（未乘 scale）；支持 \n
 bitmapTextPixels(text): Array<[x, y]>                                      // 铺成点亮像素（测试 / 自绘）
+// ── 数据驱动的位图字体（T11）：像素字模（rows）或 BMFont 图集（atlas）；data/fonts.yaml → parseFontFile → 壳的字体表（mountDemo({ fonts })）
+interface BitmapFont { name; w; h; gap; lineGap; rows?: Record<string, string[]>; upperMap?; atlas?: { texture; lineHeight; base; glyphs: Record<string, AtlasGlyph> } }
+interface AtlasGlyph { x; y; w; h; xoff; yoff; xadv }   PIXEL_ON = '#*1'   BUILTIN_FONT_NAME = '3x5'   BUILTIN_FONT   // 内置 3×5 也是 BitmapFont
+fontGlyphRows(font, ch): string[] | null   fontGlyph(font, ch): AtlasGlyph | null   fontHasGlyph(font, ch): boolean   hasGlyph(ch)   // 内置 3×5
+glyphAdvance(font, ch)   fontLineHeight(font)   fontTextSize(font, text): { w; h; lines }   fontTextPixels(font, text): Array<[x, y]>   // 图集字体对 fontTextPixels 抛错（字形是纹理）
+missingRows(font): string[]   glyphTextureKey(font, ch): '<字体名>/<字符>' | '<纹理键>/<字符>'   fontAtlasRects(font): { key; x; y; w; h }[]   // 喂 TextureStore.fromAtlas
+parseFontFile(data): Record<string, BitmapFont>                              // data/fonts.yaml（@neg/content 的 FontFile schema 校验后）；结构不对抛错并指出哪个字体
+parseBmFont(text): BmFontFile { size; lineHeight; base; pages; glyphs }       // BMFont .fnt 文本格式（AngelCode）；没有 page 行抛错
+bmFontToFont(name, bm, texture): BitmapFont                                   // texture = 图集在 TextureStore 里的键
 interface FrameStats { total; visible; culled; world; screen; texts（可见条目里带 Text 的） }
 buildFrame(world, cam | null, viewW, viewH, alpha = 1, margin = 64): { items; stats }
 //   世界层：位置点不在 cullRect(cam) ± margin 内 → culled；屏幕层：全部保留；cam 为 null → 视口矩形 = 画布
@@ -405,7 +417,8 @@ startGame({ ..., beforeFirstRender?: (world) => void })   // renderer.init 之�
 Game.perf()   // 帧节奏：rAF 间隔的环形缓冲（FrameTimes）—— 由浏览器合成器节流（无头软件合成下空画布也只有 30 fps），只能相对环境基线解读
 Game.work()   // 每帧成本：固定步进 + 渲染器 sync 的主线程耗时（Platform.now 在 rAF 回调首尾各读一次）—— 引擎 / 游戏能负责的数字；neg stress 的门禁看它
 Game.perfReset()   // 清空两个缓冲，开一个新测量窗口
-// 浏览器壳 @neg/shell（packages/shell；demos / games / 仓库外项目同一份，样式 `@neg/shell/style.css`）：mountDemo = mountGame(demo, view, opts: ShellOptions) → Shell { game, platform, input, storage, renderer, textures, canvas, hudLoop, restart }
+// 浏览器壳 @neg/shell（packages/shell；demos / games / 仓库外项目同一份，样式 `@neg/shell/style.css`）：mountDemo = mountGame(demo, view, opts: ShellOptions) → Shell { game, platform, input, storage, renderer, textures, canvas, hudLoop, restart, fit }
+// ShellOptions.fonts：名字 → BitmapFont（data/fonts.yaml 经 parseFontFile）→ bitmapText 视图按 spec.font 取；ShellOptions.fit：false | 'down'（默认：视口 / 列比画布小时按比例缩小，纯 CSS）| 'both'（?fit=1：放大到填满，resize / orientationchange 重算）；?fit=0 固定像素。applyFit(canvas, w, h, mode) 单独可用
 // 页面契约（neg screenshot / stress / ship 依赖）：<canvas id="game">、window.__neg.{ isReady, stepTo(tick), stats(), perf(), work(), renderer }；可选节点 #guide / #hud / #api
 mountDemo(demo, view, { ..., settle?: () => Promise<void> | void })   // 页面异步就绪（fetch assets/ 换入文件纹理等）：window.__neg.isReady 等它做完 → 截图 / 压力测试不会观测到半成品
 mountDemo(demo, view, { ..., onFrame?: (ctx: { world; game; renderer; stats; dt }) => void })   // 每个渲染帧之后：震屏衰减、tween 驱动的表现放这里（不必再自己开第三个 rAF 循环）
@@ -519,6 +532,8 @@ neg assets import <src.png|wav> --as <key> [--demo|--project] [--w --h --frames 
 neg assets brief [--demo|--project] [--out dir]                交付合同（尺寸 / 帧序 / 预算 / 来源 / 参考图），默认 reports/assets/<id>/brief
 neg init <dir> "<title>"                                  仓库外的独立项目：pnpm new 同一套模板 + package.json（@neg/* 用 pnpm link: 指回引擎仓库，依赖钉版本）+ vite.config.ts + tsconfig ×3 + vitest / eslint 配置 + 闸门对账测试；之后在 <dir> 里 pnpm install → pnpm validate → pnpm check
 --project <dir>                                         任何命令：任意项目目录（仓库内 demos|games/<id> 按多页项目处理；仓库外用目录自己的 vite.config.ts，页面 index.html，报告落 <dir>/reports）。screenshot / visual-diff / stress / ship / dev 都认
+neg font bake --font "SimSun" --size 12 --chars "中文得分" --as zh12 [--demo <id>]   # 无头 Chromium 从系统字体烘焙像素字模 → data/fonts.yaml（rows）；空字形退出 1
+neg font import <file.fnt> --as <name> --license <许可> [--demo <id>]                   # BMFont（.fnt 文本）→ 图集字体（fonts.yaml 的 atlas）+ 页图片走资产管线（raw/ + forge.yaml → neg assets gen）；neg font list
 neg new <name> "<title>"                                  脚手架 games/<name>（demo / bots / probes / view / content / forge / constraints / web / tests / FRICTION.md）
 neg list games                                             用引擎做的游戏
 neg dev [--games] [--port]                                 demos（5173）或 games（5174）的 vite dev server

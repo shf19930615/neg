@@ -1,12 +1,12 @@
 {
  "demo": "00-smoke",
- "report": "00-smoke-20261207-122821.simulate.json",
+ "report": "00-smoke-20261207-154232.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,
  "unfalsifiable": [],
  "constraints": "90f71def7d859e73",
- "content": "65af9821a2232235",
+ "content": "b3175a889dad0ea4",
  "results": [
   {
    "metric": "rotation_mean",
@@ -35,12 +35,12 @@
  ],
  "runs": {
   "spinner": [
-   "abd84a1295e0e146",
-   "abd84a1295e0e146"
+   "3b82f08dda3e133c",
+   "3b82f08dda3e133c"
   ],
   "drifter": [
-   "d0cfc1da366cc804",
-   "d24594af0de080a5"
+   "4af9e0fb0339a6ec",
+   "29b777e6f2e00f27"
   ]
  }
 }

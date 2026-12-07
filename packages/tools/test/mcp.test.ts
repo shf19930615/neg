@@ -68,12 +68,12 @@ describe.skipIf(gate(hasDist, 'mcp.js（先 corepack pnpm build）'))('neg MCP s
 
   it.skipIf(gate(hasDemos, 'demos/'))('neg_assets：check 读回 15-assets 的落盘文件；gen 返回目检图（MCP image）与 JSON 摘要', async () => {
     const check = parse(await client.callTool({ name: 'neg_assets', arguments: { action: 'check', demo: '15-assets' } })) as { ok: boolean; files: unknown[]; issues: string[] }
-    expect([check.ok, check.files.length, check.issues]).toEqual([true, 7, []])
+    expect([check.ok, check.files.length, check.issues]).toEqual([true, 8, []])
     const gen = (await client.callTool({ name: 'neg_assets', arguments: { action: 'gen', demo: '15-assets' } })) as Text
     const images = gen.content.filter((c) => c.type === 'image')
     const summary = JSON.parse(gen.content[0]!.text ?? '{}') as { ok: boolean; written: string[]; assets: Array<{ key: string; issues: string[] }> }
-    expect([summary.ok, summary.written.length, summary.assets.every((a) => a.issues.length === 0)]).toEqual([true, 8, true])
-    expect(images).toHaveLength(7) // 3 张联系表 + 4 张波形图：AI 先读 issues，ok 才看图
+    expect([summary.ok, summary.written.length, summary.assets.every((a) => a.issues.length === 0)]).toEqual([true, 9, true])
+    expect(images).toHaveLength(8) // 4 张联系表 + 4 张波形图：AI 先读 issues，ok 才看图
     expect(images.every((c) => (c as { data?: string }).data?.length ?? 0 > 0)).toBe(true)
     const bad = await client.callTool({ name: 'neg_assets', arguments: { action: 'gen', project: join(ROOT, 'packages', 'tools', 'test', 'fixtures', 'forge-fixture'), force: true } })
     const badText = JSON.parse((bad as Text).content[0]!.text ?? '{}') as { ok: boolean; issues: string[]; written: string[] }

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { SchemaMap } from '@neg/content'
+import { FontFile, type FontFileData, type SchemaMap } from '@neg/content'
 
 /** 00-smoke 的数据 schema：tuning.yaml 经 negContent 插件（浏览器）与 loadDataDir（Node）同一套校验。 */
 
@@ -9,6 +9,9 @@ export const Tuning = z.object({
   circle: z.object({ x: z.number(), y: z.number(), r: z.number().positive() }),
 })
 
-export const schemas: SchemaMap = { tuning: Tuning }
+/** fonts：data/fonts.yaml 的位图字体（FontFile 是 @neg/content 提供的 schema，和 tuning 一样经 negContent / loadDataDir 校验） */
+export const schemas: SchemaMap = { tuning: Tuning, fonts: FontFile }
 
 export type TuningData = z.infer<typeof Tuning>
+/** data/fonts.yaml 的形态（parseFontFile 的输入） */
+export type FontsData = FontFileData

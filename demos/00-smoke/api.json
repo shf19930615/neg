@@ -6,8 +6,8 @@
     "@neg/content",
     "@neg/content/vite"
   ],
-  "total": 58,
-  "covered": 58,
+  "total": 60,
+  "covered": 60,
   "exports": [
     {
       "module": "@neg/platform",
@@ -448,6 +448,24 @@
         "08-tilemap",
         "13-render",
         "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "FontFile",
+      "kind": "value",
+      "coveredIn": [
+        "00-smoke"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "@neg/content",
+      "name": "FontFileData",
+      "kind": "type",
+      "coveredIn": [
+        "00-smoke"
       ],
       "ignored": false
     },

@@ -1,6 +1,6 @@
 {
  "demo": "07-physics",
- "report": "07-physics-20261207-122826.simulate.json",
+ "report": "07-physics-20261207-154237.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,

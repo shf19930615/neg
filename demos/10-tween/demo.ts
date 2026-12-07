@@ -1,4 +1,4 @@
-import { EASE_NAMES, Position, TweenManager, defineScene, defineSystem, type World } from '@neg/engine'
+import { EASE_NAMES, Position, TweenManager, defineScene, defineSystem, sampleTween, tickToSec, tweenFinished, type TweenTrack, type World } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
 import { round3 } from '../_shared/kit'
 import { bots } from './bots'
@@ -55,6 +55,20 @@ export const scene = defineScene({
       if (seq) world.blackboard.set('seq', [round3(seq.x), round3(seq.y)])
       if (yoyo) world.blackboard.set('yoyoX', round3(yoyo.x))
     }),
+    // 跨存档的补间轨道：值完全由 (轨道, 距起点的时间) 决定 —— 起点在 blackboard（进存档），不需要任何实例状态
+    defineSystem('sim', 'track', (world) => {
+      const t = tuning(world)
+      if (world.input.pressed.a) world.blackboard.set('trackStart', world.tick) // 按 A 重新起跳
+      const start = Number(world.blackboard.get('trackStart') ?? 0)
+      const track: TweenTrack = { from: t.track.from, to: t.track.to, duration: t.track.duration, repeat: t.track.repeat, yoyo: t.track.yoyo, ease: t.track.ease }
+      const time = tickToSec((world.tick - start) % t.track.period)
+      const v = sampleTween(track, time)
+      const id = world.blackboard.get('_trackId') as number | undefined
+      const p = id === undefined ? undefined : world.get(id, Position)
+      if (p) p.y = t.track.y + v
+      world.blackboard.set('trackValue', round3(v))
+      world.blackboard.set('trackDone', tweenFinished(track, time))
+    }),
   ],
   setup(world) {
     const t = tuning(world)
@@ -91,6 +105,12 @@ export const scene = defineScene({
     m.to({ target: yoyo, to: { x: 360 }, duration: t.demo.yoyoDuration, repeat: Number.POSITIVE_INFINITY, yoyo: true, ease: 'sineInOut' })
     world.blackboard.set('_yoyoState', yoyo)
     world.blackboard.set('_yoyoId', yoyoId)
+    // 轨道点（sampleTween）：起点 tick 是公开键，随 save() 走
+    const trackId = world.spawnFrom('trackDot', { Position: { x: t.track.x, y: t.track.y } })
+    world.blackboard.set('_trackId', trackId)
+    world.blackboard.set('trackStart', 0)
+    world.blackboard.set('trackValue', 0)
+    world.blackboard.set('trackDone', false)
   },
 })
 
@@ -105,7 +125,7 @@ function manager(world: World): TweenManager {
 
 export const demo: DemoDef = {
   id: '10-tween',
-  title: 'Tween：31 种缓动 / sequence·parallel / repeat·yoyo',
+  title: 'Tween：31 种缓动 / sequence·parallel / repeat·yoyo / 存档友好的轨道',
   modules: ['tween'],
   scene,
   view,

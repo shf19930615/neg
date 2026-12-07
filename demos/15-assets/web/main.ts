@@ -1,4 +1,4 @@
-import { PrefixStorage, decodePng, decodeWav, hashBytes, hashPixels, setAudioBridge, type Atlas, type ForgeManifest, type PixelBuffer } from '@neg/engine'
+import { PrefixStorage, decodePng, decodeWav, fontAtlasRects, hashBytes, hashPixels, parseFontFile, setAudioBridge, type Atlas, type ForgeManifest, type PixelBuffer } from '@neg/engine'
 import { mountDemo, type HudRow, type Shell } from '@neg/shell'
 import api from '../api.json'
 import { demo, forgeOf, touchStorage } from '../demo'
@@ -9,15 +9,20 @@ import assetsJson from '../data/assets.json'
 import entitiesJson from '../data/entities.yaml'
 import filesJson from '../data/files.yaml'
 import forgeJson from '../data/forge.yaml'
+import fontsJson from '../data/fonts.yaml'
 import soundsJson from '../data/sounds.yaml'
 import tuningJson from '../data/tuning.yaml'
+
+/** data/fonts.yaml → 字体表（图集字体 tiny12：BMFont 导入；字形纹理在 settle 里从 assets/tiny12.png 切出） */
+const fonts = parseFontFile(fontsJson)
 
 const save = (world: Shell['game']['world']): { visits: number; clicks: number } => world.blackboard.get('_save') as { visits: number; clicks: number }
 /** 落盘文件 ↔ 清单 ↔ 生成器 的核对（ready 后异步填充；HUD 读它）—— 与 neg assets check 同一套规则 */
 let files: { match: number; total: number; bad: string[] } | null = null
 
 const shell: Shell = mountDemo(demo, view, {
-  data: { tuning: tuningJson, sounds: soundsJson, entities: entitiesJson, files: filesJson, assets: assetsJson, 'assets.fixed': assetsFixedJson, forge: forgeJson },
+  data: { tuning: tuningJson, sounds: soundsJson, entities: entitiesJson, files: filesJson, assets: assetsJson, 'assets.fixed': assetsFixedJson, forge: forgeJson, fonts: fontsJson },
+  fonts,
   api,
   settle,
   hud: (world): HudRow[] => [
@@ -71,6 +76,10 @@ async function settle(): Promise<void> {
       if (s.key === 'tiles' || s.key === 'bg') {
         shell.textures.fromPixels(s.key, px) // 用文件解码出的像素替换：bg 无头时只是占位符，这里换成美术稿
         needsRefresh.push(s.key)
+      } else if (s.key === 'tiny12' && fonts['tiny12']) {
+        // 图集字体：整张图集一次上传，字形按 BMFont 矩形切子纹理（键 = tiny12/<字符>，视图按它取）
+        shell.textures.fromAtlas('tiny12', px, fontAtlasRects(fonts['tiny12']))
+        needsRefresh.push('tiny12')
       }
     } catch {
       bad.push(s.key)

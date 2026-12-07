@@ -38,6 +38,7 @@
     "pngjs": "catalog:",
     "tsx": "catalog:",
     "vite": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

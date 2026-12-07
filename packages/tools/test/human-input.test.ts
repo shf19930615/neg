@@ -414,3 +414,96 @@ describe('直播页面：粒子视图不累积（12-particles）', () => {
     }
   })
 })
+
+describe('位图字体：中文字模 / BMFont 图集 / 画布适配（13-render、15-assets、00-smoke）', () => {
+  type GlyphSprite = { visible: boolean; x: number; y: number; tint: number; scale: { x: number }; texture: { width: number; height: number; baseTexture: { scaleMode: number } } }
+  type BitmapView = { text: string; shown: number; display: { children: GlyphSprite[] } }
+  const readBitmap = (page: import('playwright').Page, text: string) =>
+    page.evaluate((want) => {
+      const h = window as unknown as { __neg: { renderer: { views: Map<number, { bitmap?: BitmapView }> } } }
+      const v = [...h.__neg.renderer.views.values()].find((x) => x.bitmap?.text === want)?.bitmap
+      if (!v) return null
+      const shown = v.display.children.filter((s) => s.visible)
+      return { shown: v.shown, sprites: shown.length, sizes: [...new Set(shown.map((s) => `${s.texture.width}x${s.texture.height}`))], nearest: shown.every((s) => s.texture.baseTexture.scaleMode === 0), xs: shown.map((s) => Math.round(s.x)), tints: [...new Set(shown.map((s) => s.tint))] }
+    }, text)
+  const open = async (dev: DevServer, browser: Browser, id: string, query = '') => {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 900 } })
+    await page.goto(demoUrl(dev.url, id) + query)
+    await page.waitForFunction(() => (window as unknown as { __neg?: { isReady?: boolean } }).__neg?.isReady === true, null, { timeout: 120_000 })
+    return page
+  }
+
+  it('中文：data/fonts.yaml 的 zh12 → 每个字形一张 12×12 最近邻纹理（"渲染" / "精灵 N"），运行时不依赖系统字体', async () => {
+    const dev = await startDevServer(resolve(ROOT, 'demos'), { logLevel: 'silent' })
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+    try {
+      const page = await open(dev, browser, '13-render')
+      await page.waitForTimeout(500)
+      const title = await readBitmap(page, '渲染')
+      expect(title).not.toBeNull()
+      expect([title!.sprites, title!.sizes, title!.nearest, title!.tints]).toEqual([2, ['12x12'], true, [0xfbbf24]])
+      expect(title!.xs[1]! - title!.xs[0]!, '第二个字在 13 字模像素之后（12 + 间距 1）× scale 2').toBe(26)
+      const label = await page.evaluate(() => {
+        const h = window as unknown as { __neg: { renderer: { views: Map<number, { bitmap?: BitmapView }> } } }
+        const v = [...h.__neg.renderer.views.values()].find((x) => x.bitmap?.text.startsWith('精灵 '))?.bitmap
+        return v ? { text: v.text, sizes: [...new Set(v.display.children.filter((s) => s.visible).map((s) => `${s.texture.width}x${s.texture.height}`))] } : null
+      })
+      expect(label).not.toBeNull()
+      expect(label!.sizes).toEqual(['12x12']) // 数字也来自 zh12（烘焙时包含 0–9）
+    } finally {
+      await browser.close()
+      await dev.close()
+    }
+  })
+
+  it('BMFont：15-assets 的 tiny12（neg font import → assets/tiny12.png）→ 图集子纹理 + 笔尖偏移', async () => {
+    const dev = await startDevServer(resolve(ROOT, 'demos'), { logLevel: 'silent' })
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+    try {
+      const page = await open(dev, browser, '15-assets')
+      await page.waitForTimeout(500)
+      const t = await readBitmap(page, 'A中')
+      expect(t).not.toBeNull()
+      expect([t!.sprites, t!.sizes, t!.nearest, t!.xs], '两个字形各 12×12；第二个在 xadv 13 × scale 3 = 39 之后').toEqual([2, ['12x12'], true, [0, 39]])
+      const warns = await page.evaluate(() => (window as unknown as { __negWarns?: string[] }).__negWarns ?? [])
+      expect(warns).toEqual([])
+    } finally {
+      await browser.close()
+      await dev.close()
+    }
+  })
+
+  it('画布适配：窄视口按比例缩小（渲染分辨率不变）；?fit=1 放大到填满；?fit=0 固定像素', async () => {
+    const dev = await startDevServer(resolve(ROOT, 'demos'), { logLevel: 'silent' })
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+    const size = (page: import('playwright').Page) => page.evaluate(() => { const c = document.getElementById('game') as HTMLCanvasElement; return { css: c.clientWidth, cssH: c.clientHeight, w: c.width, h: c.height, fit: c.dataset['fit'] } })
+    try {
+      const narrow = await browser.newPage({ viewport: { width: 300, height: 700 } })
+      await narrow.goto(demoUrl(dev.url, '00-smoke'))
+      await narrow.waitForFunction(() => (window as unknown as { __neg?: { isReady?: boolean } }).__neg?.isReady === true, null, { timeout: 120_000 })
+      const a = await size(narrow)
+      expect([a.w, a.h, a.fit], '渲染分辨率始终是 viewSize').toEqual([400, 300, 'down'])
+      expect(a.css, '列宽 < 400 → 画布按比例缩小').toBeLessThan(400)
+      expect(Math.abs(a.cssH! - a.css! * 0.75), '保持 4:3').toBeLessThan(2)
+      const wide = await open(dev, browser, '00-smoke')
+      const b = await size(wide)
+      expect([b.css, b.cssH], '宽视口不放大（down 只缩小）').toEqual([400, 300])
+      const fit = await open(dev, browser, '00-smoke', '?fit=1')
+      const c = await size(fit)
+      expect([c.fit, c.css! > 400, c.w], '?fit=1：放大到填满可用区域（分辨率不变）').toEqual(['both', true, 400])
+      await fit.setViewportSize({ width: 320, height: 700 })
+      // ResizeObserver / resize 异步：等到画布真的缩下来（软件光栅化下 200 ms 不够）
+      await fit.waitForFunction(() => (document.getElementById('game') as HTMLCanvasElement).clientWidth < 400, null, { timeout: 10_000 })
+      const c2 = await size(fit)
+      expect([c2.css! < 400, c2.w, c2.fit], 'resize 后重算：CSS 缩小、分辨率与模式不变').toEqual([true, 400, 'both'])
+      const off = await open(dev, browser, '00-smoke', '?fit=0')
+      await off.setViewportSize({ width: 300, height: 700 })
+      await off.waitForTimeout(400)
+      const d = await size(off)
+      expect([d.fit, d.css, d.cssH], '?fit=0：固定像素，窄视口也不缩').toEqual(['off', 400, 300])
+    } finally {
+      await browser.close()
+      await dev.close()
+    }
+  })
+})

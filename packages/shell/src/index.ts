@@ -4,7 +4,7 @@
  * （<canvas id="game">、window.__neg.isReady / stepTo / stats）只在这里实现一次。
  * 样式：`import '@neg/shell/style.css'`（或 <link>）。
  */
-export { mountDemo, mountGame, type ShellOptions, type Shell } from './shell'
+export { mountDemo, mountGame, applyFit, type ShellOptions, type Shell } from './shell'
 export { renderGuide, type GuideDef } from './guide'
 export { renderApiPanel, type ApiInfo, type ApiExport } from './panel'
 export { renderHud, type HudRow } from './hud'

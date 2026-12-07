@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PNG } from 'pngjs'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { gate } from './_gates'
 import { diffPng, latestReport, readReport, shotName, writeSimulateReport, writeValidationReport } from '../src'
 
@@ -13,6 +13,10 @@ const ROOT = resolve(HERE, '..', '..', '..')
 const CLI = join(HERE, '..', 'dist', 'cli.js')
 const FIXTURE = join(ROOT, 'packages', 'core-api', 'test', 'fixtures', 'demo-fixture')
 const hasDist = existsSync(CLI)
+// --project 指向仓库内的 fixture（tsx 要能解析 @neg/*）：T8 之后外部项目的报告落在 <project>/reports —— 测试产物不能留在仓库里（硬规则 14）
+afterAll(() => {
+  rmSync(join(FIXTURE, 'reports'), { recursive: true, force: true })
+})
 
 function png(path: string, w: number, h: number, fill: (x: number, y: number) => [number, number, number, number]): void {
   const img = new PNG({ width: w, height: h })

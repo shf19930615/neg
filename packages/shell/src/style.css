@@ -10,8 +10,12 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
-body { display: grid; grid-template-columns: auto 300px; gap: 16px; padding: 16px; min-height: 100vh; }
-canvas#game { image-rendering: pixelated; background: #000; border: 1px solid #2b3340; touch-action: none; }
+/* minmax(0, auto)：画布列允许缩小（fit = down 时画布跟着列宽缩，不撑破布局） */
+body { display: grid; grid-template-columns: minmax(0, auto) 300px; gap: 16px; padding: 16px; min-height: 100vh; }
+/* content-box：壳的 fit 用 style.width/height 写的是画布的 CSS 像素（不含 1px 边框），与 canvas.width/height 的比例一致 */
+canvas#game { image-rendering: pixelated; background: #000; border: 1px solid #2b3340; touch-action: none; box-sizing: content-box; }
+/* 画布适配（@neg/shell 的 fit）：down = 列 / 视口比画布小时按比例缩小，放大不变形（渲染分辨率不变）；both 由 JS 设 style 宽高 */
+canvas#game[data-fit='down'] { max-width: 100%; height: auto; }
 aside { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
 h1 { font-size: 16px; margin: 0; }
 .hud-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border-bottom: 1px dashed #2b3340; }

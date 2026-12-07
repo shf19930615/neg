@@ -11,9 +11,10 @@ const DATA_DIR = `${DEMO_DIR}data`
 describe('00-smoke content', () => {
   it('loadDataDir 递归加载并按 schema 校验；key 稳定排序', () => {
     const data = loadDataDir(DATA_DIR, schemas as SchemaMap)
-    expect(Object.keys(data)).toEqual(['entities', 'tuning'])
+    expect(Object.keys(data)).toEqual(['entities', 'fonts', 'tuning'])
     expect(data.tuning).toMatchObject({ view: { w: 400, h: 300 }, rect: { speed: 120, spin: 2, size: 32 } })
     expect(data.entities).toHaveProperty('rect.components.Visual.key', 'rect')
+    expect(data.fonts).toMatchObject({ version: 1, fonts: { mini: { w: 4, h: 5, rows: { o: ['-##-', '#..#', '#..#', '#..#', '-##-'] } } } }) // 位图字体经同一条校验
   })
 
   it('loadYamlFile / parseYaml / dataKey', () => {

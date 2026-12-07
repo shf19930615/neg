@@ -1,4 +1,4 @@
-import { FONT_3X5, FONT_GAP, FONT_HEIGHT, FONT_LINE_GAP, FONT_WIDTH, MISSING_GLYPH, Position, Text, Visual, activeCamera, bitmapTextPixels, bitmapTextSize, buildFrame, compareItems, cullRect, defineProbe, glyphRows, hasGlyph, rectContains, sortKey, type BitmapTextAlign, type BitmapTextSize, type FrameItem, type FrameStats, type ItemSpace, type Probe, type TextData, type World } from '@neg/engine'
+import { BUILTIN_FONT, BUILTIN_FONT_NAME, FONT_3X5, FONT_GAP, FONT_HEIGHT, FONT_LINE_GAP, FONT_WIDTH, MISSING_GLYPH, PIXEL_ON, Position, Text, Visual, activeCamera, bitmapTextPixels, bitmapTextSize, bmFontToFont, buildFrame, compareItems, cullRect, defineProbe, fontAtlasRects, fontGlyph, fontGlyphRows, fontHasGlyph, fontLineHeight, fontTextPixels, fontTextSize, glyphAdvance, glyphRows, glyphTextureKey, hasGlyph, missingRows, parseBmFont, parseFontFile, rectContains, sortKey, type BitmapFont, type AtlasGlyph, type BitmapTextAlign, type BmFontFile, type FontFileData, type BitmapTextSize, type FrameItem, type FrameStats, type ItemSpace, type Probe, type TextData, type World } from '@neg/engine'
 import { findTagged } from '../_shared/kit'
 import { HUD_TEXTS, tuning } from './demo'
 import { view } from './view'
@@ -50,17 +50,17 @@ export const probes: Probe<S>[] = [
       const stats: FrameStats = f.stats
       let ghosts = 0
       t.world.query(Visual, (_id, v) => { if (v.tint !== undefined) ghosts++ }) // 带逐实体着色的幽灵精灵（setup 里 3 个）
-      const expected = tt.field.cols * tt.field.rows + ghosts + tt.labels + HUD_TEXTS.length + 3 // 精灵 + 幽灵 + 标签 + HUD + hero + hero 标签 + 位图文字
-      t.eq(stats.total, expected, `total = ${expected}（120 精灵 + ${ghosts} 个带 tint 的幽灵 + 10 标签 + 3 HUD + hero + hero 标签 + 位图文字）`)
+      const expected = tt.field.cols * tt.field.rows + ghosts + tt.labels + HUD_TEXTS.length + 5 // 精灵 + 幽灵 + 标签 + HUD + hero + hero 标签 + 位图文字 + 中文标题 / 标签
+      t.eq(stats.total, expected, `total = ${expected}（120 精灵 + ${ghosts} 个带 tint 的幽灵 + 10 标签 + 3 HUD + hero + hero 标签 + 位图文字 + 中文标题 / 标签）`)
       t.eq(stats.visible + stats.culled, stats.total, 'visible + culled = total')
       t.visibleAtLeast(20, '绘制预算：可见条目 ≥ 20（画面不空）')
       t.visibleBelow(stats.total, '绘制预算：剔除生效，可见 < 全部')
       t.eq(t.frameStats(), stats, 't.frameStats() 与直接 buildFrame 一致（视口来自 demo.viewSize）')
       t.eq(f.items.length, stats.visible, 'items.length = visible')
-      t.eq(stats.screen, HUD_TEXTS.length, '3 个屏幕层 HUD 文字')
+      t.eq(stats.screen, HUD_TEXTS.length + 1, '屏幕层 = 3 个 HUD + 中文标题')
       t.eq(stats.texts, f.items.filter((i) => i.text !== undefined).length, 'texts = 可见条目里带 Text 的')
       t.gt(stats.texts, HUD_TEXTS.length + 1, `texts ${stats.texts} > HUD 3 + hero 标签（还有可见的场景标签）`)
-      t.lt(stats.texts, tt.labels + HUD_TEXTS.length + 1, '场景标签有一部分被剔除，texts < 全部文字')
+      t.lt(stats.texts, tt.labels + HUD_TEXTS.length + 3, '场景标签有一部分被剔除，texts < 全部文字（含中文两条）')
       t.eq(stats.world + stats.screen, stats.visible, 'world + screen = visible')
       t.gt(stats.culled, stats.total * 0.4, `相机居中（±64 余量）时 40% 以上被剔除：culled ${stats.culled} / ${stats.total}`)
       const exp = expectedVisible(t.world, 64)
@@ -82,8 +82,9 @@ export const probes: Probe<S>[] = [
       t.eq(t.world.blackboard.get('orbs'), 120, 'orbs')
       const spaces = new Set(f.items.map((i) => i.space))
       t.eq([...spaces].sort(), ['screen', 'world'], 'ItemSpace 两种都有')
-      const hudTexts = f.items.filter((i) => i.space === 'screen')
+      const hudTexts = f.items.filter((i) => i.space === 'screen' && i.textSize === 11)
       t.eq(hudTexts.map((h) => h.z), [100, 100, 100], 'HUD 都在 z 100')
+      t.eq(f.items.filter((i) => i.space === 'screen' && i.text === '渲染').length, 1, '中文标题在屏幕层（text 来自 Text 组件）')
       t.truthy(hudTexts[0]!.text!.startsWith('drawn'), `HUD 第 1 行：${hudTexts[0]!.text}`)
       t.truthy(hudTexts.every((h) => h.textSize === 11 && h.textColor === 0x93c5fd), 'HUD 文字样式来自 Text 组件')
       t.eq(hudTexts[2]!.text, HUD_TEXTS[2], 'HUD 第 3 行')
@@ -189,6 +190,44 @@ export const probes: Probe<S>[] = [
       t.eq([FONT_WIDTH, FONT_HEIGHT, FONT_GAP, FONT_LINE_GAP], [3, 5, 1, 2], '字模常量')
       t.eq(w.get(findTagged(w, 'bitmapLabel'), Text)?.text, 'TICK 0', '页面上的位图文字（内容每 tick 改：TICK <tick>）')
       t.eq(bm?.type, 'bitmapText', '视觉规格 type = bitmapText（scale 2）')
+      // 中文：data/fonts.yaml 的 zh12（neg font bake 从系统字体烘焙的 12×12 字模）→ parseFontFile → 字体表
+      const zh: BitmapFont = parseFontFile(w.data.get('fonts'))['zh12']!
+      const lit = (rows: readonly string[]): number => rows.reduce((n, r) => n + [...r].filter((c) => c === '#').length, 0)
+      t.eq([zh.w, zh.h, zh.gap, zh.lineGap, fontHasGlyph(zh, '中'), fontHasGlyph(zh, '精'), hasGlyph('中'), fontHasGlyph(BUILTIN_FONT, 'a')], [12, 12, 1, 2, true, true, false, true], 'zh12 是 12×12 字模：有中文字形；内置 3×5 没有中文但有小写映射')
+      t.eq(fontTextSize(zh, '渲染'), { w: 25, h: 12, lines: 1 }, 'zh12 的尺寸：2 × (12 + 1) − 1 = 25 宽（最后一个间距不算）、单行高 12')
+      t.eq(fontTextSize(zh, '渲染\n中'), { w: 25, h: 26, lines: 1 + 1 }, '两行：12 + 2 + 12')
+      t.eq(fontTextPixels(zh, '中').length, lit(fontGlyphRows(zh, '中')!), "'中' 的点亮像素数 = 字模里的 # 数")
+      t.gt(fontTextPixels(zh, '中').length, 20, "'中' 不是空字形")
+      t.eq(fontTextPixels(zh, '中').length + fontTextPixels(zh, '文').length, fontTextPixels(zh, '中文').length, '多字：像素数相加')
+      t.eq(fontTextPixels(zh, '语').length, 12 * 4 - 4, '缺字符画成 12×12 空心框（44 个点）')
+      t.eq(missingRows(BUILTIN_FONT), ['###', '#.#', '#.#', '#.#', '###'], '缺字符框的字模行（内置尺寸）')
+      t.eq([glyphTextureKey(zh, '中'), glyphTextureKey(BUILTIN_FONT, 'a'), glyphTextureKey(zh, '语')], ['zh12/中', '3x5/A', 'zh12/\ufffd'], '字形纹理键：字体名/字符（小写映射到大写、缺字符用 U+FFFD）')
+      t.gt(fontTextSize(zh, '精灵 120').w, fontTextSize(zh, '精灵').w, '数字也在字模里（宽度随字符增加）')
+      const throws = (f: () => unknown): boolean => {
+        try {
+          f()
+          return false
+        } catch {
+          return true
+        }
+      }
+      t.truthy(throws(() => parseFontFile({ version: 1, fonts: { bad: { w: 0, h: 12, rows: {} } } })), 'parseFontFile：w ≤ 0 抛错')
+      t.truthy(throws(() => parseFontFile({ version: 1, fonts: { bad: { w: 12, h: 12, rows: { 中: ['...'] } } } })), 'parseFontFile：行数 / 列数不对抛错')
+      t.truthy(throws(() => parseFontFile({ fonts: {} })), 'parseFontFile：没有 version 抛错')
+      t.eq([BUILTIN_FONT_NAME, BUILTIN_FONT.name, PIXEL_ON, fontLineHeight(zh), fontLineHeight(BUILTIN_FONT), glyphAdvance(zh, '中'), glyphAdvance(BUILTIN_FONT, 'A'), fontGlyph(zh, '中')], ['3x5', '3x5', '#*1', 14, 7, 13, 4, null], '常量 / 行高 / 步进：像素字模 = w + gap；图集字形对字模字体为 null')
+      // BMFont：.fnt 文本 → 度量 → 图集字体（neg font import 写进 fonts.yaml 的就是它；15-assets 走完整管线）
+      const fnt = ['info face="x" size=10', 'common lineHeight=12 base=9', 'page id=0 file="p.png"', 'char id=65 x=1 y=2 width=3 height=4 xoffset=-1 yoffset=2 xadvance=5 page=0 chnl=0', 'char id=20013 x=10 y=0 width=10 height=10 xoffset=0 yoffset=1 xadvance=11 page=0 chnl=0', ''].join('\n')
+      const bmf: BmFontFile = parseBmFont(fnt)
+      t.eq([bmf.size, bmf.lineHeight, bmf.base, bmf.pages, bmf.glyphs['A'], bmf.glyphs['中']?.w], [10, 12, 9, ['p.png'], { x: 1, y: 2, w: 3, h: 4, xoff: -1, yoff: 2, xadv: 5 }, 10], 'parseBmFont：info / common / page / char（id = 码点）')
+      const atlasFont: BitmapFont = bmFontToFont('x', bmf, 'xpage')
+      const gA: AtlasGlyph | null = fontGlyph(atlasFont, 'A')
+      t.eq(gA, { x: 1, y: 2, w: 3, h: 4, xoff: -1, yoff: 2, xadv: 5 }, 'fontGlyph：图集字形的度量（AtlasGlyph）')
+      t.eq(fontAtlasRects(atlasFont), [{ key: 'xpage/A', x: 1, y: 2, w: 3, h: 4 }, { key: 'xpage/中', x: 10, y: 0, w: 10, h: 10 }], 'bmFontToFont → fontAtlasRects（TextureStore.fromAtlas 的矩形与键）')
+      t.eq([fontTextSize(atlasFont, 'A中'), fontGlyph(atlasFont, '中')?.xadv, fontHasGlyph(atlasFont, '中'), fontHasGlyph(atlasFont, 'B')], [{ w: 16, h: 12, lines: 1 }, 11, true, false], '图集字体：尺寸按 xadv 求和、行高 = lineHeight、字形表里有没有')
+      const fontsFile: FontFileData = w.data.get('fonts') as FontFileData
+      t.eq([fontsFile.version, Object.keys(fontsFile.fonts)], [1, ['zh12']], 'data/fonts.yaml 的形态（FontFileData）')
+      t.eq(w.get(findTagged(w, 'zhTitle'), Text)?.text, '渲染', '页面上的中文标题')
+      t.truthy(String(w.get(findTagged(w, 'zhLabel'), Text)?.text).startsWith('精灵 '), '页面上的中文标签（内容随可见数变）')
     },
   }),
 ]

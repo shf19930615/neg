@@ -95,6 +95,54 @@ export interface TweenSnapshot {
   tweens: TweenState[]
 }
 
+/**
+ * 纯数据的补间轨道（标量）：可进 blackboard / 组件 → 随存档、回滚、跨会话。
+ * 与 TweenManager 的 tween 不同，它没有实例状态：值完全由 (轨道, 时刻 t) 决定 —— 用 world.tick 算 t 就是确定性的，
+ * save() 出去的 JSON 里只有轨道与起点 tick，load() 回来接着算，不需要回填任何对象（T11：跨存档的 tween）。
+ */
+export interface TweenTrack {
+  from: number
+  to: number
+  /** 时长（秒，一遍） */
+  duration: number
+  delay?: number
+  /** 重复次数（0 = 不重复；Infinity = 永远） */
+  repeat?: number
+  yoyo?: boolean
+  ease?: string
+}
+
+/**
+ * 时刻 t 的遍历参数：t ∈ [0, 1] 是这一遍内的进度；reverse = yoyo 的返程；finished = 全部遍数走完（含 delay）。
+ * Tween.applyAt 与 sampleTween 共用这一段，保证两种补间的节奏逐位一致。
+ */
+function traverse(elapsed: number, dur: number, delay: number, repeat: number, yoyo: boolean): { t: number; reverse: boolean; finished: boolean } {
+  const local = Math.max(0, elapsed - delay)
+  const traversals = repeat + 1 // 总遍数（repeat=0 → 1 遍）
+  let cycle = Math.floor(local / dur)
+  let t = (local - cycle * dur) / dur
+  let finished = false
+  if (cycle >= traversals) {
+    cycle = traversals - 1
+    t = 1
+    finished = true
+  }
+  return { t, reverse: yoyo && cycle % 2 === 1, finished }
+}
+
+/** 轨道在时刻 t（秒，从轨道起点算）的值：纯函数，同一个轨道同一个 t 永远同一个值 */
+export function sampleTween(track: TweenTrack, t: number): number {
+  const ease = easings[track.ease ?? 'linear'] ?? linear
+  const { t: k, reverse } = traverse(Math.max(0, t), Math.max(track.duration, 1e-9), track.delay ?? 0, track.repeat ?? 0, track.yoyo === true)
+  const e = ease(reverse ? 1 - k : k)
+  return track.from + (track.to - track.from) * e
+}
+
+/** 轨道在时刻 t 是否已走完全部遍数（含 delay）；repeat = Infinity 永远 false */
+export function tweenFinished(track: TweenTrack, t: number): boolean {
+  return traverse(Math.max(0, t), Math.max(track.duration, 1e-9), track.delay ?? 0, track.repeat ?? 0, track.yoyo === true).finished
+}
+
 let tweenSeq = 0
 
 export class Tween {
@@ -166,21 +214,9 @@ export class Tween {
     }
   }
 
-  /** 按当前 elapsed 把目标值写到位；返回 true = 这一帧走完全部遍数 */
+  /** 按当前 elapsed 把目标值写到位；返回 true = 这一帧走完全部遍数（节奏与 sampleTween 共用 traverse） */
   private applyAt(): boolean {
-    const delay = this.spec.delay ?? 0
-    const dur = Math.max(this.spec.duration, 1e-9)
-    const local = Math.max(0, this.elapsed - delay)
-    const traversals = (this.spec.repeat ?? 0) + 1 // 总遍数（repeat=0 → 1 遍）
-    let cycle = Math.floor(local / dur)
-    let t = (local - cycle * dur) / dur
-    let finished = false
-    if (cycle >= traversals) {
-      cycle = traversals - 1
-      t = 1
-      finished = true
-    }
-    const reverse = this.spec.yoyo === true && cycle % 2 === 1
+    const { t, reverse, finished } = traverse(this.elapsed, Math.max(this.spec.duration, 1e-9), this.spec.delay ?? 0, this.spec.repeat ?? 0, this.spec.yoyo === true)
     this.apply(reverse ? 1 - t : t)
     return finished
   }

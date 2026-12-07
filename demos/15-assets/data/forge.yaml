@@ -2,27 +2,34 @@
 # 产物：assets/<file>（PNG / WAV，提交进仓库）+ assets/manifest.json（哈希清单）；联系表 / 波形图在 reports/assets/15-assets/
 version: 1
 seed: 7
-sampleRate: 22050          # ege 正典：小体积 16 位单声道
+sampleRate: 22050 # ege 正典：小体积 16 位单声道
 images:
-  - key: hero              # 自定义生成器（forge.ts）：一个角色 = 一个生成器 = 一张图集
+  - key: hero # 自定义生成器（forge.ts）：一个角色 = 一个生成器 = 一张图集
     file: hero.png
     generator: hero
     w: 16
     h: 16
-    frames: 6              # idle 2 帧 + walk 4 帧，横排
-    labels: [idle, idle, walk, walk, walk, walk]   # 帧序语义：给美术的交付合同（neg assets brief）用
-    keepFrames: 2          # 延续门禁：前 2 帧（idle）不许被改动
-    params: { cloak: 0x7c3aed, cloakDark: 0x5b21b6, skin: 0xfcd9a8, eye: 0x1f2937, boots: 0x374151 }
-    budget: { paletteMax: 8 }                    # 默认 alphaRatio ∈ [0.1, 0.9]、帧帧有别
-  - key: tiles             # 内置 tileset：6×2 格，铺满型（无透明）
+    frames: 6 # idle 2 帧 + walk 4 帧，横排
+    labels: [ idle, idle, walk, walk, walk, walk ] # 帧序语义：给美术的交付合同（neg assets brief）用
+    keepFrames: 2 # 延续门禁：前 2 帧（idle）不许被改动
+    params:
+      {
+        cloak: 0x7c3aed,
+        cloakDark: 0x5b21b6,
+        skin: 0xfcd9a8,
+        eye: 0x1f2937,
+        boots: 0x374151
+      }
+    budget: { paletteMax: 8 } # 默认 alphaRatio ∈ [0.1, 0.9]、帧帧有别
+  - key: tiles # 内置 tileset：6×2 格，铺满型（无透明）
     file: tiles.png
     generator: tileset
     w: 16
     h: 16
     params: { cols: 6, rows: 2 }
-    budget: { alphaMin: 0 }                       # 铺满型必须显式声明，否则默认预算会拒绝"几乎不透明"
+    budget: { alphaMin: 0 } # 铺满型必须显式声明，否则默认预算会拒绝"几乎不透明"
   # 外部文件（人 / 生图模型交付）：源文件在 raw/，gen 只读它；改了 raw 要重新 gen
-  - key: bg                 # 美术交付的背景：raw/bg.png 是 64×64 多色稿 → 缩到 32×32、减到 16 色
+  - key: bg # 美术交付的背景：raw/bg.png 是 64×64 多色稿 → 缩到 32×32、减到 16 色
     file: bg.png
     generator: file
     w: 32
@@ -31,11 +38,21 @@ images:
     budget: { alphaMin: 0, paletteMax: 16 }
     author: 'neg 示例（替身美术稿：一次性脚本画的渐变山景）'
     license: CC0
+  # 外部文件（人 / 生图模型交付）：源文件在 raw/，gen 只读它；改了 raw 要重新 gen
+  - key: tiny12
+    file: tiny12.png
+    generator: file
+    w: 24
+    h: 12
+    params:
+      src: raw/tiny12.png
+    author: neg 示例
+    license: CC0（neg 自带示例：脚本生成的 12px 位图）
 audio:
-  - { key: jump, file: jump.wav, generator: jump, seconds: 0.15 }        # 方波 300→900 Hz
-  - { key: pickup, file: pickup.wav, generator: pickup, seconds: 0.2 }   # 正弦 880→1320 双音
-  - { key: explosion, file: explosion.wav, generator: explosion, seconds: 0.4 }  # 噪声 + 低通
-  - key: theme             # chiptune BGM：频率吸附 → 无缝循环；bgm 预算（rmsDb −23~−12、silence < 0.1、seam < 0.1）
+  - { key: jump, file: jump.wav, generator: jump, seconds: 0.15 } # 方波 300→900 Hz
+  - { key: pickup, file: pickup.wav, generator: pickup, seconds: 0.2 } # 正弦 880→1320 双音
+  - { key: explosion, file: explosion.wav, generator: explosion, seconds: 0.4 } # 噪声 + 低通
+  - key: theme # chiptune BGM：频率吸附 → 无缝循环；bgm 预算（rmsDb −23~−12、silence < 0.1、seam < 0.1）
     file: theme.wav
     generator: bgm
     seconds: 4

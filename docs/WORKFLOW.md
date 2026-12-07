@@ -96,6 +96,8 @@ corepack pnpm neg validate --demo <id> --write-gate     # 通过的裁决 → de
 |---|---|
 | 全部门禁 | `corepack pnpm check` |
 | 反证分层 | `corepack pnpm verify:layering` |
+| 变异测试（测试会红吗） | `corepack pnpm verify:mutation`（1–2 小时；`--file physics` 单跑一处）；幸存者登记 `docs/mutation-baseline.json`，新幸存者 = 红 |
+| CI | `.github/workflows/ci.yml`：push / PR 跑 pnpm check + CLI 闸门；每晚跑变异测试 |
 | 跑一个 bot | `corepack pnpm neg run --demo 99-showcase --bot dodge --ticks 600 --seed 1` |
 | 看 inspect | `corepack pnpm neg inspect --demo 99-showcase --tick 120 --query "Position & Tag"` |
 | probes | `corepack pnpm neg probe --demo <id> [--all]` |

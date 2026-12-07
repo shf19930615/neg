@@ -16,5 +16,5 @@ API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.j
 |---|---|
 | `tilemap` | 25/25：✓ ColliderSpec、✓ FLIP_D、✓ FLIP_H、✓ FLIP_V、✓ GID_MASK、✓ ParseOptions、✓ SolidOptions、✓ TileAnimation、✓ TileLayer、✓ TileLayerData、✓ TileRange、✓ TiledLayer、✓ TiledMap、✓ TiledTileset、✓ buildTileColliders、✓ flipsOf、✓ gidOf、✓ gidRange、✓ isSolidTile、✓ mergeSolidRects、✓ parseTiledMap、✓ solidGrid、✓ tileAnimationFrame、✓ tileRangeOf、✓ tileSourceRect |
 | `@neg/render-pixi` | 5/10：✓ DEFAULT_TILE_PALETTE、· ParticleViews、· PixiRenderer、· PixiRendererOptions、· RenderStats、· TextureStore、✓ TileLayerViews、✓ TilePalette、✓ VisualRegistry、✓ VisualSpec |
-| `@neg/content` | 3/8：✓ SchemaMap、· dataKey、· formatZodError、✓ loadDataDir、✓ loadDataFile、· loadYamlFile、· parseYaml、· validateData |
+| `@neg/content` | 3/10：· FontFile、· FontFileData、✓ SchemaMap、· dataKey、· formatZodError、✓ loadDataDir、✓ loadDataFile、· loadYamlFile、· parseYaml、· validateData |
 <!-- neg:api:end -->

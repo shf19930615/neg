@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { SchemaMap } from '@neg/content'
+import { FontFile, type SchemaMap } from '@neg/content'
 
 const Color = z.number().int().min(0).max(0xffffff)
 const PosInt = z.number().int().positive()
@@ -88,7 +88,7 @@ export const Forge = z.object({
   ),
 })
 
-export const schemas: SchemaMap = { tuning: Tuning, sounds: z.record(z.string(), SynthSpec), 'assets': Manifest, 'assets.fixed': Manifest, files: z.array(z.string()), forge: Forge }
+export const schemas: SchemaMap = { tuning: Tuning, sounds: z.record(z.string(), SynthSpec), 'assets': Manifest, 'assets.fixed': Manifest, files: z.array(z.string()), forge: Forge, fonts: FontFile }
 export type TuningData = z.infer<typeof Tuning>
 export type SynthSpecData = z.infer<typeof SynthSpec>
 export type SoundsData = Record<string, SynthSpecData>

@@ -13,5 +13,6 @@ export { runStress, stressTargets, stressProblems, measureFloor, formatStress, D
 export type { StressOptions, StressResult, StressBudget, StressPerf, SoakResult, StressFloor } from './stress'
 export { runShip, formatShip, firstScreenSizes, REAL_DEVICE_CHECKLIST } from './ship'
 export type { ShipOptions, ShipResult, ShipEntry, ShipSmoke, ShipProject } from './ship'
+export { registerFontCommand, bakeGlyphs } from './font-command'
 export { startMcp } from './mcp'
 export type { McpOptions } from './mcp'

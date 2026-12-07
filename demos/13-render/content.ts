@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { SchemaMap } from '@neg/content'
+import { FontFile, type SchemaMap } from '@neg/content'
 
 export const Tuning = z.object({
   view: z.object({ w: z.number().positive(), h: z.number().positive() }),
@@ -11,5 +11,5 @@ export const Tuning = z.object({
   labels: z.number().int().positive(),
 })
 
-export const schemas: SchemaMap = { tuning: Tuning }
+export const schemas: SchemaMap = { tuning: Tuning, fonts: FontFile }
 export type TuningData = z.infer<typeof Tuning>

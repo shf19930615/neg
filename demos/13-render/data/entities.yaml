@@ -9,6 +9,18 @@ label:
     Visual: { key: label, z: 5, space: world }
     Text: { text: '', size: 10, color: 0xcbd5e1, dx: 0, dy: 0 }
     Tag: { value: label }
+zhTitle:
+  components:
+    Position: { x: 200, y: 14 }
+    Visual: { key: zhTitle, z: 100, space: screen }
+    Text: { text: '', size: 0, color: 0xfbbf24, dx: 0, dy: 0 }
+    Tag: { value: zhTitle }
+zhLabel:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: zhLabel, z: 91 }
+    Text: { text: '', size: 0, color: 0x4ade80, dx: 0, dy: 0 }
+    Tag: { value: zhLabel }
 hud:
   components:
     Position: { x: 0, y: 0 }

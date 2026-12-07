@@ -1,4 +1,4 @@
-import { Position, Visual, Tag, Velocity, defineScene, defineSystem, type World } from '@neg/engine'
+import { Position, Text, Visual, Tag, Velocity, defineScene, defineSystem, type World } from '@neg/engine'
 import type { DemoDef } from '@neg/core-api'
 import { round3, wrap } from '../_shared/kit'
 import type { TuningData } from './content'
@@ -46,6 +46,8 @@ export const scene = defineScene({
     world.spawnFrom('rect', { Position: { x: 0, y: 60 }, Velocity: { vx: t.rect.speed, vy: 0 } })
     world.spawnFrom('circle', { Position: { x: t.circle.x, y: t.circle.y }, Collider: { r: t.circle.r } })
     world.spawn(Visual({ key: 'checker', z: 5, space: 'screen' }), Position({ x: 16, y: 16 }), Tag({ value: 'badge' }))
+    // 位图字体：字形来自 data/fonts.yaml（内容层）→ parseFontFile → 壳的字体表 → bitmapText 视图按 font 取
+    world.spawn(Visual({ key: 'mini', z: 5, space: 'screen' }), Position({ x: 16, y: 270 }), Text({ text: 'ok-1', size: 0, color: 0x4ade80, dx: 0, dy: 0 }), Tag({ value: 'miniText' }))
   },
 })
 

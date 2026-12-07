@@ -14,5 +14,5 @@ API 覆盖表见文末（由 `neg coverage --write` 生成，同时写入 `api.j
 
 | 模块 | 导出（✓ = 本 demo 触及；多 demo 共同认领的模块这里只显示本 demo 触及的部分） |
 |---|---|
-| `tween` | 8/8：✓ EASE_NAMES、✓ Tween、✓ TweenManager、✓ TweenSnapshot、✓ TweenSpec、✓ TweenState、✓ easings、✓ linear |
+| `tween` | 11/11：✓ EASE_NAMES、✓ Tween、✓ TweenManager、✓ TweenSnapshot、✓ TweenSpec、✓ TweenState、✓ TweenTrack、✓ easings、✓ linear、✓ sampleTween、✓ tweenFinished |
 <!-- neg:api:end -->

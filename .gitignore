@@ -11,3 +11,6 @@ reports/*
 !reports/.gitkeep
 !reports/baseline/
 reports/baseline/tmp-*
+
+# 测试夹具里的报告（neg simulate/validate --project <fixture> 的产物）：测试结束会删，这里兜底
+packages/**/test/fixtures/**/reports/

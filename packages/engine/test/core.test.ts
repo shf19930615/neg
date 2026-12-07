@@ -6,6 +6,24 @@ import {
 } from '../src/core'
 
 describe('Rng', () => {
+  it('算法冻结：seed 42 / 7 与命名流的前几个值钉死（变异测试抓出来的缺口：改 mulberry32 的任何常数 = 所有回放 / 裁决哈希失效，这里必须红）', () => {
+    const a = new Rng(42)
+    expect(Array.from({ length: 6 }, () => a.next())).toEqual([0.6011037519201636, 0.44829055899754167, 0.8524657934904099, 0.6697340414393693, 0.17481389874592423, 0.5265925421845168])
+    const r = new Rng(7)
+    expect([r.int(3, 5), r.int(3, 5), r.range(10, 20), r.sign(), r.sign(), r.pick(['a', 'b', 'c']), r.chance(0.5)]).toEqual([3, 3, 19.7690763277933, 1, 1, 'b', true])
+    const s = new RngStreams(5)
+    const x = s.stream('x')
+    const y = s.stream('y')
+    expect([x.next(), x.next(), x.next()]).toEqual([0.9595759767107666, 0.9890494178980589, 0.11290062358602881])
+    expect([y.next(), y.next(), y.next()]).toEqual([0.3132268839981407, 0.30769550194963813, 0.6138935568742454])
+    // fork：从父流抽一个数当种子（不同父流 → 不同子流）
+    expect(new Rng(42).fork().next()).toBe(0.247618728550151)
+    expect(new Rng(7).fork().next()).toBe(0.3792292682919651)
+    // 单值区间合法（min == max 不抛错）
+    expect(new Rng(3).int(3, 3)).toBe(3)
+    expect(new Rng(3).int(-2, -2)).toBe(-2)
+  })
+
   it('同 seed 同序列；不同 seed 不同', () => {
     const a = new Rng(42)
     const b = new Rng(42)
@@ -76,6 +94,26 @@ describe('RngStreams', () => {
 })
 
 describe('hash', () => {
+  it('结果钉死：FNV-1a 常数、两个种子、UTF-8（多字节 / 代理对）、HashState 的分隔与 -0 都是契约（变异测试抓出来的缺口）', () => {
+    expect(hashString64('abc')).toBe('1a47e90b58756287')
+    expect(hashString64('hello')).toBe('4f9f2cab21793a17')
+    expect(hashString64('')).toBe('811c9dc59e3779b9')
+    expect(hashString64('中文')).toBe('c488f0454565aa71')
+    expect(hashString64('😀')).toBe('33a29608825ec824')
+    expect(hashString64('aé')).toBe('79d7a1fc87656c28')
+    expect(new HashState().update(1).updateString('x').update(-0).digest()).toBe('a5ab8fbd0258a8b1')
+    // HashState.update 按 IEEE754 字节喂入：-0 与 0 不同（世界哈希里的组件数字走 stableStringify，-0 在那里归 0；update 只喂 tick / id）
+    expect(new HashState().update(1).updateString('x').update(0).digest()).toBe('4a0c093da6b92231')
+    expect(new HashState().updateString('中文').update(1.5).digest()).toBe('def144d175c75740')
+    // UTF-8 每个边界都踩到：1 / 2 / 3 / 4 字节的上下界、代理对的两端、落单的高代理
+    // 顺序有意：有效对（hi = d800 / d83d / dbff）、落单高代理、BMP 字符紧挨落单低代理、两个落单低代理、高代理紧挨普通 BMP 字符
+    const edge = String.fromCodePoint(0x7f, 0x80, 0x7ff, 0x800, 0xffff, 0x1f600, 0x10000, 0xd800, 0xdbff, 0x4e2d, 0xdc00, 0xdc00, 0xdc00, 0xd900, 0xe000, 0x10ffff)
+    expect(hashString64(edge)).toBe('3054a6f8f841b96c')
+    expect(hashString(edge)).toBe(3348301053)
+    expect(new HashState().updateString(edge).digest()).toBe('82daba75fb7d0111')
+    expect(stableStringify({ z: [1, { y: NaN, x: -0 }], a: 's' })).toBe('{"a":"s","z":[1,{"x":0,"y":NaN}]}')
+  })
+
   it('hashString64 稳定且区分大小写/空格', () => {
     expect(hashString64('abc')).toBe(hashString64('abc'))
     expect(hashString64('abc')).toHaveLength(16)

@@ -13,6 +13,11 @@ seqDot:
     Position: { x: 0, y: 0 }
     Visual: { key: seqDot, z: 3 }
     Tag: { value: seqDot }
+trackDot:
+  components:
+    Position: { x: 0, y: 0 }
+    Visual: { key: trackDot, z: 3 }
+    Tag: { value: trackDot }
 yoyoDot:
   components:
     Position: { x: 0, y: 0 }

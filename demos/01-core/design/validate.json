@@ -1,6 +1,6 @@
 {
  "demo": "01-core",
- "report": "01-core-20261207-122822.simulate.json",
+ "report": "01-core-20261207-154233.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,

@@ -20,7 +20,7 @@ export const probes: Probe<S>[] = [
       t.gt(s.rectId, 0, '模板 rect 已生成')
       t.near(t.world.get(s.rectId, Visual)?.rotation ?? 0, s.t.rect.spin, 1e-6, '60 tick 自转 = spin 弧度')
       t.eq(t.world.blackboard.get('rectX'), 120, '60 tick 后 rectX = speed（120/s × 1s）')
-      t.eq(t.world.stats().entities, 3, 'rect + circle + badge')
+      t.eq(t.world.stats().entities, 4, 'rect + circle + badge + mini 位图文字')
       t.noErrors()
     },
   }),

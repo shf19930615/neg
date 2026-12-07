@@ -3,8 +3,8 @@
   "modules": [
     "tween"
   ],
-  "total": 8,
-  "covered": 8,
+  "total": 11,
+  "covered": 11,
   "exports": [
     {
       "module": "tween",
@@ -62,6 +62,15 @@
     },
     {
       "module": "tween",
+      "name": "TweenTrack",
+      "kind": "type",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tween",
       "name": "easings",
       "kind": "value",
       "coveredIn": [
@@ -72,6 +81,24 @@
     {
       "module": "tween",
       "name": "linear",
+      "kind": "value",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tween",
+      "name": "sampleTween",
+      "kind": "value",
+      "coveredIn": [
+        "10-tween"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "tween",
+      "name": "tweenFinished",
       "kind": "value",
       "coveredIn": [
         "10-tween"

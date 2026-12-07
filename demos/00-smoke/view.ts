@@ -9,4 +9,6 @@ export const view: VisualRegistry = {
   rect,
   /** sprite：纹理由 web/main.ts 的 TextureStore.checker('checker') 注册 */
   checker: { type: 'sprite', texture: 'checker', w: 24, h: 24 },
+  /** 位图文字：字形来自 data/fonts.yaml 的 mini（4×5 手写字模），一个字模像素 = 3 设计像素 */
+  mini: { type: 'bitmapText', font: 'mini', scale: 3, align: 'left', color: 0x4ade80 },
 }

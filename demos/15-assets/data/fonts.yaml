@@ -1,0 +1,28 @@
+# 位图字体（neg font bake / import 生成；运行时不依赖系统字体）。schema 在 content.ts 的 schemas.fonts
+version: 1
+fonts:
+  tiny12:
+    w: 12
+    h: 12
+    atlas:
+      texture: tiny12
+      lineHeight: 14
+      base: 12
+      glyphs:
+        A:
+          x: 0
+          y: 0
+          w: 12
+          h: 12
+          xoff: 0
+          yoff: 1
+          xadv: 13
+        中:
+          x: 12
+          y: 0
+          w: 12
+          h: 12
+          xoff: 0
+          yoff: 1
+          xadv: 13
+

@@ -1,3 +1,4 @@
+import { parseFontFile } from '@neg/engine'
 import { TextureStore, type ParticleViews, type PixiRenderer } from '@neg/render-pixi'
 import { mountDemo, type HudRow, type Shell } from '@neg/shell'
 import api from '../api.json'
@@ -5,6 +6,7 @@ import { demo } from '../demo'
 import { view } from '../view'
 import entitiesJson from '../data/entities.yaml'
 import tuningJson from '../data/tuning.yaml'
+import fontsJson from '../data/fonts.yaml'
 
 /** 纹理（B7 资产管线接入前：程序化棋盘格 / 纯色 + tint） */
 function makeTextures(): TextureStore {
@@ -15,7 +17,8 @@ function makeTextures(): TextureStore {
 }
 
 const shell: Shell = mountDemo(demo, view, {
-  data: { tuning: tuningJson, entities: entitiesJson },
+  data: { tuning: tuningJson, entities: entitiesJson, fonts: fontsJson },
+  fonts: parseFontFile(fontsJson),
   api,
   textures: makeTextures(),
   hud: (world, _game, stats): HudRow[] => {

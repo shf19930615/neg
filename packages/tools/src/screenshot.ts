@@ -131,7 +131,8 @@ export async function takeScreenshot(opts: ScreenshotOptions): Promise<Screensho
   try {
     dev = await startDevServer(ref.viteRoot, { logLevel: 'silent' })
     browser = await launchChromium()
-    const page = await browser.newPage({ viewport: { width: opts.width ?? 800, height: opts.height ?? 600 }, deviceScaleFactor: 1 })
+    // 视口 = 桌面布局的宽度（画布 + 右侧面板 + 边距）：壳的 fit 默认只缩小不放大会把窄视口里的画布缩小，基线必须是设计尺寸的像素
+    const page = await browser.newPage({ viewport: { width: (opts.width ?? 800) + 360, height: (opts.height ?? 600) + 32 }, deviceScaleFactor: 1 })
     page.on('pageerror', (e) => jsErrors.push(`pageerror: ${e.message}`))
     page.on('console', (m) => {
       // "Failed to load resource" 由下面的 response 监听带 URL 记录，这里不重复

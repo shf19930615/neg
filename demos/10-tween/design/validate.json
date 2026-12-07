@@ -1,12 +1,12 @@
 {
  "demo": "10-tween",
- "report": "10-tween-20261207-122828.simulate.json",
+ "report": "10-tween-20261207-154239.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,
  "unfalsifiable": [],
  "constraints": "95c52da7cb2cccfb",
- "content": "36595a5710a76d6b",
+ "content": "08cfc9f26a81172e",
  "results": [
   {
    "metric": "active_mean",
@@ -32,8 +32,8 @@
  ],
  "runs": {
   "idle": [
-   "a45c98c88650cdcd",
-   "a45c98c88650cdcd"
+   "4b6dcaa5b499315b",
+   "4b6dcaa5b499315b"
   ]
  }
 }

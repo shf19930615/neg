@@ -34,7 +34,8 @@ export type VisualSpec =
    * 位图文字视图：内容来自 Text 组件，字形来自 L0 的 3×5 像素字模（FONT_3X5）—— 不依赖系统字体、改内容不重新栅格化。
    * scale = 一个字模像素占几个设计像素（整数最清晰）；align 相对实体 Position：left（默认）/ center / right
    */
-  | { type: 'bitmapText'; color?: number; scale?: number; align?: BitmapTextAlign }
+  /** 位图文字：font = BitmapFont 的名字（壳交给渲染器的字体表；不写 = 内置 3×5）—— 中文用 data/fonts.yaml 烘焙 / 导入的字体 */
+  | { type: 'bitmapText'; color?: number; scale?: number; align?: BitmapTextAlign; font?: string }
 
 export type BitmapTextAlign = 'left' | 'center' | 'right'
 
