@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -40,9 +40,9 @@ export function diffPng(baseline: string, current: string, diffImage: string, op
   return { baseline, current, diffImage, diffPixels, totalPixels, ratio, ok: ratio <= maxRatio }
 }
 
-/** 基线路径：<reportsDir>/baseline/<name>.png（仓库内 = <root>/reports；仓库外项目 = <dir>/reports，见 project.ts） */
-export function baselinePath(reportsDir: string, name: string): string {
-  return `${reportsDir}/baseline/${name}.png`
+/** 基线路径：<reportsDir>/baseline/<name>.png（仓库内 = <root>/reports；仓库外项目 = <dir>/reports，见 project.ts）；dir = 另指定的基线目录（CI 按平台分：Linux 的字体 / 光栅化与开发机不同，基线不能混用） */
+export function baselinePath(reportsDir: string, name: string, dir?: string): string {
+  return dir ? join(resolve(dir), `${name}.png`) : `${reportsDir}/baseline/${name}.png`
 }
 
 export function diffPath(reportsDir: string, name: string): string {

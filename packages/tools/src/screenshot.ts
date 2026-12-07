@@ -74,7 +74,7 @@ export interface ScreenshotResult {
 
 const SWIFTSHADER_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl']
 
-/** 优先 Playwright 自带；缺失时回退到本机 ms-playwright 缓存里的任一 Chromium；或 NEG_CHROMIUM_PATH */
+/** NEG_CHROMIUM_PATH → 本机 ms-playwright 缓存里的 Chromium（Windows 开发机）→ playwright install 装的那份（它自己知道路径：Linux / macOS 的 CI）*/
 export function findChromiumExecutable(): string | null {
   const env = process.env['NEG_CHROMIUM_PATH']
   if (env && existsSync(env)) return env
@@ -92,6 +92,13 @@ export function findChromiumExecutable(): string | null {
         if (existsSync(p)) return p
       }
     }
+  }
+  // 曾只认 Windows 的缓存路径：Linux CI 上找不到 → 严格门禁下所有要 Chromium 的套件直接失败
+  try {
+    const p = chromium.executablePath()
+    if (existsSync(p)) return p
+  } catch {
+    /* 没装 */
   }
   return null
 }

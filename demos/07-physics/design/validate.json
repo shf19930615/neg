@@ -1,6 +1,6 @@
 {
  "demo": "07-physics",
- "report": "07-physics-20261207-154237.simulate.json",
+ "report": "07-physics-20261208-021537.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,
@@ -44,7 +44,7 @@
    "metric": "topdownX_mean",
    "op": "between",
    "expected": "∈ [50, 150]",
-   "actual": 108,
+   "actual": 100.01,
    "ok": true
   },
   {
@@ -57,16 +57,16 @@
  ],
  "runs": {
   "jumper": [
-   "34bca7b4a7fb3ca5",
-   "34bca7b4a7fb3ca5"
+   "aaf32fda67029741",
+   "aaf32fda67029741"
   ],
   "hopper": [
-   "19114bbd57669c9b",
-   "19114bbd57669c9b"
+   "2edb0ddbc324172d",
+   "2edb0ddbc324172d"
   ],
   "idle": [
-   "19114bbd57669c9b",
-   "19114bbd57669c9b"
+   "2edb0ddbc324172d",
+   "2edb0ddbc324172d"
   ]
  }
 }

@@ -263,6 +263,14 @@ export class CharacterController2D {
     const sign = Math.sign(delta)
     let best = Math.abs(delta)
     let blocked = false
+    // 障碍前 skin 处停下；障碍比这一 tick 要走的还远就不算挡路 ——
+    // 曾只要候选里有障碍就减 skin：查询外扩 2 px，离墙 1.9 px 时没碰到却 hittingWall（velocity 归零）且少走 0.01（变异测试抓出来的缺口）
+    const offer = (dist: number): void => {
+      const allowed = Math.max(0, dist - this.opts.skin)
+      if (allowed >= best) return
+      best = allowed
+      blocked = true
+    }
     for (const s of solids) {
       // 单向平台：只在下落（y 轴正方向）时从上方阻挡；横向移动与向上顶都穿过去
       if (s.oneWay && (axis !== 'y' || delta < 0)) continue
@@ -274,18 +282,16 @@ export class CharacterController2D {
         if (!otherAxisOk) continue
         const dist = (nearFace - lead) * sign
         if (dist < 0) continue // 已在后方（或已重叠：允许脱离）
-        best = Math.min(best, Math.max(0, dist))
-        blocked = true
+        offer(dist)
       } else {
         // 圆：精确解 —— 矩形沿轴前进，首次与圆接触的距离（见 sweepCircle）
         const t = this.sweepCircle(p, axis, sign, s, hw, hh)
         if (t === null) continue
-        best = Math.min(best, t)
-        blocked = true
+        offer(t)
       }
     }
     if (!blocked) return delta // 没有真正挡路的实体：不退让（否则会误判撞顶 / 撞墙）
-    return sign * Math.max(0, best - this.opts.skin)
+    return sign * best
   }
 
   /** 矩形（半宽 hw / 半高 hh）从 p 沿轴向 sign 方向前进，与圆 s 首次接触的距离；不接触 → null */
@@ -344,6 +350,13 @@ export class TopDownController2D {
     const r = this.opts.radius
     let best = Math.abs(delta)
     let blocked = false
+    // 与 CharacterController2D.sweepAxis 同一规则：障碍比这一 tick 要走的还远就不算挡路（没碰到不 hittingWall）
+    const offer = (dist: number): void => {
+      const allowed = Math.max(0, dist - this.opts.skin)
+      if (allowed >= best) return
+      best = allowed
+      blocked = true
+    }
     for (const s of this.solids(axis === 'x' ? delta : 0, axis === 'y' ? delta : 0)) {
       if (s.oneWay) continue // 单向平台是平台跳跃的概念：俯视控制器穿过去
       const mx = axis === 'x'
@@ -356,7 +369,12 @@ export class TopDownController2D {
         const sc = mx ? s.x : s.y
         const sf = mx ? s.y : s.x
         if (Math.abs(sf - fixed) >= halfFixed + r) continue // 横向不相交
-        dist = (sc - sign * halfMoving - r - start) * sign
+        // 前缘（start + sign·r）到障碍迎面（sc − sign·半尺寸）的距离。
+        // 曾写成 (sc − sign·半尺寸 − r − start)·sign：向左 / 向上时半径加在了错误的一侧，距离大了 2r ——
+        // 角色会穿进方块直到中心贴到迎面才停（之前被"候选里有障碍就算撞"的提前掉头掩盖；变异测试第二轮抓出来的）
+        const lead = start + sign * r
+        const nearFace = sc - sign * halfMoving
+        dist = (nearFace - lead) * sign
       } else {
         const sc = mx ? s.x : s.y
         const sf = mx ? s.y : s.x
@@ -367,11 +385,10 @@ export class TopDownController2D {
         dist = (sc - sign * reach - start) * sign
       }
       if (dist < 0) continue
-      best = Math.min(best, dist)
-      blocked = true
+      offer(dist)
     }
     if (!blocked) return delta
-    return sign * Math.max(0, best - this.opts.skin)
+    return sign * best
   }
 
   move(dx: number, dy: number): MoveResult & { moved: Vec2 } {

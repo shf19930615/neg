@@ -46,9 +46,9 @@ tools/gen-demo.mjs          新建 demo 脚手架
 tools/gen-game.mjs          新建游戏脚手架：pnpm new（仓库内 games/<name>）与 neg init（仓库外独立项目）同一套模板
 demos/*/data/fonts.yaml   位图字体（neg font bake / import 生成或手写；运行时零字体依赖）
 tools/l0-trap.mjs          L0 运行时陷阱：vitest 的 l0 工程（engine / content / core-api / demo / 游戏的测试）里，模拟层源码调到墙钟 / 非种子随机即失败
-tools/mutate.mjs           变异测试：对 collision / physics / rng / hash 的源码逐个制造变异（算符 / 边界 / 等式 / 布尔 / 数字），两层测试（engine 单元 → demo probe）谁能抓住；幸存者对照 docs/mutation-baseline.json
+tools/mutate.mjs           变异测试：对 collision / physics / rng / hash 的源码逐个制造变异（算符 / 边界 / 等式 / 布尔 / 数字），两层测试（engine 单元 → demo probe）谁能抓住；幸存者对照 docs/mutation-baseline.json。默认增量：裁决缓存在 reports/mutation/cache.json（本地）—— 源码 / 测试没变直接沿用，只改了测试就只对新文件重跑幸存者，源码变了才完整跑（--full；CI nightly）
 docs/mutation-baseline.json 已登记的变异幸存者（每条带理由）：新幸存者 → pnpm verify:mutation 退出 1
-.github/workflows/ci.yml  CI：pnpm check（严格门禁）+ CLI 闸门 + 每晚变异测试（stress 只在本地 / 发布前跑）
+.github/workflows/ci.yml  CI：pnpm check（严格门禁）+ CLI 闸门（visual-diff 用 Linux 自己的基线 reports/baseline-linux，经 actions/cache 保存；画面刻意改了用 workflow_dispatch 的 refresh_visual 重新生成）+ 每晚变异测试（按目标分 job，--full；stress 只在本地 / 发布前跑）
 <project>/design/validate.json   提交的平衡裁决（neg validate --write-gate）：每条规则当时的实际值 + 约束指纹 + 数值指纹 + 前 2 局哈希，vitest 对账
 demos/15-assets/assets/      锻造落盘的 PNG / WAV + manifest.json（neg assets gen 产出，提交）
 demos/15-assets/raw/         人 / 生图模型交付的源文件（generator: file 只读这里；提交）
@@ -89,7 +89,7 @@ corepack pnpm neg --project <dir> probe|simulate|validate|screenshot|stress|ship
 corepack pnpm neg assets import raw/hero.png --as hero --demo 15-assets --license <作者 / 来源 / 许可>   # 登记人做资源（改 forge.yaml，之后 gen）
 corepack pnpm neg dev               # vite dev server（data/*.yaml 热重载）
 corepack pnpm verify:layering       # 分层反证
-corepack pnpm verify:mutation       # 变异测试（一次 1–2 小时，不在 pnpm check 里；--file collision|physics|rng|hash 单跑一处）
+corepack pnpm verify:mutation       # 变异测试（默认增量：没改源码 / 测试 → 秒级；补了测试 → 只对新文件重跑幸存者，几分钟；改了目标源码 → 该目标完整跑 0.5–1.5 小时；--full 忽略缓存，--file <目标> 单跑一处，--select <正则> 只跑指定 id；不在 pnpm check 里）
 corepack pnpm mcp                   # 启动 MCP server（通常由 .mcp.json 自动拉起）
 ```
 
@@ -120,7 +120,8 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 ## 当前状态
 
 - **T11 ✓ 中文字模 / 跨存档 tween / 画布适配**：数据驱动的位图字体（`BitmapFont`：像素字模 rows 或 BMFont 图集 atlas；`data/fonts.yaml` + `@neg/content` 的 `FontFile` schema；`neg font bake` 从系统字体烘焙、`neg font import` 导入 .fnt；`bitmapText` 视图 `font:` 选项，壳 `mountDemo({ fonts })`）→ 画布内中文不再依赖系统字体（13-render 用 zh12 画「渲染 / 精灵 N」，15-assets 走完 BMFont 导入管线）；`sampleTween(track, t)` / `tweenFinished` 纯函数轨道（10-tween：save → 继续 → load → 再走，轨道点与不存档的运行逐位一致）；壳 `fit`（默认 down：窄视口按比例缩小，`?fit=1` 放大填满，`?fit=0` 固定；Pixi autoDensity 关掉，画布 CSS 尺寸只归壳管；截图视口改成桌面布局宽度，基线不变）
-- **T10 ✓ CI + 变异测试**：`.github/workflows/ci.yml`（push / PR：`NEG_STRICT_GATES=1 pnpm check` + coverage / probe / screenshot + visual-diff / simulate + validate / ship / assets check；每晚：变异测试；stress 与机器强相关，只在本地跑）；`tools/mutate.mjs` 对 collision / physics / rng / hash 的 886 个变异点逐个问"测试会红吗"—— 第一层 engine 单元测试（直接跑源码）、第二层认领它的 demo / 游戏 probe（快速重建 dist 后走 tsx 加载）、再用全部测试复核；首轮结果：抓住 650 / 886（73%），幸存者按规则登记在 `docs/mutation-baseline.json`（198 条：等价 44 / 退化输入 7 / 查询余量 22 / 容差 6 / 没人读的默认值 5 / 边界比较 66 / 未归类 48 —— 后两类是真实的测试缺口，nightly 抓到会提示删）。它抓到并已补的缺口：rng / hash 没有"算法冻结"的黄金向量（改 mulberry32 / FNV 常数测试照样绿）、窄相的四个方向 / 贴面 / 相切、射线的每个入射面与非单位方向、角色对圆形障碍的扫掠、collided 标志、乘坐判定的排除项、pingpong 完整一圈。一次完整跑约 1.5–2 小时（每个变异一次 vitest 启动 + 复核），所以只在 nightly 跑
+- **T10 第二轮 ✓ 变异测试增量模式 + 读幸存者补边界测试**：`tools/mutate.mjs` 默认增量（裁决缓存在 `reports/mutation/cache.json`：目标源码哈希 + 上下文哈希 + 对它跑过且全绿的测试文件哈希；没改源码 / 测试 → 秒级；只改测试 → 只对新文件重跑幸存者，几分钟；源码 / 上下文变了 → 该目标完整跑；`--full`、`--select <正则>`、`--recheck-killed`；`--write-baseline` 从缓存写全部幸存者）；变异 id 改成 行:列:原文→变异 —— 首轮基线的 id 没有列，同一行同一个记号出现多次时 44 组 101 个变异分不清谁幸存（真跑一遍：19 个其实早被抓住）；逐条读幸存者 → 补了约 40 处边界测试（探地 / 扫掠带的另一轴贴边、单向平台的容差边缘、射线贴面滑行 / 擦角 / 起点在面上、raycastAll 的排序与 maxDist、乘坐判定的脚底容差、俯视控制器四个方向与 y 轴、跨空间格的配对……），**顺手抓到两个真实 bug**：① 扫掠只要候选里有障碍就减 skin 并 hittingWall（离墙 1.9 px 没碰到就把速度归零、落地提前约 1 px）② 俯视控制器向左 / 向上时半径加在错误一侧，距离大了 2r（之前被 ① 的"提前掉头"掩盖：角色会穿进方块到中心贴到迎面才停）。现在 887 个变异抓住 747（84.2%，首轮 73.4%），基线 140 条全部归类（等价 87 / 退化输入 24 / 查询余量 21 / 没人读的默认值 5 / 容差 3），边界比较与未归类清零；`pnpm verify:mutation` 本地 24 秒。CI 的变异测试按目标分 4 个 job 完整跑
+- **T10 ✓ CI + 变异测试**：`.github/workflows/ci.yml`（push / PR：`NEG_STRICT_GATES=1 pnpm check` + coverage / probe / screenshot + visual-diff / simulate + validate / ship / assets check；每晚：变异测试；stress 与机器强相关，只在本地跑）；`tools/mutate.mjs` 对 collision / physics / rng / hash 的 886 个变异点逐个问"测试会红吗"—— 第一层 engine 单元测试（直接跑源码）、第二层认领它的 demo / 游戏 probe（快速重建 dist 后走 tsx 加载）、再用全部测试复核；首轮结果：抓住 650 / 886（73%），幸存者按规则登记在 `docs/mutation-baseline.json`。它抓到并已补的缺口：rng / hash 没有"算法冻结"的黄金向量（改 mulberry32 / FNV 常数测试照样绿）、窄相的四个方向 / 贴面 / 相切、射线的每个入射面与非单位方向、角色对圆形障碍的扫掠、collided 标志、乘坐判定的排除项、pingpong 完整一圈。一次完整跑约 1.5–2 小时（每个变异一次 vitest 启动 + 复核），所以只在 nightly 跑
 - **T9 ✓ 物理四件套**：单向平台（`Collider.oneWay`：从下面顶穿、落回站住、`dropThrough()` ↓+跳 穿下去）、移动平台（`MovingPlatform` 组件 + `platformSystem()`：路径状态进哈希、自动带走乘坐者、`platformUnder()` 让起跳继承平台速度）、触发区（`Collider.sensor`：只发事件 `payload.sensor`，`querySolids` 不含 / `queryColliders` 含）、射线（`raycast / raycastAll / rayAabb / rayCircle`，方向不必归一化，传感器不算几何）；07-physics 加两块单向平台 + 升降台 + 矮墙顶检查点（6 个 probe），06-collision 加闸门触发区 + 激光（3 个 probe）；引擎测试 5 个（含 pingpong / loop / 乘坐 / 回滚同哈希 / 射线数值）；`CharacterState` 多了 `drop` 字段 → 07 / 08 / climb-peak 的裁决重跑
 - **T8 ✓ 仓库外可用**：壳从 `demos/_shared/web` 挪进 `@neg/shell` 包（页面契约 `<canvas id="game">` + `window.__neg` 只实现一次；样式 `@neg/shell/style.css`）；`neg init <dir>` 外部脚手架 + `--project <dir>` 贯通 screenshot / visual-diff / stress / ship / dev（`ProjectRef`：vite 根 / 页面 / 报告目录三个坐标）；eslint 规则本体抽到 `packages/tools/lint/neg-eslint.mjs`（仓库与外部项目同一份）；端到端测试：init → pnpm install → typecheck / lint（含反证）→ validate / test（含闸门反证）→ probe / screenshot / ship（含无头哈希对账）
 - **B11 ✓ 适合度门禁**：`neg stress`（T4：**每帧成本** `Game.work()` + 软件光栅化是门禁；帧节奏先量环境基线；GC 后 soak；demo.stress 标准参数）、`neg ship`（T5：生产构建 + 首屏字节 + 构建产物冒烟 + 真机清单）、`games/` 包 + `pnpm new` 脚手架 + games 闸门、CLI `--game/--games`；压力测试抓到并修掉 Graphics 圆 / 粒子 / 瓦片重建几何体、文字重建视图、vite 多页构建漏入口

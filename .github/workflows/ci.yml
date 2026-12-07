@@ -3,20 +3,27 @@ name: ci
 #neg 的门禁在 CI 上的形态：与本地 pnpm check 同一套（NEG_STRICT_GATES=1：缺 Playwright / dist 的套件失败而不是跳过），
 #再加 CLI 侧的闸门（coverage / probe / screenshot + visual-diff / ship / simulate + validate）与每晚的变异测试。
 #stress（neg stress）不在 CI 上跑：它量的是每帧成本，与机器强相关（GitHub runner 比开发机慢且无 GPU），由本地 / 发布前的门禁负责。
+#visual-diff 的基线按平台分（--baseline-dir reports/baseline-linux，经 actions/cache 保存）：Linux 的字体回退 / 光栅化与开发机（Windows）不同，
+#开发机的基线在 CI 上必然红；第一轮（缓存空）只生成不比对，之后的每轮都比对。
 
 on:
   push:
     branches: [main]
   pull_request:
   schedule:
-    - cron: '17 19 * * *' # 每天北京时间 03:17：变异测试（一次 1–2 小时），避开整点
+    - cron: '17 19 * * *' # 每天北京时间 03:17：变异测试（每个目标一个 job，各 0.5–1.5 小时），避开整点
   workflow_dispatch:
+    inputs:
+      refresh_visual:
+        description: '重新生成 Linux 的 visual-diff 基线（画面刻意改了之后）'
+        type: boolean
+        default: false
 
 jobs:
   check:
     name: pnpm check（typecheck + lint + build + 测试 + 分层反证）
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # 版本来自 package.json#packageManager
@@ -29,11 +36,20 @@ jobs:
         run: corepack pnpm --filter @neg/tools exec playwright install --with-deps chromium
       - name: pnpm check（严格门禁：缺依赖即失败；含仓库外项目端到端：neg init → pnpm install → check）
         run: NEG_STRICT_GATES=1 corepack pnpm check
+      - name: 失败时留报告（截图 / 差异图 / 测试输出）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-reports
+          path: |
+            reports/
+            packages/*/test/**/reports/
+          if-no-files-found: ignore
 
   gates:
     name: CLI 闸门（coverage / probe / screenshot + visual-diff / ship / simulate + validate）
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     needs: check
     steps:
       - uses: actions/checkout@v4
@@ -51,13 +67,27 @@ jobs:
         run: |
           node packages/tools/dist/cli.js --root . probe --all
           node packages/tools/dist/cli.js --root . probe --all --games
-      - name: screenshot 健康 + visual-diff（基线提交在 reports/baseline）
+      - name: Linux 的 visual-diff 基线（缓存空 = 第一轮：只生成；手动 refresh_visual = 全部重新生成）
+        if: ${{ !(inputs.refresh_visual || false) }}
+        uses: actions/cache/restore@v4
+        with:
+          path: reports/baseline-linux
+          key: visual-linux-${{ runner.os }}-${{ hashFiles('packages/render-pixi/package.json') }}
+          # 前缀含渲染器版本：换 Pixi / 换字体栈 = 另一套基线（不拿旧的比）
+          restore-keys: visual-linux-${{ runner.os }}-${{ hashFiles('packages/render-pixi/package.json') }}-
+      - name: screenshot 健康 + visual-diff（基线按平台分）
         run: |
           node packages/tools/dist/cli.js --root . screenshot --all
           node packages/tools/dist/cli.js --root . screenshot --all --games
-          for d in demos/*/; do id=$(basename "$d"); if [ -f "$d/demo.ts" ]; then node packages/tools/dist/cli.js --root . visual-diff --demo "$id" || exit 1; fi; done
-          for g in games/*/; do id=$(basename "$g"); if [ -f "$g/demo.ts" ]; then node packages/tools/dist/cli.js --root . visual-diff --game "$id" || exit 1; fi; done
-      - name: simulate + validate（区间来自真实报告；裁决对账在 vitest 里）
+          for d in demos/*/; do id=$(basename "$d"); if [ -f "$d/demo.ts" ]; then node packages/tools/dist/cli.js --root . visual-diff --demo "$id" --baseline-dir reports/baseline-linux || exit 1; fi; done
+          for g in games/*/; do id=$(basename "$g"); if [ -f "$g/demo.ts" ]; then node packages/tools/dist/cli.js --root . visual-diff --game "$id" --baseline-dir reports/baseline-linux || exit 1; fi; done
+      - name: 保存 Linux 基线（没比过的 demo 这轮生成，下一轮开始比；比对失败的不覆盖）
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: reports/baseline-linux
+          key: visual-linux-${{ runner.os }}-${{ hashFiles('packages/render-pixi/package.json') }}-${{ github.run_id }}
+      - name: 模拟 + 验证（区间来自真实报告；裁决对账在 vitest 里）
         run: |
           node packages/tools/dist/cli.js --root . simulate --all
           node packages/tools/dist/cli.js --root . validate --all
@@ -69,12 +99,27 @@ jobs:
           node packages/tools/dist/cli.js --root . ship --all --games
       - name: assets check（文件 ↔ 清单 ↔ 生成器）
         run: node packages/tools/dist/cli.js --root . assets check --demo 15-assets
+      - name: 截图 / 差异图 / 报告（失败时排查用）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gates-reports
+          path: |
+            reports/shots/
+            reports/diff/
+            reports/baseline-linux/
+            reports/*.json
+          if-no-files-found: ignore
 
   mutation:
-    name: 变异测试（collision / physics / rng / hash）
+    name: 变异测试 ${{ matrix.target }}
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [collision, physics, rng, hash]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -84,9 +129,9 @@ jobs:
           cache: pnpm
       - run: corepack pnpm install --frozen-lockfile
       - run: corepack pnpm build
-      - run: corepack pnpm verify:mutation
+      - run: node tools/mutate.mjs --file ${{ matrix.target }} --full
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mutation-report
+          name: mutation-${{ matrix.target }}
           path: reports/mutation/

@@ -149,6 +149,8 @@ raycastAll(world, ray, mask?): RayHit[]    // 全部命中，按距离升序（�
 interface CharacterControllerOptions { width; height; coyoteTime; jumpBufferTime; jumpCutMultiplier; skin; mask; bisectIterations? }
 DEFAULT_CHARACTER_OPTIONS = { width: 20, height: 30, coyoteTime: 0.1, jumpBufferTime: 0.1, jumpCutMultiplier: 0.45, skin: 0.01, mask: ALL }
 interface MoveResult { position; velocity; collided; grounded; hittingWall; hittingCeiling }
+                           // hittingWall / hittingCeiling / collided 只在本 tick 真的被挡住（走到离障碍 skin 处）时为 true：
+                           // 障碍比这一 tick 要走的还远 → 整步、速度不归零（曾离墙 2 px 内就 hittingWall 并把速度归零）
 const CharacterState   // 组件：{ grounded, hittingWall, hittingCeiling, coyote, buffer, drop } —— 控制器 mirror() 写入，进哈希
 class CharacterController2D {
   constructor(world, entityId, opts?)   // 绑定实体的 Position / Velocity；障碍来自 world.querySolids（扫掠路径范围）
@@ -158,8 +160,9 @@ class CharacterController2D {
   state(): CharacterStateData   restore()   // 镜像的纯数据形态（逐位一致）/ world.restore() 之后用它回填控制器（对象不在快照里）；queueJump / tryJump 放在 move() 之前（mirror 在 move 末尾刷新）
   move(dx, dy, dt?): MoveResult   // 轴分离扫掠：X 再 Y；AABB 精确连续、圆精确接触；不穿透；无阻挡时不退让
                                   // 单向平台（Collider.oneWay）：只在下落时从上方阻挡；横向穿过、向上顶穿、落回站住
+                                  // 另一轴的相交范围 = 角色半尺寸 + 障碍半尺寸（贴边不算）；dy = 0 也探地（站在边缘外 1 px 不算 grounded）
 }
-class TopDownController2D { constructor(world, entityId, { radius, skin, mask }?)  move(dx, dy): MoveResult & { moved } }   // 单向平台不阻挡（俯视没有"上")
+class TopDownController2D { constructor(world, entityId, { radius, skin, mask })  move(dx, dy): MoveResult & { moved } }   // 单向平台不阻挡（俯视没有"上"）；对 AABB 四个方向都停在 skin 处（向左 / 向上曾把半径加错侧）
 
 // 移动平台：数据驱动的路径跟随体 + 自动带走站在上面的动态碰撞体；路径是绝对世界坐标，进度 / 停留 / 方向 / 本 tick 速度都是组件状态（进哈希、随快照回滚）
 interface MovingPlatformData { points: [x, y][]; speed; mode: 'loop' | 'pingpong'; wait; dist; pause; dir; vx; vy }   // loop = 首尾相连的闭环；pingpong = 到两端反向并在端点停 wait 秒
@@ -524,7 +527,7 @@ neg validate [--demo] [--report file] [--write-gate]                  退出码 
 neg validate --all [--write-gate]                                   每个有 constraints 的 demo 对最新报告验证；缺报告也算失败
 neg coverage [--write]                                               退出码 1 = 未达 100% / 计划缺项 / 有 bots 无 constraints；--write 同时写 api.json 与 README 的 API 覆盖表
 neg screenshot [--demo <id> | --all] [--tick] [--bot] [--seed] [--out]   健康：无 JS 错误、色数 ≥ 8 且墨水比 ≥ 0.5%、demo.screenshot.budget（Pixi batches / visible）；不健康退出码 1
-neg visual-diff --demo <id> [--update]                              先过健康检查再比对基线
+neg visual-diff --demo <id> [--update] [--baseline-dir <dir>]   先过健康检查再比对基线（默认 <reportsDir>/baseline；--baseline-dir 另指定一套：CI 的 Linux 基线与开发机不混用）
 neg assets gen [--demo|--project] [--out dir] [--review-dir dir] [--no-review] [--force]   data/forge.yaml → assets/*.png|wav + manifest.json；目检图默认 reports/assets/<id>/；有问题退出码 1 且不写
 neg assets check [--demo|--project] [--out dir]                 文件 ↔ 清单 ↔ 生成器；exit 1 = 被改过 / 没重新 gen / 预算回归 / 缺 license
 neg assets import <src.png|wav> --as <key> [--demo|--project] [--w --h --frames --labels] [--no-scale] [--quantize n] [--key 0xRRGGBB] [--trim] [--seconds --loop --trim-db --normalize --fade] --author --license

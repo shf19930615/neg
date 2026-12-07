@@ -327,7 +327,8 @@ async function main(): Promise<void> {
     .option('--bot <name>')
     .option('--seed <n>', '', intArg)
     .option('--update', 'write current shot as the new baseline')
-    .action(async (local: { tick?: number; bot?: string; seed?: number; update?: boolean }) => {
+    .option('--baseline-dir <dir>', 'baseline directory (default <reportsDir>/baseline; CI keeps a per-platform one: fonts / rasterization differ from the dev machine)')
+    .action(async (local: { tick?: number; bot?: string; seed?: number; update?: boolean; baselineDir?: string }) => {
       const o = opts()
       if (!o.demo && !o.game && !o.project) throw new Error('--demo <id> / --game <id> / --project <dir> is required')
       const ref = projectRef(o)
@@ -343,7 +344,7 @@ async function main(): Promise<void> {
         return
       }
       const name = shotName(ref.id, tick, bot, seed)
-      const baseline = baselinePath(ref.reportsDir, name)
+      const baseline = baselinePath(ref.reportsDir, name, local.baselineDir)
       if (local.update || !existsSync(baseline)) {
         mkdirSync(resolve(baseline, '..'), { recursive: true })
         copyFileSync(shot.path, baseline)

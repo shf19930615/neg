@@ -34,6 +34,10 @@ describe('collision.narrowphase', () => {
     expect([near.nx, near.ny, near.depth]).toEqual([1, 0, expect.closeTo(10, 9)])
     expect(overlap(box(0, 0, 10, 10), circle(1e-10, 1e-10, 5))).toEqual({ nx: 1, ny: 0, depth: 5 }) // 圆心几乎在盒中心
     expect(pairKey(3, 3)).toBe('3,3')
+    // 第二轮变异测试的缺口：dy = 0 且 px = py（两个盒子重合）→ y 轴、dy 不小于 0 → +y；AABB 与圆恰好相切 → null
+    expect(overlap(box(0, 0, 10, 10), box(0, 0, 10, 10)), '完全重合：px = py 取 y 轴，dy = 0 → +y').toEqual({ nx: 0, ny: 1, depth: 10 })
+    expect(overlap(box(0, 0, 10, 10), circle(10, 0, 5)), '圆恰好切在盒边上：depth = 0 → null').toBeNull()
+    expect(overlap(circle(10, 0, 5), box(0, 0, 10, 10)), '反过来也一样').toBeNull()
   })
   it('AABB-AABB：最小平移轴 + 深度', () => {
     expect(overlap(box(0, 0, 10, 10), box(8, 0, 10, 10))).toEqual({ nx: 1, ny: 0, depth: 2 })
@@ -134,6 +138,19 @@ describe('solveCollisions（经 World.step）', () => {
     expect([pairs.has(pairKey(a, b)), pairs.has(pairKey(a, c)), pairs.has(pairKey(b, c)), pairs.has(pairKey(a, far))]).toEqual([true, true, true, false])
     const e = log.find((x) => x.phase === 'begin' && x.pair === pairKey(a, b))!
     expect([e.nx, e.ny, e.depth], '横向：法线 +x，深度 2').toEqual([1, 0, 2])
+  })
+
+  it('跨空间格的一对也要配上（宽相包围盒必须是完整的半宽 / 半高：曾只有中心一侧也能过）', () => {
+    for (const axis of ['x', 'y'] as const) {
+      const { w, log } = world()
+      const c = w.spatialCellSize // 格子边界
+      // a 占 [c − 9, c + 1]，b 占 [c, c + 10]：重叠 1 px，但中心分落两个格子
+      const at = (n: number) => (axis === 'x' ? { x: n, y: 0 } : { x: 0, y: n })
+      const a = put(w, at(c - 4).x, at(c - 4).y, { shape: 'aabb', w: 10, h: 10, layer: layer(0), mask: 0xff }, 'a')
+      const b = put(w, at(c + 5).x, at(c + 5).y, { shape: 'aabb', w: 10, h: 10, layer: layer(0), mask: 0xff }, 'b')
+      w.step()
+      expect(log.filter((e) => e.phase === 'begin').map((e) => e.pair), `${axis} 轴跨格`).toEqual([pairKey(a, b)])
+    }
   })
 
   it('WorldOptions.collision=false：不发事件', () => {
@@ -337,6 +354,30 @@ describe('TopDownController2D', () => {
     expect(r4.hittingWall).toBe(true)
     const r5 = ctrl.move(0, 100) // 无障碍：不受 skin 影响
     expect(r5.position.y).toBeCloseTo(160, 1)
+  })
+
+  it('对 AABB 四个方向都停在 skin 处（向左 / 向上曾把半径加错侧：距离大 2r，角色穿进方块到中心贴面才停）', () => {
+    for (const [bx, by] of [
+      [25, 0],
+      [-25, 0],
+      [0, 25],
+      [0, -25],
+    ] as const) {
+      let ctrl!: TopDownController2D
+      const scene = defineScene({
+        name: 'td4',
+        systems: [],
+        setup(world) {
+          world.spawn(Position({ x: bx, y: by }), Collider({ shape: 'aabb', w: 10, h: 10, layer: layer(0), static: true }))
+          const id = world.spawn(Position({ x: 0, y: 0 }), Velocity())
+          ctrl = new TopDownController2D(world, id, { radius: 10, skin: 0.01, mask: 0xffffffff })
+        },
+      })
+      createWorld(scene, { collision: false })
+      const r = ctrl.move(bx * 4, by * 4)
+      const stop = Math.sign(bx + by) * (25 - 5 - 10 - 0.01) // 迎面 20 − 半径 10 − skin
+      expect([r.position.x, r.position.y, r.hittingWall, r.collided], `方块 (${bx}, ${by})`).toEqual([bx === 0 ? 0 : stop, by === 0 ? 0 : stop, true, true])
+    }
   })
 })
 
@@ -555,6 +596,75 @@ describe('单向平台 / 穿单 / 传感器 / 射线 / 移动平台（物理四�
     expect([diag.dist, diag.x, diag.y, diag.nx, diag.ny]).toEqual([expect.closeTo(150 - 12 / Math.SQRT2, 9), expect.closeTo(200 - 12 / Math.SQRT2, 9), expect.closeTo(150 + 12 / Math.SQRT2, 9), expect.closeTo(-Math.SQRT1_2, 12), expect.closeTo(Math.SQRT1_2, 12)])
     expect(raycast(w, { x: 50, y: 300, dx: 1, dy: -1, maxDist: 100 }, WALL)).toBeNull() // 100 个单位方向长度内没到
   })
+
+  it('射线：恰好相等的边界（第二轮变异测试的缺口）—— 贴面滑行 / 盒子恰在身后 / 擦角 / 起点在面上 / 起点在圆上 / 同距离取先查到的 / 没命中不进 raycastAll / 三个以上升序', () => {
+    type R = Parameters<typeof rayAabb>[0]
+    const B = (dx: number, dy: number, x = 0, y = 0, maxDist = 1000): R => ({ x, y, dx, dy, maxDist })
+    const box20 = (ray: R) => rayAabb(ray, 30, 30, 20, 20) // 盒子 20..40
+    // 贴面滑行：起点 x 恰在左面（20）上、与面平行 → 仍命中（t = 到顶面的距离）；在右面（40）上同理；沿顶面 / 底面滑行同理
+    expect(box20(B(0, 1, 20, 0)), '沿左面下滑').toEqual({ t: 20, nx: 0, ny: -1 })
+    expect(box20(B(0, 1, 40, 0)), '沿右面下滑').toEqual({ t: 20, nx: 0, ny: -1 })
+    expect(box20(B(1, 0, 25, 20)), '沿顶面右行：起点在盒的边上 → t = 0、法线 = −方向').toEqual({ t: 0, nx: -1, ny: 0 })
+    expect(box20(B(1, 0, 25, 40)), '沿底面右行').toEqual({ t: 0, nx: -1, ny: 0 })
+    expect(box20(B(0, 1, 20.001, 0)), '离左面 0.001：命中').toEqual({ t: 20, nx: 0, ny: -1 })
+    expect(box20(B(0, 1, 19.999, 0)), '左面外 0.001：null').toBeNull()
+    // 盒子恰在身后、面与起点重合：tmax = 0 不算"在身后"（边界算命中，与 shapeContainsPoint 含边界一致）
+    expect(rayAabb(B(1, 0, 0, 30), -10, 30, 20, 20), '起点在盒的右面上、朝外走').toEqual({ t: 0, nx: -1, ny: 0 })
+    // 擦角：tmin = tmax（射线从 (0, 20) 沿 (1, 1) 恰好经过角 (20, 40)）
+    expect(box20(B(1, 1, 0, 20)), '恰好擦过角').toEqual({ t: 20, nx: -1, ny: 0 })
+    // 起点恰在近面（面上）上、斜着走：t = 0、法线 = 面法线（不是 −方向）
+    expect(box20(B(1, 1, 20, 30)), '起点在左面上').toEqual({ t: 0, nx: -1, ny: 0 })
+    // 起点恰在圆上（c = 0）、斜着走：t = 0、法线 = −方向（不是命中点 − 圆心）
+    const onCircle = rayCircle(B(1, 1, 0, 0), 5, 0, 5)!
+    expect([onCircle.t, onCircle.nx, onCircle.ny]).toEqual([0, expect.closeTo(-Math.SQRT1_2, 12), expect.closeTo(-Math.SQRT1_2, 12)])
+    const w = createWorld(defineScene({ name: 'ray3', systems: [], setup: (x) => void x }))
+    const box = (x: number, y: number, ww: number, hh: number) => w.spawn(Position({ x, y }), Collider({ shape: 'aabb', w: ww, h: hh, layer: layer(0), mask: 0, static: true }))
+    // 同距离的两个：取先查到的（id 小的）
+    const t1 = box(100, 100, 10, 10)
+    const t2 = box(100, 100, 10, 10)
+    expect(raycast(w, { x: 0, y: 100, dx: 1, dy: 0, maxDist: 100 })?.id, '同距离取先查到的').toBe(Math.min(t1, t2))
+    // 三个以上：按距离升序（比较函数写错时两个元素碰巧也对，三个才露馅）
+    const far = [box(100, 200, 10, 10), box(130, 200, 10, 10), box(160, 200, 10, 10)]
+    expect(raycastAll(w, { x: 0, y: 200, dx: 1, dy: 0, maxDist: 200 }).map((h) => [h.id, h.dist]), '升序').toEqual([[far[0], 95], [far[1], 125], [far[2], 155]])
+    // 查询框里但没被射线碰到的：不进结果
+    box(50, 200 + 1.75, 10, 2.5) // y 200.5..203：查询框外扩 1 px 能碰到的，射线（y = 200）碰不到
+    expect(raycastAll(w, { x: 0, y: 200, dx: 1, dy: 0, maxDist: 90 }), '没命中不进 raycastAll').toEqual([])
+    expect(raycast(w, { x: 0, y: 200, dx: 1, dy: 0, maxDist: 90 }), 'raycast 同理').toBeNull()
+  })
+
+  it('射线与窄相的其余边界（第二轮变异测试的缺口）：竖直贴边不算相交；containsPoint 的下边缘；零方向起点在圆内；查询框 1 px 外扩接得住贴着射线的薄片；raycastAll 的斜向命中点', () => {
+    expect(overlap(box(0, 0, 10, 10), box(0, 10, 10, 10)), '上下贴边不算').toBeNull()
+    expect(overlap(box(0, 0, 10, 10), box(0, -10, 10, 10)), '上下贴边不算（反向）').toBeNull()
+    expect([shapeContainsPoint(box(0, 0, 10, 10), 0, -5), shapeContainsPoint(box(0, 0, 10, 10), 0, -5.001)], '下边缘含、再往下不含').toEqual([true, false])
+    expect([shapeContainsPoint(box(0, 0, 10, 10), -5, 0), shapeContainsPoint(box(0, 0, 10, 10), 5, 0)], '左右边缘都含').toEqual([true, true])
+    expect(rayCircle({ x: 28, y: 0, dx: 0, dy: 0, maxDist: 100 }, 30, 0, 5), '零方向：起点在圆内也不算命中（方向没有长度）').toBeNull()
+    const w = createWorld(defineScene({ name: 'ray4', systems: [], setup: (x) => void x }))
+    w.spawn(Position({ x: 50, y: 0 }), Collider({ shape: 'aabb', w: 20, h: 1, layer: layer(0), mask: 0, static: true })) // 贴着射线的薄片：包围盒外扩的 1 px 要两个方向都外扩
+    const thin = raycast(w, { x: 0, y: 0, dx: 1, dy: 0, maxDist: 100 })
+    expect([thin?.x, thin?.y, thin?.nx, thin?.ny], '薄片命中在左面').toEqual([40, 0, -1, 0])
+    // 上缘恰好贴着射线的薄片（y 0..1）：含边界 → 命中；查询框向上外扩的 1 px 不能少
+    w.spawn(Position({ x: 30, y: 1 }), Collider({ shape: 'aabb', w: 6, h: 2, layer: layer(0), mask: 0, static: true }))
+    const under = raycast(w, { x: 0, y: 0, dx: 1, dy: 0, maxDist: 100 })
+    expect([under?.x, under?.y, under?.nx, under?.ny], '贴着射线下缘的薄片：命中在左面（y 贴边也算）').toEqual([27, 0, -1, 0])
+    // raycastAll 的 maxDist 边界：恰好 = maxDist 的命中也算（与 raycast 一致）
+    const atMax = raycastAll(w, { x: 0, y: 0, dx: 1, dy: 0, maxDist: 27 })
+    expect(atMax.map((h) => h.x), '命中距离恰好 = maxDist').toEqual([27])
+    // 同一格子里按"远的先 spawn"放三个：候选顺序是降序的，排序必须真的按距离
+    const w3 = createWorld(defineScene({ name: 'ray5', systems: [], setup: (x) => void x }))
+    const far = [50, 30, 10].map((x) => w3.spawn(Position({ x, y: 0 }), Collider({ shape: 'aabb', w: 4, h: 4, layer: layer(0), mask: 0, static: true })))
+    expect(raycastAll(w3, { x: 0, y: 0, dx: 1, dy: 0, maxDist: 100 }).map((h) => [h.id, h.dist]), '降序候选 → 升序结果').toEqual([[far[2], 8], [far[1], 28], [far[0], 48]])
+    // 向左的射线：查询框的左缘 = 终点 − 1；恰好贴着终点的那块薄片要进候选（命中距离 = maxDist）
+    const w4 = createWorld(defineScene({ name: 'ray6', systems: [], setup: (x) => void x }))
+    w4.spawn(Position({ x: 39, y: 0 }), Collider({ shape: 'aabb', w: 2, h: 2, layer: layer(0), mask: 0, static: true })) // x 38..40
+    const end = raycast(w4, { x: 100, y: 0, dx: -1, dy: 0, maxDist: 60 })
+    expect([end?.x, end?.dist, end?.nx], '向左：终点恰好碰到的薄片').toEqual([40, 60, 1])
+    w.spawn(Position({ x: 100, y: 100 }), Collider({ shape: 'aabb', w: 20, h: 20, layer: layer(0), mask: 0, static: true }))
+    const diagAll = raycastAll(w, { x: 0, y: 0, dx: 1, dy: 1, maxDist: 200 })
+    expect(diagAll.map((h) => [h.x, h.y]), 'raycastAll 斜向的命中点（x 与 y 都按方向算）').toEqual([[90, 90]])
+    const diagThin = raycastAll(w, { x: 50, y: -50, dx: 0, dy: 1, maxDist: 100 }, layer(0))
+    expect(diagThin.map((h) => [h.x, h.y, h.ny]), '竖直射线命中薄片：y 命中点').toEqual([[50, -0.5, -1]])
+  })
+
 
   it('移动平台：pingpong 往返 + 端点停留；乘坐者被带走且保持 grounded；platformUnder 给出速度；快照回滚后路径状态一致', () => {
     const L = rig([], [{ collider: { shape: 'aabb', w: 40, h: 8, layer: layer(0) }, data: { points: [[100, 300], [100, 200]], speed: 50, mode: 'pingpong', wait: 0.5 } }])
@@ -811,5 +921,404 @@ describe('CharacterController2D 对圆形障碍 / collided 标志 / 移动平台
     expect([w.get(id('poly'), Position)!.x, w.get(id('poly'), Position)!.y, w.get(id('poly'), MovingPlatform)!.dir], '多段路径走完：末点 (440, 440)，dir 反向').toEqual([440, 440, -1])
     w.step(14) // 75 步：poly 回 14 × 80/60 ≈ 18.7 px → 第二段上 (440, 421.3)
     expect([w.get(id('poly'), Position)!.x, w.get(id('poly'), Position)!.y], '回程经过第二段').toEqual([440, expect.closeTo(440 - (14 * 80) / 60, 9)])
+  })
+})
+
+describe('第二轮变异测试的缺口：边界比较 / 没碰到不算撞 / 乘坐与探地的容差边缘', () => {
+  // 一个只带碰撞体的角色 + 若干静态障碍，直接驱动控制器（没有系统、没有重力）
+  function rig(start: { x: number; y: number }, obstacles: Array<{ x: number; y: number; c: Record<string, unknown> }>, size = { width: 16, height: 16 }) {
+    let ctrl!: CharacterController2D
+    const scene = defineScene({
+      name: 'edge',
+      systems: [],
+      setup(world) {
+        for (const o of obstacles) world.spawn(Position({ x: o.x, y: o.y }), Collider({ layer: layer(0), static: true, ...o.c } as never))
+        const id = world.spawn(Position({ x: start.x, y: start.y }), Velocity(), CharacterState())
+        ctrl = new CharacterController2D(world, id, { ...size, coyoteTime: 0.1, jumpBufferTime: 0.12, jumpCutMultiplier: 0.45 })
+      },
+    })
+    const w = createWorld(scene, { collision: false })
+    return { w, ctrl: () => ctrl }
+  }
+  const boxAt = (x: number, y: number, w: number, h: number, extra: Record<string, unknown> = {}) => ({ x, y, c: { shape: 'aabb', w, h, ...extra } })
+  const circleAt = (x: number, y: number, r: number) => ({ x, y, c: { shape: 'circle', r } })
+
+  it('hasQueuedJump：没有缓冲时为 false（计时器 ≥ 0，> 不能写成 >=）；缓冲过期后也是 false', () => {
+    const L = rig({ x: 0, y: 0 }, [])
+    expect(L.ctrl().hasQueuedJump).toBe(false)
+    L.ctrl().queueJump()
+    expect(L.ctrl().hasQueuedJump).toBe(true)
+    L.ctrl().move(0, 0, 1) // dt = 1 s：0.12 s 的缓冲早过期了
+    expect(L.ctrl().hasQueuedJump).toBe(false)
+    expect(L.ctrl().jumpBufferTimeLeft).toBe(0)
+  })
+
+  it('没碰到不算撞（曾只要候选里有障碍就减 skin 并 hittingWall）：离墙 1.9 px 走 3 → 整步、hittingWall = false、速度不被归零；两个控制器都是', () => {
+    const L = rig({ x: 100, y: 100 }, [boxAt(100 + 8 + 3 + 1.9 + 8, 100, 16, 16)]) // 墙的左面 112.9：角色右缘 108
+    L.ctrl().setVelocity(180, 0)
+    const r = L.ctrl().move(3, 0)
+    expect([r.position.x, r.hittingWall, r.collided, L.ctrl().velocity.x]).toEqual([103, false, false, 180])
+    const r2 = L.ctrl().move(1.5, 0) // 右缘 112.5，离墙 0.4：仍整步
+    expect([r2.position.x, r2.hittingWall, L.ctrl().velocity.x]).toEqual([104.5, false, 180])
+    const hit = L.ctrl().move(1, 0) // 本该到 105.5：停在墙前 skin（112.9 − 8 − 0.01）
+    expect([hit.position.x, hit.hittingWall, hit.collided, L.ctrl().velocity.x]).toEqual([104.89, true, true, 0])
+    // 俯视控制器
+    let td!: TopDownController2D
+    const scene = defineScene({
+      name: 'td-edge',
+      systems: [],
+      setup(world) {
+        world.spawn(Position({ x: 100 + 10 + 3 + 1.9 + 8, y: 100 }), Collider({ shape: 'aabb', w: 16, h: 16, layer: layer(0), static: true }))
+        const id = world.spawn(Position({ x: 100, y: 100 }), Velocity(), Collider({ shape: 'circle', r: 10 }))
+        td = new TopDownController2D(world, id, { radius: 10, skin: 0.01, mask: 0xffffffff })
+      },
+    })
+    createWorld(scene, { collision: false })
+    expect([td.move(3, 0).position.x, td.move(1.5, 0).position.x], '整步').toEqual([103, 104.5])
+    const th = td.move(1, 0)
+    expect([th.position.x, th.hittingWall, th.collided]).toEqual([104.89, true, true])
+  })
+
+  it('落地不提前：离地 11 px 走 10 → 整步、不 grounded、vy 不归零；下一 tick 才落到 skin 处', () => {
+    const L = rig({ x: 100, y: 100 }, [boxAt(100, 100 + 8 + 11 + 5, 40, 10)]) // 地面顶面 = 119（离脚 11）
+    L.ctrl().setVelocity(0, 600)
+    const r = L.ctrl().move(0, 10)
+    expect([r.position.y, r.grounded, r.collided, L.ctrl().velocity.y]).toEqual([110, false, false, 600])
+    const land = L.ctrl().move(0, 10)
+    expect([land.position.y, land.grounded, land.collided, L.ctrl().velocity.y], '脚 118.99 = 地面顶面 119 − skin').toEqual([110.99, true, true, 0])
+  })
+
+  it('探地（dy = 0 也要探）：新控制器站地面上横着走一步 → grounded；平台边缘恰好贴着 / 越过 → 不 grounded；重叠 1 px → grounded；离地 20 px 不算', () => {
+    const floor = boxAt(50, 105, 100, 10) // 顶面 100，x 0..100
+    const L = rig({ x: 50, y: 92 }, [floor]) // 脚在 100
+    expect(L.ctrl().grounded).toBe(false)
+    L.ctrl().move(1, 0)
+    expect(L.ctrl().grounded, '站在地面上不动（dy = 0）：probeGround 仍要探').toBe(true)
+    // 右缘恰好在平台右边缘（x = 108）：另一轴不相交 → 不 grounded
+    const E = rig({ x: 108, y: 92 }, [floor])
+    E.ctrl().move(0, 0)
+    expect(E.ctrl().grounded, '恰好贴边不算').toBe(false)
+    // 重叠 1 px（x = 107）：grounded
+    const O = rig({ x: 107, y: 92 }, [floor])
+    O.ctrl().move(0, 0)
+    expect(O.ctrl().grounded, '重叠 1 px 算').toBe(true)
+    // 离地 20 px：探地探不到（探针只往下 0.51）
+    const A = rig({ x: 50, y: 72 }, [floor])
+    A.ctrl().move(0, 0)
+    expect(A.ctrl().grounded, '离地 20 px').toBe(false)
+  })
+
+  it('探地 vs 圆：角恰好相切不算；斜对角（dx² − dy² 会误判）不算；角压进圆里算', () => {
+    // 探针在角色中心下方 0.51：要相切就把角色抬高 0.51
+    const T = rig({ x: 18, y: -0.51 }, [circleAt(0, 0, 10)]) // 探针的角 (10, 0) 恰在圆上
+    T.ctrl().move(0, 0)
+    expect(T.ctrl().grounded, '相切').toBe(false)
+    const D = rig({ x: 18, y: 17.49 }, [circleAt(0, 0, 10)]) // 探针的角 (10, 10)：距离 √200 > 10
+    D.ctrl().move(0, 0)
+    expect(D.ctrl().grounded, '斜对角').toBe(false)
+    const I = rig({ x: 16, y: 15.49 }, [circleAt(0, 0, 10)]) // 探针的角 (8, 8)：距离 11.3 > 10 仍不算
+    I.ctrl().move(0, 0)
+    expect(I.ctrl().grounded).toBe(false)
+    const J = rig({ x: 15, y: 14.49 }, [circleAt(0, 0, 10)]) // 探针的角 (7, 7)：9.9 < 10 → 算
+    J.ctrl().move(0, 0)
+    expect(J.ctrl().grounded, '角压进圆里').toBe(true)
+  })
+
+  it('单向平台的探地：站着不动（dy = 0）算 grounded；在平台内部（从下往上穿过）不算；脚底在顶面下 2 px 不算；探针脚底恰在顶面下 2 px 算', () => {
+    const top = 100
+    const plat = boxAt(50, top + 10, 40, 20, { oneWay: true }) // 厚 20：顶面 100，底面 120
+    const S = rig({ x: 50, y: top - 8 }, [plat]) // 站在顶面上
+    S.ctrl().move(1, 0)
+    expect(S.ctrl().grounded, '站在单向平台上').toBe(true)
+    const inside = rig({ x: 50, y: top + 6 }, [plat]) // 中心在顶面上方 6：脚在 114（平台里），头在 98（顶面之上）
+    const r = inside.ctrl().move(0, 1)
+    expect([r.position.y, inside.ctrl().grounded], '在单向平台里下落：穿过去，不 grounded').toEqual([107, false])
+    const low = rig({ x: 50, y: top + 2 - 8 }, [plat]) // 脚在顶面下 2：探针脚底 102.51 > 容差 2
+    low.ctrl().move(0, 0)
+    expect(low.ctrl().grounded, '脚底在顶面下 2 px').toBe(false)
+    // 探针脚底恰好 = 顶面 + 2：容差边界是闭的（<=）。skin + 0.5 = 0.51 的浮点要逐位对上，先断言构造是精确的
+    const probe = 0.01 + 0.5
+    const y = top + 2 - 8 - probe
+    expect(y + probe + 8, '构造：探针脚底恰好在容差边缘').toBe(top + 2)
+    const B = rig({ x: 50, y }, [plat])
+    B.ctrl().move(0, 0)
+    expect(B.ctrl().grounded, '恰好在容差边缘：算').toBe(true)
+  })
+
+  it('横向扫掠的另一轴相交带：与障碍在另一轴上恰好贴边（半高之和）不算挡路；压进 0.001 挡；下落时旁边宽地板的 x 范围也按半宽之和', () => {
+    const L = rig({ x: 100, y: 100 }, [boxAt(118.5, 116, 16, 16)]) // 方块顶面 = 108 = 角色底边：竖直方向恰好贴边
+    const r = L.ctrl().move(3, 0)
+    expect([r.position.x, r.hittingWall], '贴着边的方块不挡横向').toEqual([103, false])
+    const L2 = rig({ x: 100, y: 100 }, [boxAt(118.5, 115.999, 16, 16)]) // 压进 0.001：挡（停在 110.5 − 8 − 0.01）
+    const r2 = L2.ctrl().move(3, 0)
+    expect([r2.position.x, r2.hittingWall]).toEqual([102.49, true])
+    const F = rig({ x: 109, y: 105 }, [boxAt(50, 120, 100, 10)]) // 地板 x 0..100，角色 x 101..117：横向恰好错过；地板顶面 115
+    const r3 = F.ctrl().move(0, 5)
+    expect([r3.position.y, r3.grounded], '旁边地板不接住').toEqual([110, false])
+    const F2 = rig({ x: 107, y: 105 }, [boxAt(50, 120, 100, 10)]) // 重叠 1 px：接住（停在 115 − 8 − 0.01）
+    const r4 = F2.ctrl().move(0, 5)
+    expect([r4.position.y, r4.grounded]).toEqual([106.99, true])
+  })
+
+  it('扫掠 vs 圆：相切（gap = rr）不算；恰好接触（dist = 0）算但不动', () => {
+    // 角色 2×16（半宽 1）：rr = 10 + 1 = 11，圆心在 y = 19 → gap = 19 − 8 = 11 = rr：扫掠带相切
+    const T = rig({ x: 50, y: 0 }, [circleAt(52.5, 19, 10)], { width: 2, height: 16 })
+    const r = T.ctrl().move(3, 0)
+    expect([r.position.x, r.hittingWall]).toEqual([53, false])
+    const C = rig({ x: 50, y: 0 }, [circleAt(68, 0, 10)]) // gap = −8 → reach = 18 → dist = 68 − 18 − 50 = 0：右缘已贴着圆
+    const r2 = C.ctrl().move(3, 0)
+    expect([r2.position.x, r2.hittingWall, r2.collided]).toEqual([50, true, true])
+  })
+
+  it('俯视控制器：相交带外的方块不挡（带 = 半尺寸 + r）；压进 1 px 挡；相切不挡；贴着（dist = 0）不动；停在 skin 处是精确值；圆相切不挡', () => {
+    function td(obstacles: Array<{ x: number; y: number; c: Record<string, unknown> }>) {
+      let ctrl!: TopDownController2D
+      const scene = defineScene({
+        name: 'td2',
+        systems: [],
+        setup(world) {
+          for (const o of obstacles) world.spawn(Position({ x: o.x, y: o.y }), Collider({ layer: layer(0), static: true, ...o.c } as never))
+          const id = world.spawn(Position({ x: 0, y: 0 }), Velocity(), Collider({ shape: 'circle', r: 10 }))
+          ctrl = new TopDownController2D(world, id, { radius: 10, skin: 0.01, mask: 0xffffffff })
+        },
+      })
+      createWorld(scene, { collision: false })
+      return ctrl
+    }
+    expect([td([boxAt(17.5, 16, 10, 10)]).move(3, 0).hittingWall], '方块在相交带外 1 px（16 ≥ 5 + 10）').toEqual([false])
+    const graze = td([boxAt(17.5, 14, 10, 10)]).move(3, 0) // 14 < 15：角色的边擦到方块（方块 y 9..19，角色 y −10..10）
+    expect([graze.position.x, graze.hittingWall], '压进 1 px：挡在 12.5 − 10 − 0.01').toEqual([2.49, true])
+    expect([td([boxAt(17.5, 15, 10, 10)]).move(3, 0).hittingWall], '相切（15 = 5 + 10）').toEqual([false])
+    const touch = td([boxAt(15, 0, 10, 10)]).move(3, 0) // 方块左面 10 = 角色右缘：恰好接触
+    expect([touch.position.x, touch.hittingWall], '恰好接触：不动但算撞').toEqual([0, true])
+    const stop = td([boxAt(50, 0, 10, 10)]).move(100, 0)
+    expect([stop.position.x, stop.hittingWall], '停在 skin 处（精确值，不是 closeTo）').toEqual([34.99, true])
+    expect([td([circleAt(2.5, 20, 10)]).move(3, 0).hittingWall], '圆相切（gap = rr = 20）').toEqual([false])
+    const diag = td([circleAt(50, 10, 10)]).move(40, 0) // reach = √(20² − 10²) = 17.32
+    expect(diag.position.x).toBeCloseTo(50 - Math.sqrt(300) - 0.01, 9)
+  })
+
+  it('移动平台路径：总长 < 1 px 的路径也要插值；零长段在前、回到起点停留时位置仍是有限数', () => {
+    const scene = defineScene({
+      name: 'tiny',
+      systems: [platformSystem()],
+      setup(world) {
+        world.spawn(Position({ x: 0, y: 0 }), Collider({ shape: 'aabb', w: 10, h: 6, layer: layer(0) }), MovingPlatform({ points: [[0, 0], [0.5, 0]], speed: 30, mode: 'pingpong' }), Tag({ value: 'tiny' }))
+        world.spawn(Position({ x: 0, y: 0 }), Collider({ shape: 'aabb', w: 10, h: 6, layer: layer(0) }), MovingPlatform({ points: [[300, 300], [300, 300], [300, 340]], speed: 60, mode: 'pingpong', wait: 0.5 }), Tag({ value: 'zeroFirst' }))
+      },
+    })
+    const w = createWorld(scene)
+    const id = (tag: string): number => {
+      let x = -1
+      w.query(Tag, (i, t) => {
+        if (t.value === tag) x = i
+      })
+      return x
+    }
+    advancePlatforms(w) // 第一 tick：tiny 走 0.5 到底；zeroFirst 的 dist = 1 已越过零长段
+    const z = w.get(id('zeroFirst'), Position)!
+    expect([z.x, z.y]).toEqual([300, 301])
+    expect(w.get(id('tiny'), Position)!.x, '0.5 px 的路径：到达端点 0.5').toBe(0.5)
+    expect(w.get(id('tiny'), MovingPlatform)!.dir).toBe(-1)
+    // zeroFirst：到底 (340) 停 0.5 s → 回到起点 (300) 再停：此时 dist = 0 落在零长段上
+    const mp = w.get(id('zeroFirst'), MovingPlatform)!
+    let guard = 0
+    while (mp.pause === 0 && guard++ < 200) w.step()
+    while (mp.pause > 0 && guard++ < 200) w.step()
+    while (mp.pause === 0 && guard++ < 200) w.step()
+    expect(guard).toBeLessThan(200)
+    const back = w.get(id('zeroFirst'), Position)!
+    expect([Number.isFinite(back.x), Number.isFinite(back.y), back.y], '回到起点：有限数且就是起点').toEqual([true, true, 300])
+  })
+
+  it('platformUnder 的容差边缘：脚底离顶面 2 px 算 / 3 px 不算 / 压进 3 px 算；厚平台离顶 5 px 不算；x 方向：贴边不算、重叠 1 px 算、圆形碰撞体按半径算', () => {
+    const scene = defineScene({
+      name: 'pu',
+      systems: [platformSystem()],
+      setup(world) {
+        world.spawn(Position({ x: 100, y: 100 }), Collider({ shape: 'aabb', w: 20, h: 8, layer: layer(0) }), MovingPlatform({ points: [[100, 100], [100, 100]], speed: 0 }), Tag({ value: 'plat' })) // 顶面 96，x 90..110
+        world.spawn(Position({ x: 100, y: 200 }), Collider({ shape: 'aabb', w: 20, h: 24, layer: layer(0) }), MovingPlatform({ points: [[100, 200], [100, 200]], speed: 0 }), Tag({ value: 'thick' })) // 顶面 188
+        for (const [tag, x, y, c] of [
+          ['above2', 100, 96 - 2 - 5, { shape: 'aabb', w: 10, h: 10 }],
+          ['above3', 100, 96 - 3 - 5, { shape: 'aabb', w: 10, h: 10 }],
+          ['in3', 100, 96 + 3 - 5, { shape: 'aabb', w: 10, h: 10 }],
+          ['thickBelow5', 100, 188 + 5 - 5, { shape: 'aabb', w: 10, h: 10 }],
+          ['touchL', 90 - 5, 96 - 5, { shape: 'aabb', w: 10, h: 10 }],
+          ['overL', 90 - 5 + 1, 96 - 5, { shape: 'aabb', w: 10, h: 10 }],
+          ['touchR', 110 + 5, 96 - 5, { shape: 'aabb', w: 10, h: 10 }],
+          ['outR', 110 + 5 + 1, 96 - 5, { shape: 'aabb', w: 10, h: 10 }],
+          ['round', 115, 96 - 8, { shape: 'circle', r: 8 }],
+        ] as Array<[string, number, number, Record<string, unknown>]>) {
+          world.spawn(Position({ x, y }), Collider({ layer: layer(0), ...c } as never), Tag({ value: tag }))
+        }
+      },
+    })
+    const w = createWorld(scene)
+    const id = (tag: string): number => {
+      let x = -1
+      w.query(Tag, (i, t) => {
+        if (t.value === tag) x = i
+      })
+      return x
+    }
+    const under = (tag: string) => platformUnder(w, id(tag))
+    expect([under('above2')?.id, under('above3'), under('in3')?.id, under('thickBelow5')], '脚底离顶面 2 / 3 / 压进 3 / 厚平台顶面下 5').toEqual([id('plat'), null, id('plat'), null])
+    expect([under('touchL'), under('overL')?.id, under('touchR'), under('outR')], '贴左边缘 / 重叠 1 / 贴右边缘 / 越过 1').toEqual([null, id('plat'), null, null])
+    expect(under('round')?.id, '圆形碰撞体：半宽 = 半径').toBe(id('plat'))
+  })
+
+  it('乘坐判定的 x 边缘：越过右边缘 1 px 不带走；左边缘重叠 1 px 带走；越过左边缘 1 px 不带走', () => {
+    const scene = defineScene({
+      name: 'ride-edge',
+      systems: [platformSystem()],
+      setup(world) {
+        world.spawn(Position({ x: 100, y: 100 }), Collider({ shape: 'aabb', w: 20, h: 8, layer: layer(0) }), MovingPlatform({ points: [[100, 100], [100, 60]], speed: 60, mode: 'pingpong' }), Tag({ value: 'plat' })) // 顶面 96，x 90..110
+        for (const [tag, x] of [
+          ['outR', 110 + 5 + 1],
+          ['overL', 90 - 5 + 1],
+          ['outL', 90 - 5 - 1],
+        ] as Array<[string, number]>) {
+          world.spawn(Position({ x, y: 96 - 5 }), Collider({ shape: 'aabb', w: 10, h: 10, layer: layer(0) }), Tag({ value: tag }))
+        }
+      },
+    })
+    const w = createWorld(scene)
+    const id = (tag: string): number => {
+      let x = -1
+      w.query(Tag, (i, t) => {
+        if (t.value === tag) x = i
+      })
+      return x
+    }
+    w.step(10) // 平台上移 10 px
+    expect([w.get(id('outR'), Position)!.y, w.get(id('outL'), Position)!.y], '越过边缘的不带走').toEqual([91, 91])
+    expect(w.get(id('overL'), Position)!.y, '左边缘重叠 1 px 的带走').toBeCloseTo(81, 6)
+  })
+})
+
+describe('第二轮变异测试的缺口（续）：探地 / 扫掠带的另一轴边界、俯视的 y 轴、乘坐判定的脚底容差、平台的零速度', () => {
+  function rig(start: { x: number; y: number }, obstacles: Array<{ x: number; y: number; c: Record<string, unknown> }>, size = { width: 16, height: 16 }) {
+    let ctrl!: CharacterController2D
+    const scene = defineScene({
+      name: 'edge2',
+      systems: [],
+      setup(world) {
+        for (const o of obstacles) world.spawn(Position({ x: o.x, y: o.y }), Collider({ layer: layer(0), static: true, ...o.c } as never))
+        const id = world.spawn(Position({ x: start.x, y: start.y }), Velocity(), CharacterState())
+        ctrl = new CharacterController2D(world, id, { ...size, coyoteTime: 0.1, jumpBufferTime: 0.12, jumpCutMultiplier: 0.45 })
+      },
+    })
+    const w = createWorld(scene, { collision: false })
+    return { w, ctrl: () => ctrl }
+  }
+  const boxAt = (x: number, y: number, w: number, h: number, extra: Record<string, unknown> = {}) => ({ x, y, c: { shape: 'aabb', w, h, ...extra } })
+
+  it('探地的另一轴边界：探针中心离地板中心恰好 = 半高 + 地板半高 → 不算；扫掠带（y 轴）的 x 方向恰好贴边 → 不接住', () => {
+    const floor = boxAt(50, 105, 100, 10) // 顶面 100
+    const probe = 0.01 + 0.5
+    const y = 105 - 8 - 5 - probe // 探针 y 恰好 = 105 − 13
+    expect(y + probe, '构造：探针恰在相交带边缘').toBe(92)
+    const B = rig({ x: 50, y }, [floor])
+    B.ctrl().move(0, 0)
+    expect(B.ctrl().grounded, '探针恰好贴着相交带的边：不算').toBe(false)
+    const ledge = boxAt(50, 120, 100, 10) // 顶面 115：角色 x 108 恰好贴着它的右缘（x 100）
+    const T = rig({ x: 109, y: 105 }, [ledge]) // 横向越过 1 px：x 109 vs 带 [−8, 108]
+    const F = rig({ x: 108, y: 105 }, [ledge]) // 恰好贴边：不算挡路，也不会被接住
+    expect([T.ctrl().move(0, 5).position.y, F.ctrl().move(0, 5).position.y, F.ctrl().grounded], '越过 1 px / 恰好贴边：都掉下去（整步 5）').toEqual([110, 110, false])
+    const G = rig({ x: 107, y: 105 }, [ledge]) // 重叠 1 px：接住
+    expect([G.ctrl().move(0, 5).position.y, G.ctrl().grounded], '重叠 1 px：停在 115 − 8 − 0.01').toEqual([106.99, true])
+  })
+
+  it('俯视控制器沿 y 轴：相交带外的方块不挡（带外 1 px / 压进 1 px 挡）', () => {
+    function td(obstacles: Array<{ x: number; y: number; c: Record<string, unknown> }>) {
+      let ctrl!: TopDownController2D
+      const scene = defineScene({
+        name: 'td3',
+        systems: [],
+        setup(world) {
+          for (const o of obstacles) world.spawn(Position({ x: o.x, y: o.y }), Collider({ layer: layer(0), static: true, ...o.c } as never))
+          const id = world.spawn(Position({ x: 0, y: 0 }), Velocity(), Collider({ shape: 'circle', r: 10 }))
+          ctrl = new TopDownController2D(world, id, { radius: 10, skin: 0.01, mask: 0xffffffff })
+        },
+      })
+      createWorld(scene, { collision: false })
+      return ctrl
+    }
+    const out = td([boxAt(16, 17.5, 10, 10)]).move(0, 3) // 16 ≥ 5 + 10：带外
+    expect([out.position.y, out.hittingWall], '带外 1 px：不挡').toEqual([3, false])
+    const graze = td([boxAt(14, 17.5, 10, 10)]).move(0, 3) // 14 < 15：擦到
+    expect([graze.position.y, graze.hittingWall], '压进 1 px：挡在 12.5 − 10 − 0.01').toEqual([2.49, true])
+  })
+
+  it('移动平台：单点路径 x ≠ y 也停在原点；单点 / 零速度的平台不进入运动分支（不设 pause、不翻 dir）；横向平台的 vx；端点处 vx 精确为 0；没有碰撞体的平台不带走任何人也不崩', () => {
+    const scene = defineScene({
+      name: 'plat-edge',
+      systems: [platformSystem()],
+      setup(world) {
+        world.spawn(Position({ x: 0, y: 0 }), Collider({ shape: 'aabb', w: 10, h: 6, layer: layer(0) }), MovingPlatform({ points: [[200, 150]], speed: 60, mode: 'pingpong', wait: 0.5 }), Tag({ value: 'single' }))
+        world.spawn(Position({ x: 0, y: 0 }), Collider({ shape: 'aabb', w: 10, h: 6, layer: layer(0) }), MovingPlatform({ points: [[300, 300], [300, 340]], speed: 0, mode: 'pingpong', wait: 0.5 }), Tag({ value: 'still' }))
+        world.spawn(Position({ x: 100, y: 100 }), Collider({ shape: 'aabb', w: 20, h: 8, layer: layer(0) }), MovingPlatform({ points: [[100, 100], [140, 100]], speed: 60, mode: 'pingpong', wait: 0.5 }), Tag({ value: 'sideways' }))
+        world.spawn(Position({ x: 0, y: 0 }), MovingPlatform({ points: [[400, 400], [400, 300]], speed: 60 }), Tag({ value: 'bare' }))
+        world.spawn(Position({ x: 400, y: 400 - 5 }), Collider({ shape: 'aabb', w: 10, h: 10, layer: layer(0) }), Tag({ value: 'bareRider' }))
+      },
+    })
+    const w = createWorld(scene)
+    const id = (tag: string): number => {
+      let x = -1
+      w.query(Tag, (i, t) => {
+        if (t.value === tag) x = i
+      })
+      return x
+    }
+    w.step(1)
+    expect([w.get(id('single'), Position)!.x, w.get(id('single'), Position)!.y], '单点 (200, 150)：停在原点（不是 (150, 150)）').toEqual([200, 150])
+    expect([w.get(id('single'), MovingPlatform)!.dir, w.get(id('single'), MovingPlatform)!.pause], '单点：不进入运动分支').toEqual([1, 0])
+    expect([w.get(id('still'), MovingPlatform)!.dir, w.get(id('still'), MovingPlatform)!.pause, w.get(id('still'), Position)!.y], '零速度：不进入运动分支（位置照常落到路径起点）').toEqual([1, 0, 300])
+    const sw = w.get(id('sideways'), MovingPlatform)!
+    expect([sw.vx, sw.vy, w.get(id('sideways'), Position)!.x], '横向平台：vx = 60').toEqual([60, 0, 101])
+    let guard = 0
+    while (w.get(id('sideways'), Position)!.x < 140 && guard++ < 100) w.step()
+    w.step()
+    expect([sw.vx, sw.vy, sw.pause > 0], '端点停留：速度精确为 0（乘坐者不继承假速度）').toEqual([0, 0, true])
+    expect([w.get(id('bare'), Position)!.y, w.get(id('bareRider'), Position)!.y], '没有碰撞体的平台：自己走（1 + guard + 1 tick），不带走任何人').toEqual([400 - (guard + 2), 395])
+  })
+
+  it('乘坐判定的脚底容差边缘（ridersOf）：离顶面 2 px 带走 / 压进 2 px 带走 / 压进 3 px 带走 / 压进 3.5 px 不带 / 挂在平台下面不带 / 右边缘压出 3 px 带走；圆形碰撞体的平台 platformUnder 为 null', () => {
+    const top = 96
+    const scene = defineScene({
+      name: 'ride-edge2',
+      systems: [platformSystem()],
+      setup(world) {
+        world.spawn(Position({ x: 100, y: 100 }), Collider({ shape: 'aabb', w: 20, h: 8, layer: layer(0) }), MovingPlatform({ points: [[100, 100], [100, 60]], speed: 60, mode: 'pingpong' }), Tag({ value: 'plat' })) // 顶面 96，x 90..110
+        for (const [tag, x, feet] of [
+          ['above2', 100, top - 2],
+          ['in2', 100, top + 2],
+          ['in3', 100, top + 3],
+          ['in35', 100, top + 3.5],
+          ['below', 100, top + 10.5], // 顶边在 top + 0.5：与乘坐查询框 [top − 2, top + 1] 相交，但脚底远低于顶面
+          ['overR', 108, top], // 右缘 113 压出平台 3 px
+        ] as Array<[string, number, number]>) {
+          world.spawn(Position({ x, y: feet - 5 }), Collider({ shape: 'aabb', w: 10, h: 10, layer: layer(0) }), Tag({ value: tag }))
+        }
+        world.spawn(Position({ x: 300, y: 300 }), Collider({ shape: 'circle', r: 20, layer: layer(0) }), MovingPlatform({ points: [[300, 300], [300, 300]], speed: 0 }), Tag({ value: 'roundPlat' }))
+        world.spawn(Position({ x: 300, y: 295 }), Collider({ shape: 'circle', r: 5, layer: layer(0) }), Tag({ value: 'roundRider' })) // 脚底 300 = 圆心 y
+      },
+    })
+    const w = createWorld(scene)
+    const id = (tag: string): number => {
+      let x = -1
+      w.query(Tag, (i, t) => {
+        if (t.value === tag) x = i
+      })
+      return x
+    }
+    const y0 = (tag: string) => w.get(id(tag), Position)!.y
+    const before = Object.fromEntries(['above2', 'in2', 'in3', 'in35', 'below', 'overR'].map((t) => [t, y0(t)]))
+    w.step(10) // 平台上移 10 px
+    const moved = (tag: string) => y0(tag) - before[tag]!
+    expect([moved('above2'), moved('in2'), moved('in3')], '离顶面 2（平台先走 1 px 才够着：9 tick）/ 压进 2 / 压进 3：带走').toEqual([-9, -10, -10])
+    expect([moved('in35'), moved('below')], '压进 3.5 / 挂在下面：不带').toEqual([0, 0])
+    expect(moved('overR'), '右缘压出 3 px：带走').toBeCloseTo(-10, 6)
+    expect(platformUnder(w, id('roundRider')), '圆形碰撞体的平台：platformUnder 为 null（脚底恰在圆心 y）').toBeNull()
   })
 })
