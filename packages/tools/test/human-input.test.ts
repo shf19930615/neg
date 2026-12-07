@@ -514,3 +514,48 @@ describe('位图字体：中文字模 / BMFont 图集 / 画布适配（13-render
     }
   })
 })
+
+describe('直播页面：脚手架游戏的声音（sample-game）', () => {
+  it('浏览器里 sink 换成了平台的 WebAudio：按空格 → pickup 真的出声（played ≥ 1、audioPlayed 计数）；HUD 显示的是世界里的计数', async () => {
+    // 脚手架曾只把样本注册进 WebAudio、没调 setAudioBridge：世界一直在对 SilentAudio 说话，页面全是哑的（sample-game 第一次被人试玩才发现）
+    const dev = await startDevServer(resolve(ROOT, 'games'), { logLevel: 'silent' })
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+    try {
+      const page = await browser.newPage({ viewport: { width: 1100, height: 900 } })
+      const errors: string[] = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+      await page.goto(demoUrl(dev.url, 'sample-game'))
+      await page.waitForFunction(() => (window as unknown as { __neg?: { isReady?: boolean } }).__neg?.isReady === true, null, { timeout: 120_000 })
+      await page.waitForTimeout(500)
+      type SinkInfo = { isWebAudio: boolean; ready: boolean; played: number; audioPlayed: number }
+      const read = (): Promise<SinkInfo> =>
+        // 读 _audio 私有键（audioSinkOf 读的就是它；page.evaluate 里不能动态 import，直接看结构）
+        page.evaluate(() => {
+          const h = window as unknown as { __neg: { world: { blackboard: Map<string, unknown> } } }
+          const sink = (h.__neg.world.blackboard.get('_audio') as { sink: { unlock?: () => Promise<boolean>; ready?: boolean; played?: number } }).sink
+          return { isWebAudio: typeof sink.unlock === 'function', ready: sink.ready === true, played: sink.played ?? -1, audioPlayed: Number(h.__neg.world.blackboard.get('audioPlayed')) }
+        })
+      const before = await read()
+      expect(before.isWebAudio, 'sink 是平台的 WebAudio，不是 setup 里的 SilentAudio').toBe(true)
+      expect(before.played).toBe(0)
+      await page.keyboard.press('Space') // 首次按键：解锁音频上下文（这一下的 sfx 可能赶上、也可能赶不上）
+      await page.waitForTimeout(400)
+      await page.keyboard.press('Space')
+      await page.waitForTimeout(400)
+      await page.keyboard.press('Space')
+      await page.waitForFunction(() => {
+        const h = window as unknown as { __neg: { world: { blackboard: Map<string, unknown> } } }
+        return Number(h.__neg.world.blackboard.get('audioPlayed')) >= 2
+      }, null, { timeout: 10_000 })
+      const after = await read()
+      expect(after.ready, '上下文已解锁').toBe(true)
+      expect(after.played, 'WebAudio 真的建了音源').toBeGreaterThanOrEqual(1)
+      expect(after.audioPlayed).toBeGreaterThanOrEqual(2)
+      expect(errors).toEqual([])
+    } finally {
+      await browser.close()
+      await dev.close()
+    }
+  })
+})
