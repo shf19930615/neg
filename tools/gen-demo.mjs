@@ -2,7 +2,7 @@
 // 新建 demo 脚手架：node tools/gen-demo.mjs 01-core "Core：数学/随机/哈希/事件/时钟" core
 // 生成 demos/<id>/（demo.ts / bots.ts / probes.ts / view.ts / content.ts / design/constraints.ts / data / web / test / README）
 // 并在 demos/_shared/demos.ts 与 _shared/schemas.ts 登记一行。
-// 之后：neg probe → neg simulate --demo <id> → 用真实数字替换 design/constraints.ts 的占位 → neg validate → neg coverage --write
+// 之后：neg probe → neg simulate --demo <id> → 用真实数字替换 design/constraints.ts 的占位 → neg validate --write-gate → neg coverage --write
 // 脚手架满足全部门禁的"形状"：有 bots 就有 constraints、demo.simulate 固定报告参数、README 带 API 覆盖表标记。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -216,7 +216,7 @@ write('README.md', `# ${id} — ${title}
 
 - 浏览器：\`neg dev --demo ${id}\`（方向键移动）
 - 无头：\`neg probe --demo ${id}\`
-- 平衡闭环：\`neg simulate --demo ${id}\` → 把真实数字写进 \`design/constraints.ts\` → \`neg validate --demo ${id}\`
+- 平衡闭环：\`neg simulate --demo ${id}\` → 把真实数字写进 \`design/constraints.ts\` → \`neg validate --demo ${id} --write-gate\`
 - 截图：\`neg screenshot --demo ${id}\` / \`neg visual-diff --demo ${id} --update\`
 
 API 覆盖表见文末（由 \`neg coverage --write\` 生成，同时写入 \`api.json\`）。
@@ -241,4 +241,4 @@ writeFileSync(schemasFile, schemasSrc)
 // api.json 初版（neg coverage --write 会覆盖）
 writeFileSync(join(dir, 'api.json'), JSON.stringify({ demo: id, modules, total: 0, covered: 0, exports: [], planMissing: [], constraints: { has: true, required: true } }, null, 2) + '\n')
 console.log(`created demos/${id} (${modules.join(', ')}) — registered in _shared/demos.ts & _shared/schemas.ts
-next: corepack pnpm neg probe --demo ${id} → corepack pnpm neg simulate --demo ${id} → 替换 design/constraints.ts 的占位 → corepack pnpm neg validate --demo ${id} → corepack pnpm neg coverage --write`)
+next: corepack pnpm neg probe --demo ${id} → corepack pnpm neg simulate --demo ${id} → 替换 design/constraints.ts 的占位 → corepack pnpm neg validate --demo ${id} --write-gate → corepack pnpm neg coverage --write`)

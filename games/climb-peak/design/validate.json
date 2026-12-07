@@ -1,0 +1,152 @@
+{
+ "demo": "climb-peak",
+ "report": "climb-peak-20261207-094925.simulate.json",
+ "maxTicks": 3600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "4888c4d4fc74e2f8",
+ "content": "feb2560b54127ac7",
+ "results": [
+  {
+   "metric": "won_rate",
+   "bot": "runner",
+   "op": "above",
+   "expected": "> 0.9",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "ticks_p50",
+   "bot": "runner",
+   "op": "between",
+   "expected": "∈ [600, 1200]",
+   "actual": 755,
+   "ok": true
+  },
+  {
+   "metric": "deaths_mean",
+   "bot": "runner",
+   "op": "below",
+   "expected": "< 0.5",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "coins_mean",
+   "bot": "runner",
+   "op": "between",
+   "expected": "∈ [20, 30]",
+   "actual": 25,
+   "ok": true
+  },
+  {
+   "metric": "stomps_mean",
+   "bot": "runner",
+   "op": "between",
+   "expected": "∈ [1, 3]",
+   "actual": 2,
+   "ok": true
+  },
+  {
+   "metric": "won_rate",
+   "bot": "jumper",
+   "op": "below",
+   "expected": "< 0.2",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "gameOver_rate",
+   "bot": "jumper",
+   "op": "above",
+   "expected": "> 0.4",
+   "actual": 0.6,
+   "ok": true
+  },
+  {
+   "metric": "deaths_mean",
+   "bot": "jumper",
+   "op": "between",
+   "expected": "∈ [2, 3]",
+   "actual": 2.6,
+   "ok": true
+  },
+  {
+   "metric": "coins_mean",
+   "bot": "jumper",
+   "op": "between",
+   "expected": "∈ [2, 8]",
+   "actual": 4.4,
+   "ok": true
+  },
+  {
+   "metric": "jumps_mean",
+   "bot": "jumper",
+   "op": "above",
+   "expected": "> 15",
+   "actual": 40.4,
+   "ok": true
+  },
+  {
+   "metric": "ticks_p50",
+   "bot": "idle",
+   "op": "above",
+   "expected": "> 3000",
+   "actual": 3600,
+   "ok": true
+  },
+  {
+   "metric": "deaths_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 0.5",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "px_mean",
+   "bot": "idle",
+   "op": "between",
+   "expected": "∈ [39, 41]",
+   "actual": 40,
+   "ok": true
+  },
+  {
+   "metric": "coins_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "entityCount_max",
+   "op": "below",
+   "expected": "< 200",
+   "actual": 109,
+   "ok": true
+  },
+  {
+   "metric": "particleCount_max",
+   "op": "below",
+   "expected": "< 128",
+   "actual": 60,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "runner": [
+   "1db0b4ca9dedcb5c",
+   "5d72bd4f57f3e1a1"
+  ],
+  "jumper": [
+   "7502177dc8d5d17c",
+   "7f1502b8dacef4b9"
+  ],
+  "idle": [
+   "32e7053e73e90b0d",
+   "865e61330560c89c"
+  ]
+ }
+}

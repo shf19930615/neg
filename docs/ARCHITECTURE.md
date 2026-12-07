@@ -1,6 +1,6 @@
 # neg 架构设计文档
 
-版本 1.3 · 状态：B8 完成 + 计划符合性对齐（V1–V5）+ 真人试玩修复（V6） · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
+版本 1.4 · 状态：B0–B11 完成 + 计划符合性对齐（V1–V5）+ 真人试玩修复（V6）+ 三游戏适合度测试（T3）+ 摩擦清零（T6）+ 外部评审修复（R1）· 未证明：T7（真机 / 真人） · 本文是权威蓝图；实现细节以 `docs/ENGINE_API.md` 为准，本文记录"为什么这样设计"。
 
 ## 0. 一句话
 
@@ -26,11 +26,12 @@ packages/render-pixi   L1  Renderer 接口的 PixiJS v7 实现（形状/精灵/�
 packages/engine        L0  零依赖：core · input · world · probe ·（后续 collision physics tilemap camera tween animation particles render audio assets）
 ```
 
-依赖只能向下。**三道防线**（`pnpm verify:layering` 45 项反证，每一类违规都必须"失败得正确"）：
+依赖只能向下。**三道防线**（`pnpm verify:layering` 81 项反证，每一类违规都必须"失败得正确"）。**诚实边界：防顺手，不防蓄意绕过** —— 前两道认的是写法（字面拼写 + 已知的间接写法），字符串拼接出来的动态访问只能靠第 3.5 层（测试进程里的运行时陷阱）与 review：
 
 1. **tsconfig**：L0 工程 `lib: [ES2022]`（无 dom）、`types: []`、独立 `tsconfig.test.json`（测试不能用同一个 project —— `@types/node` 会泄漏进 src，这条是反证跑出来的）。效果：`document/window/fetch/console/process/Buffer/setTimeout/performance/node:fs/@neg/platform` 在 L0 全是"不存在的名字"。
-2. **eslint**：`no-restricted-properties`（`Math.random/Date.now/performance.now`，tsconfig 挡不住）+ `no-restricted-globals`（DOM/定时器）+ `no-restricted-imports`（engine 禁一切 `@neg/*`；逻辑层禁表现层**值**导入，`allowTypeImports`）。表现层/平台层可用 DOM 但仍禁非确定性 —— 合法破例必须 `eslint-disable-next-line` 并写理由。
-3. **反证**：`tools/verify-layering.mjs` 用 TypeScript 编译器 API 在**内存**里放虚拟探针（不往源码树写文件），只看探针文件的 diagnostics；ESLint 用 `lintText` 对字符串断言。还包含"应通过"用例，诚实记录每层的边界。
+2. **eslint**：`no-restricted-properties`（`Math.random/Date.now/performance.now`，tsconfig 挡不住）+ `no-restricted-globals`（DOM/定时器；L0 另禁 `globalThis/eval/Function/Promise/Reflect/Proxy`）+ `no-restricted-syntax`（模拟层禁任何 `.random/.now/.getTime`、`new Date()`、`async/await`、动态 `import()`）+ `no-eval/no-new-func` + `no-restricted-imports`（engine 禁一切 `@neg/*`；逻辑层禁表现层**值**导入；demo / 游戏逻辑层另禁值导入 `@neg/core-api`，`allowTypeImports`）。表现层/平台层可用 DOM 但仍禁字面的非确定性 —— 合法破例必须 `eslint-disable-next-line` 并写理由。间接写法这一层是外部评审补的：此前 `globalThis.Math.random()`、`const M = Math; M.random()`、`new Date().getTime()`、`(0, Date).now()`、`eval`、`async` 在 eslint 与 tsc 双双放行，而文档写着"不依赖纪律"。
+3. **反证**：`tools/verify-layering.mjs` 用 TypeScript 编译器 API 在**内存**里放虚拟探针（不往源码树写文件），只看探针文件的 diagnostics；ESLint 用 `lintText` 对字符串断言。还包含"应通过"用例，诚实记录每层的边界（类型层对间接写法一律放行，也列在里面）。
+3.5. **运行时陷阱**：`tools/l0-trap.mjs` 挂在 vitest 的 l0 工程上（engine / content / core-api 的测试 + 全部 demo / 游戏的测试）—— 测试进程里 `Math.random()` / `Date.now()` / 无参 `new Date()` 只要是从模拟层源码调进来的（按调用栈归属），用例失败并指出文件。它兜住的是"真的被执行到"的写法（包括 lint 拦不住的拼接式动态访问）；没被测到的路径仍然只能靠 review。
 
 ## 3. 确定性契约
 
@@ -72,7 +73,7 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 - **资产锻造（B9）**：`data/forge.yaml`（生成器 + 参数 + seed + 预算）→ `neg assets gen`（core-api `generateAssets`：runForge → 延续门禁 → 落盘 PNG / WAV / manifest.json，目检图到 `reports/assets/`）；`neg assets check`（`checkAssets`：文件 ↔ 清单 ↔ 生成器）。生成器是 L0 代码（内置 placeholder / frames / tileset 与 ege 配方音效；项目在 `forge.ts` 里扩展）。有问题一个文件都不写。
 - **适合度门禁（B11）**：`neg stress`（T4，量两样互不相同的东西：**每帧成本** = `Game.work()`，主线程上固定步进 + 同步 + `gl.finish()` 等软件光栅化做完，这是引擎 / 游戏能负责的数字、门禁看它；**帧节奏** = rAF 间隔，由浏览器合成器节流，先量同一浏览器里空画布的**环境基线**再比较，只要求不超过基线的 2 倍；另有掉帧 / 卡顿计数与 soak）、`neg ship`（T5：vite 生产构建 + 首屏字节预算 + 构建产物冒烟 + 真机清单）、`games/`（用引擎做的游戏：`pnpm new` 脚手架，加游戏不改任何共享文件；每个游戏的 FRICTION.md 是引擎的真实分数）、`docs/FITNESS.md`（T1–T7 适合度记录 + 摩擦 → 修复表）。
 - **人做资源的入口（B10）**：`generator: file` 的资产从 `raw/` 读源文件（`loadFile`），经抠底色 / 裁留白 / 缩放 / 减色（音频：重采样 / 掐静音 / 淡入淡出 / 归一）后走**同一条**探针 / 预算 / 清单 / 目检管线，另需 `license`（gen / check 的发布门禁）；`neg assets import` 把交付文件登记进 `raw/` + `forge.yaml`，`neg assets brief` 给人写交付合同。游戏代码只认 key：原型期生成 → 后期换人做资源，代码零改动。无头场景没有文件系统 → file 资产进 `skipped`（页面用占位符，再从 `assets/` 换入真文件）。
-- **设计约束**：`defineConstraints(name, c => c('ticks_p50', {bot}).between(a,b))` → `neg validate` 逐条 pass/fail，并标记不可证伪规则（阈值超出 `maxTicks`）。
+- **设计约束**：`defineConstraints(name, c => c('ticks_p50', {bot}).between(a,b))` → `neg validate` 逐条 pass/fail，并标记不可证伪规则（阈值超出 `maxTicks`）。**裁决是要提交的文件**：`neg validate --write-gate` 写 `design/validate.json`（每条规则当时的实际值 + 约束指纹 + 数值指纹 + 每个 bot 前 2 局的终局哈希），vitest 断言它是 pass 且与"现在"一致 —— 改区间 / 改 note / 改 yaml / 改逻辑都要重跑 simulate + validate，区间的改动连同当时的实际值一起进 git 历史（此前通过与否只写进被 gitignore 的 reports/，测试从不看）。
 - **报告**：`reports/<demo>-<stamp>.simulate.{json,md}` / `.validate.md`；`latestReport` 按前缀取最新；测试必须用临时 root（硬规则 14）。
 
 ## 8. 路线图（批次即闸门）
@@ -90,6 +91,7 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | **B11 ✓** | 适合度门禁：`FrameTimes` / `Game.perf`（帧节奏）/ `Game.work`（每帧成本）/ `Platform.now` / `PixiRenderer.nodeCount`、`demo.stress` 负载倍率（13-render ×8 ≈ 950 精灵、06-collision ×20、12-particles ×10）、`neg stress`（成本 + 环境基线 + CDP 强制 GC 的 soak；`stressProblems` 纯函数可单测）、`neg ship`（vite build + 首屏字节 + 构建产物冒烟 + 真机清单）、`games/` 包 + `pnpm new` 脚手架 + games 闸门测试、CLI `--game/--games`、MCP `neg_stress/neg_ship`。压力测试抓到并修掉：每个圆一个 Graphics 几何体（→ 共享纹理精灵）、粒子每帧重建几何体（→ 精灵池）、瓦片层每帧重画 Graphics（→ 精灵池）、文字一变就销毁重建 PIXI.Text（→ 原地改 text）、vite 多页构建漏了 rollupOptions.input（生产产物只有 hub） |
 | **T3 ✓** | 三游戏适合度测试（`docs/FITNESS.md`）：lights-out（解谜）/ swarm-arena（竞技场射击）/ climb-peak（平台跳跃）各在一个无先验上下文的会话里按工作流做出，**做游戏期间引擎源码改动 0 次**，别扭全部记进各自 FRICTION.md（14 + 19 + 14 条）。按记录修进引擎：restore 别名、快速点击丢 tap、热重载串台、精灵 w/h 被忽略、`-0` 哈希、控制器回填（`CharacterController2D.state/restore`）、`uiSystem((world) => root)`、probe `inputs` 函数、`ShellOptions.settle`、stress 看成本不看节奏 |
 | **T6 ✓** | 摩擦清零（按三个游戏的 FRICTION）：输入层 `InputState.mouse`（悬停位置，L0）；`Visual.tint / alpha`（逐实体着色 / 透明度）；视图复用（切 `Visual.key` 换纹理、矩形原地重画、`PixiRenderer.rebuilds` 观测点）；`TileLayer` 贴图（`tileset.image` → 子纹理；climb-peak 从 ~670 个精灵实体换回 1 个实体）；3×5 像素字模 + `bitmapText` 视图（不依赖系统字体）；`Emitter.config` 逐字段覆盖预设；`TweenManager.snapshot / restore`；`simulate.metrics` 白名单（swarm-arena 180+ 列 → 56）；`ShellOptions.onFrame`；`negContent` 接管有 schema 的 JSON；forge 的图片 / 音效分命名空间；games 闸门的 guide 走 `loadProject` |
+| **R1 ✓ 外部评审修复** | 一次独立评审（另一个 AI）指出的问题逐条核实后修：分层防线补间接写法（eslint 13 个新反证 + L0 测试的运行时陷阱 `tools/l0-trap.mjs`，vitest 拆成 l0 / platform / web 三个 project）与 demo 层值导入 `@neg/core-api` 的禁令；平衡闭环成为闸门（`design/validate.json` + 指纹 + 前 2 局哈希对账，21 个项目的裁决已提交）；`PixiRenderer.resize()` 同步视口尺寸；PNG 解码的尺寸与 inflate 输出上限；`queryRaw` 超过 4 个组件报错；组件写入时校验 JSON 可往返；`NEG_STRICT_GATES=1` 下缺依赖的测试套件失败而不是跳过；文档漂移 |
 | **B10 ✓** | 人做资源的入口：`generator: file` + `ForgeOptions.loadFile`（无头跳过）、像素整理 scalePixels / quantizePalette / keyColor / trimPixels、音频 trimSilence / fadeEdges、清单来源（source / src / author / license / labels）；core-api `importAsset`（raw/ + forge.yaml 保留注释）/ `writeAssetBrief`、license 政策；CLI `neg assets import|brief`；15-assets 的 bg 改为外部文件资产 |
 | **B9 ✓** | 资产锻造：L0 PNG 编解码（零依赖 deflate / inflate、逐行滤波）、图像探针 / 预算 / 联系表 / 延续比对、波形图、音序合成（滑频 / 频率吸附无缝循环 / 混音 / 归一 / 低通 / 重采样）、WAV 解码、ForgeSpec → runForge / 清单 / diff；core-api `generateAssets / checkAssets`、`loadProject` 读 forge.ts；CLI `neg assets`、MCP `neg_assets`；`/asset` 技能。顺手修掉：bot 的松开被 isEmptyInput 吞掉、WebAudio 不重采样（快 2.18 倍） | `15-assets`（重做） |
 | **B8 ✓** | `99-showcase` 太空射击（全部模块集成；UI 面板 / 碰撞 / 相机变焦 / 动画 / 粒子 / 音频 / 占位符 / 四份 yaml；壳里 tween 驱动震屏）；`design/constraints.ts` 区间来自 20 局报告；`docs/WORKFLOW.md`；6 个 skill（design / build / playtest / balance / review / ship）；loadProject 读取 content.ts schema 与 design/constraints.ts | `99-showcase` |
@@ -158,6 +160,12 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 | 给 `.json` 模块在 transform 里直接返回 `export default …`：vite 内置的 vite:json 还会再 `JSON.parse` 一遍代码（报 "Unexpected token 'e'"）；改成虚拟模块后 id 里只要还带 `.json` / `.json?import` 它照样处理 | T6 content | 有 schema 的 JSON 改写成不以 .json 结尾的虚拟模块 id，在 `load` 里读文件 + 校验；单测同时断言 resolveId / load / 热重载 |
 | JSDoc 里写 `data/**/*.json`：`*/` 提前结束注释，整个文件变成语法错误 | T6 content | 注释里不要出现 `*/`（glob 写成"目录下的 JSON"） |
 | `TileLayer` 的重绘键不含"贴图可用"状态：纹理在首帧之后才上传时，相机不移动就永远是纯色 | T6 TileLayer 贴图 | 键里带贴图可用性；`PixiRenderer.refresh()` 同时让瓦片层重新布局 |
+| "确定性不依赖纪律"是夸大：三道防线只认字面拼写，`globalThis.Math.random()`、`const M = Math; M.random()`、`new Date().getTime()`、`(0, Date).now()`、`eval`、`async` 在 eslint 与 tsc 双双放行（8 个探针实测）；demo.ts 值导入 core-api 也不拦 | 外部评审 | L0 加间接写法的规则（`globalThis` / `eval` / `Function` / `Promise` / `Reflect` 进 restricted-globals；任何 `.random/.now/.getTime`、`new Date()`、`async/await`、动态 `import()` 进 no-restricted-syntax；`no-eval/no-new-func`），每个规则进 verify-layering 反证（56 → 81 项）；l0 测试进程挂运行时陷阱（按调用栈归属）；demo / 游戏逻辑层禁值导入 core-api（design/ 除外）。措辞改成"防顺手，不防蓄意绕过" |
+| 平衡闭环不是闸门：`constraints.test.ts` 与 `games.test.ts` 只断言"指标存在"，从不看 `r.ok`；裁决只写进被 gitignore 的 reports/；`unfalsifiable` 只查 `ticks_*`。"重新推导区间"与"放宽到通过"在机制上无法区分 | 外部评审 | 裁决写成可提交的 `design/validate.json`，测试对账 pass / 约束指纹 / 数值指纹 / 前 2 局终局哈希（放宽一个区间不重跑 → 实测立刻红） |
+| 手写 PNG 解码没有上限：IHDR 的 w / h 是任意 32 位数（一个头就能申请 17 GB），inflate 的输出无限翻倍（解压炸弹）；文件来自外部交付，页面里也解码 | 外部评审 | 尺寸一读完头部就判（单边 4096、共 1677 万像素）；像素数据的 inflate 输出不得多于 IHDR 推出的长度；通用 `inflateZlib` 有绝对上限 |
+| 组件写入不校验：clonePlain 是 JSON 往返，NaN / Infinity / 函数 / 类实例进组件后快照静默失真、restore 后哈希对不上（`-0` 是同一类问题的第一个） | 外部评审 | `spawn / add / spawnFrom` 经过的 `put()` 校验 JSON 可往返并指出位置；哈希不替原地改写圆谎（NaN → null 的差异会被发现） |
+| 静默跳过：7 处 `skipIf` 让 CLI / MCP / stress / ship 在缺 Playwright / dist 的机器上"绿着不测" | 外部评审 | `gate()`：默认跳过，`NEG_STRICT_GATES=1` 下缺依赖直接失败并说明缺什么 |
+| 半成品与静默丢弃：`PixiRenderer.resize()` 只改画布（剔除 / 相机 / 瓦片继续用旧尺寸，没有调用方与测试）；`queryRaw` 超过 4 个组件时丢掉第 5 个 | 外部评审 | resize 同步视口尺寸 + 浏览器回归；queryRaw 超过 4 个直接抛错 |
 
 ## 10. 与计划书的偏差（全部已声明，合同见 `docs/api.plan.json`）
 
@@ -184,4 +192,4 @@ snapshotPrev(Position.px/py) → input.beginTick → pre → sim → post → so
 
 PixiJS `Text` 依赖 canvas 栅格化（微信需 weapp-adapter）；多相机需 GL viewport/scissor（SwiftShader 下可能回退 RenderTexture）；跨运行时哈希不保证；Playwright Chromium 用缓存回退 + `NEG_CHROMIUM_PATH`；tween/粒子不进哈希（流隔离，文档写明）；PNG 解码只支持 8 位 RGBA / RGB 非隔行（调色板型 / 16 位 PNG 抛错，用外部工具转），deflate 只用定长哈夫曼（压缩比低于 zlib 约 10–20%，换取 L0 零依赖）；`neg stress` 的每帧成本是 SwiftShader（软件光栅化）下的上界，帧节奏在无头软件合成下连空画布都只有 30 fps —— 真机 60 fps 只能由 `neg ship` 的真机清单人工确认；构建产物与无头的哈希在跨运行时（Node ↔ Chromium）可能差 1 ulp（17 个 demo 里 3 个不同：01-core / 06-collision / 15-assets），不算失败；forge 产物是文件，改生成器 / seed 后必须重新 gen 并提交（`neg assets check` 门禁）。
 
-三游戏适合度测试留下的能力缺口已在 T6 清掉（上表）。仍然**没有**的：位图字模只有 ASCII 常用子集（中文要字模资产 / 字体烘焙）；tween 不跨存档（快照只在同一个 TweenManager 实例内有意义）；真机与真人试玩（T7）没有做过；微信 / Steam 没有任何平台适配代码。
+三游戏适合度测试留下的能力缺口已在 T6 清掉，外部评审指出的洞已在 R1 修（上表）。仍然**没有**的：位图字模只有 ASCII 常用子集（中文要字模资产 / 字体烘焙）；tween 不跨存档（快照只在同一个 TweenManager 实例内有意义）；`PixiRenderer.resize()` 修好了，但壳还没有把窗口 / 方向变化接到它（横竖屏仍只写在真机清单里）；`unfalsifiable` 只对 `ticks_*`（对照 maxTicks）与 `*_rate`（恒在 [0, 1]）两类有机械判据，其它指标写一个永远成立的阈值仍然发现不了；分层防线是"防顺手不防蓄意"（见 §2 的诚实边界）；仓库没有 CI 配置（`NEG_STRICT_GATES` 是为它准备的开关）；性能上的已知项：`World.hash()` 每次全量序列化（调试工具，逐 tick 哈希是主动开的）、StaticGrid 改动即全量重建、碰撞求解每步新建 SpatialHash、`querySolids` O(n) 分配（demo / 游戏规模无感，千级实体会显现）；真机与真人试玩（T7）没有做过；微信 / Steam 没有任何平台适配代码。

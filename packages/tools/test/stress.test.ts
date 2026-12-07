@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { gate } from './_gates'
 import { DEFAULT_STRESS_BUDGET, findChromiumExecutable, measureFloor, runStress, stressProblems, stressTargets, type StressPerf } from '../src'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -46,7 +47,7 @@ describe('stressProblems（门禁规则，纯函数）', () => {
   })
 })
 
-describe.skipIf(!hasDist || !hasChromium)('neg stress（T4）', () => {
+describe.skipIf(gate(hasDist && hasChromium, 'core-api dist、demos/ 与 Playwright Chromium'))('neg stress（T4）', () => {
   it('环境基线：空画布的 rAF 节奏是 vsync 量子之一（16.7 / 33.3 / 50 ms）', async () => {
     const { launchChromium } = await import('../src')
     const browser = await launchChromium()

@@ -1,0 +1,64 @@
+{
+ "demo": "12-particles",
+ "report": "12-particles-20261207-094904.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "26bf12002a1f098c",
+ "content": "4583e1a19f6cf80d",
+ "results": [
+  {
+   "metric": "fireCount_mean",
+   "op": "between",
+   "expected": "∈ [65, 85]",
+   "actual": 76.4,
+   "ok": true
+  },
+  {
+   "metric": "peak_mean",
+   "op": "between",
+   "expected": "∈ [150, 260]",
+   "actual": 214.4,
+   "ok": true
+  },
+  {
+   "metric": "bursts_mean",
+   "bot": "fireworks",
+   "op": "above",
+   "expected": "> 10",
+   "actual": 13.6,
+   "ok": true
+  },
+  {
+   "metric": "burstCount_mean",
+   "bot": "fireworks",
+   "op": "above",
+   "expected": "> 20",
+   "actual": 40,
+   "ok": true
+  },
+  {
+   "metric": "hotTicks_mean",
+   "bot": "dragger",
+   "op": "above",
+   "expected": "> 60",
+   "actual": 90,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "idle": [
+   "ec511d8107bc0d3e",
+   "4392fb06053d9055"
+  ],
+  "fireworks": [
+   "de40a2d1bac88036",
+   "8f1e58be3e22b909"
+  ],
+  "dragger": [
+   "0446c94b49f6fe5c",
+   "d5bcff12a028cead"
+  ]
+ }
+}

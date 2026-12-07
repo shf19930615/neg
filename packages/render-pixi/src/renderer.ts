@@ -105,6 +105,9 @@ export class PixiRenderer implements Renderer {
   /** 剔除余量（px）；Infinity = 关闭剔除（demo 开关用） */
   cullMargin = 96
   private rebuildCount = 0
+  /** 视口尺寸：构造时的 opts.width / height，resize() 会改（曾只改 Pixi 的画布，剔除 / 相机 / 瓦片继续用旧尺寸） */
+  private viewW: number
+  private viewH: number
   /** 视图被销毁重建的累计次数（首建不计）：帧动画 / 变色不应该让它增长 —— 直播回归测试的观测点 */
   get rebuilds(): number {
     return this.rebuildCount
@@ -113,6 +116,13 @@ export class PixiRenderer implements Renderer {
   constructor(opts: PixiRendererOptions) {
     this.opts = opts
     this.textures = opts.textures ?? new TextureStore()
+    this.viewW = opts.width
+    this.viewH = opts.height
+  }
+
+  /** 当前视口尺寸（设计像素）：resize() 之后的值 —— 剔除 / 相机 / 瓦片都以它为准 */
+  get viewport(): { w: number; h: number } {
+    return { w: this.viewW, h: this.viewH }
   }
 
   async init(canvas: HTMLCanvasElement): Promise<void> {
@@ -154,7 +164,7 @@ export class PixiRenderer implements Renderer {
     this.batches = 0
     // 多相机：剔除要覆盖所有相机的可见集合（并集）→ 不剔除；单相机：按 cullMargin 剔除
     const set0 = cameraSet(world)
-    const frame = buildFrame(world, set0.active?.cam ?? null, this.opts.width, this.opts.height, alpha, set0.size > 1 ? 1e9 : this.cullMargin)
+    const frame = buildFrame(world, set0.active?.cam ?? null, this.viewW, this.viewH, alpha, set0.size > 1 ? 1e9 : this.cullMargin)
     for (const item of frame.items) {
       this.seen.add(item.id)
       const spec = this.opts.visuals[item.key]
@@ -222,7 +232,7 @@ export class PixiRenderer implements Renderer {
       // eslint-disable-next-line no-restricted-properties -- 同上
       shakeY = (Math.random() * 2 - 1) * this.shakeMag
     }
-    this.tileViews.sync(world, this.opts.width, this.opts.height)
+    this.tileViews.sync(world, this.viewW, this.viewH)
     this.particles.sync(world)
     // 相机：主相机直接画到画布；其余相机各渲染进自己的视口（RenderTexture 合成 —— 不依赖 GL viewport/scissor，SwiftShader 下稳定）
     const set = set0
@@ -331,8 +341,8 @@ export class PixiRenderer implements Renderer {
   /** 主相机 → 世界层变换（视口 = 整个画布） */
   private applyCamera(cam: CameraDataLike | null, shakeX: number, shakeY: number): void {
     if (cam) {
-      const cx = cam.vx * this.opts.width + (cam.vw * this.opts.width) / 2
-      const cy = cam.vy * this.opts.height + (cam.vh * this.opts.height) / 2
+      const cx = cam.vx * this.viewW + (cam.vw * this.viewW) / 2
+      const cy = cam.vy * this.viewH + (cam.vh * this.viewH) / 2
       this.worldLayer.scale.set(cam.zoom)
       this.camX = cx - cam.x * cam.zoom
       this.camY = cy - cam.y * cam.zoom
@@ -352,8 +362,8 @@ export class PixiRenderer implements Renderer {
     for (const entry of set.cameras.slice(1)) {
       seen.add(entry.id)
       const c = entry.cam
-      const w = Math.max(1, Math.round(c.vw * this.opts.width))
-      const h = Math.max(1, Math.round(c.vh * this.opts.height))
+      const w = Math.max(1, Math.round(c.vw * this.viewW))
+      const h = Math.max(1, Math.round(c.vh * this.viewH))
       let v = this.subViews.get(entry.id)
       if (!v || v.w !== w || v.h !== h) {
         if (v) {
@@ -374,7 +384,7 @@ export class PixiRenderer implements Renderer {
       this.worldLayer.scale.set(c.zoom)
       this.worldLayer.position.set(w / 2 - c.x * c.zoom, h / 2 - c.y * c.zoom)
       app.renderer.render(this.worldLayer, { renderTexture: v.rt, clear: true })
-      v.sprite.position.set(Math.round(c.vx * this.opts.width), Math.round(c.vy * this.opts.height))
+      v.sprite.position.set(Math.round(c.vx * this.viewW), Math.round(c.vy * this.viewH))
       v.frame.clear().lineStyle(1, 0x93c5fd, 0.8).drawRect(v.sprite.x - 0.5, v.sprite.y - 0.5, w + 1, h + 1)
     }
     for (const [id, v] of this.subViews) {
@@ -393,7 +403,15 @@ export class PixiRenderer implements Renderer {
     this.shakeFrames = frames
   }
 
+  /**
+   * 改视口（横竖屏切换 / 窗口缩放）：画布与"剔除 / 相机视口 / 瓦片范围"用的尺寸一起改。
+   * 曾只调 Pixi 的 renderer.resize：sync / applyCamera / tileViews 继续用构造时的尺寸，放大后只画左上角、缩小时整片被剔除。
+   * 注意：只改渲染器 —— 逻辑层的视口（tuning.view / uiSystem 的 root）是数据，由壳 / 游戏自己 reloadKey
+   */
   resize(w: number, h: number): void {
+    if (!(w > 0 && h > 0)) throw new Error(`PixiRenderer.resize: 尺寸必须是正数（收到 ${w}×${h}）`)
+    this.viewW = w
+    this.viewH = h
     this.app?.renderer.resize(w, h)
   }
 

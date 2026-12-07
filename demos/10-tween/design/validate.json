@@ -1,0 +1,39 @@
+{
+ "demo": "10-tween",
+ "report": "10-tween-20261207-094903.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "95c52da7cb2cccfb",
+ "content": "36595a5710a76d6b",
+ "results": [
+  {
+   "metric": "active_mean",
+   "op": "between",
+   "expected": "∈ [25, 40]",
+   "actual": 32,
+   "ok": true
+  },
+  {
+   "metric": "eases_mean",
+   "op": "between",
+   "expected": "∈ [30, 32]",
+   "actual": 31,
+   "ok": true
+  },
+  {
+   "metric": "yoyoX_mean",
+   "op": "between",
+   "expected": "∈ [15, 365]",
+   "actual": 105,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "idle": [
+   "a45c98c88650cdcd",
+   "a45c98c88650cdcd"
+  ]
+ }
+}

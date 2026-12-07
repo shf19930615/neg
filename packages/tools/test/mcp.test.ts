@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { gate } from './_gates'
 import { findChromiumExecutable } from '../src'
 
 /** 真实 stdio 集成：spawn dist/mcp.js，用 SDK Client 调工具（与 Claude Code 的接法一致）。 */
@@ -18,7 +19,7 @@ const hasDemos = existsSync(join(ROOT, 'demos', 'vite.config.ts')) && existsSync
 type Text = { content: Array<{ type: string; text?: string; data?: string }> }
 const parse = (r: unknown): unknown => JSON.parse((r as Text).content[0]!.text ?? 'null')
 
-describe.skipIf(!hasDist)('neg MCP server over stdio', () => {
+describe.skipIf(gate(hasDist, 'mcp.js（先 corepack pnpm build）'))('neg MCP server over stdio', () => {
   let client: Client
   let transport: StdioClientTransport
   // root = 仓库根（coverage 需要看到 packages/ 与 demos/）；simulate 写出的 fixture 报告在 afterAll 清掉
@@ -65,7 +66,7 @@ describe.skipIf(!hasDist)('neg MCP server over stdio', () => {
     written.push(v.markdown)
   })
 
-  it.skipIf(!hasDemos)('neg_assets：check 读回 15-assets 的落盘文件；gen 返回目检图（MCP image）与 JSON 摘要', async () => {
+  it.skipIf(gate(hasDemos, 'demos/'))('neg_assets：check 读回 15-assets 的落盘文件；gen 返回目检图（MCP image）与 JSON 摘要', async () => {
     const check = parse(await client.callTool({ name: 'neg_assets', arguments: { action: 'check', demo: '15-assets' } })) as { ok: boolean; files: unknown[]; issues: string[] }
     expect([check.ok, check.files.length, check.issues]).toEqual([true, 7, []])
     const gen = (await client.callTool({ name: 'neg_assets', arguments: { action: 'gen', demo: '15-assets' } })) as Text
@@ -123,7 +124,7 @@ describe.skipIf(!hasDist)('neg MCP server over stdio', () => {
     expect(rep.ok).toBe(true)
   })
 
-  it.skipIf(!hasDemos || !findChromiumExecutable())('neg_screenshot：返回 PNG 图片与元数据', async () => {
+  it.skipIf(gate(hasDemos && !!findChromiumExecutable(), 'demos/ 与 Playwright Chromium'))('neg_screenshot：返回 PNG 图片与元数据', async () => {
     const r = (await client.callTool({ name: 'neg_screenshot', arguments: { demo: '00-smoke', tick: 60, seed: 1 } })) as Text
     const img = r.content.find((c) => c.type === 'image')
     expect(img?.data).toBeTruthy()

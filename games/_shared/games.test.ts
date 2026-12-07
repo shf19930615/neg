@@ -1,7 +1,8 @@
-import { resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { listGames, loadProject, runDemoProbes, simulate, validateConstraints } from '@neg/core-api'
+import { checkValidationGate, listGames, loadProject, runDemoProbes, simulate, validateConstraints, type ValidationGate } from '@neg/core-api'
 
 /**
  * 游戏的闸门（比 demo 轻：不要求 API 覆盖率，但要求）：
@@ -44,6 +45,12 @@ describe('games（用引擎做的游戏）', () => {
       expect(v.unfalsifiable, `${g.id} 有不可证伪的阈值`).toEqual([])
       expect(v.results.length).toBeGreaterThan(0)
       for (const r of v.results) expect(r.actual, `${g.id}: ${r.metric}[${r.bot ?? '*'}] 在报告里不存在`).not.toBeNull()
+      // 对账（与 demos/_shared/constraints.test.ts 同一层）：提交的裁决必须是 pass，且指纹 / 前 2 局哈希与"现在"一致
+      // —— 改区间、改数值、改逻辑都要重跑 neg simulate + neg validate --write-gate（以前只验"指标存在"）
+      const gateFile = join(g.dir, 'design', 'validate.json')
+      const gate = existsSync(gateFile) ? (JSON.parse(readFileSync(gateFile, 'utf8')) as ValidationGate) : null
+      const problems = checkValidationGate(gate, { constraints: p.constraints!, content: p.content, result, standard: { ticks: sim.ticks ?? 18_000, runs: sim.runs ?? 20 } })
+      expect(problems, `${g.id} 的平衡闸门：\n  ${problems.join('\n  ')}`).toEqual([])
     }, GATE_TIMEOUT)
   }
 })

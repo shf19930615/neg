@@ -211,10 +211,18 @@ export function deflateZlib(data: Uint8Array): Uint8Array {
 }
 
 /** zlib 解压（stored / fixed / dynamic 块都支持） */
-export function inflateZlib(data: Uint8Array): Uint8Array {
+export function inflateZlib(data: Uint8Array, maxOut: number = INFLATE_MAX_OUTPUT): Uint8Array {
   if (data.length < 2 || ((data[0]! << 8) | data[1]!) % 31 !== 0) throw new Error('inflateZlib: bad zlib header')
-  return inflate(data, 2, Math.max(256, data.length * 3))
+  return inflate(data, 2, Math.max(256, data.length * 3), maxOut)
 }
+
+// ---------- 解码上限（外部交付的文件不可信：neg assets import 的源文件、页面里 fetch 的 assets/）----------
+/** 单边最大像素 */
+export const PNG_MAX_DIMENSION = 4096
+/** 总像素上限（1677 万 ≈ 64 MB RGBA） */
+export const PNG_MAX_PIXELS = 1 << 24
+/** 通用 zlib 解压的输出上限 */
+export const INFLATE_MAX_OUTPUT = 64 << 20
 
 // ---------- inflate（puff 风格：stored / fixed / dynamic） ----------
 
@@ -307,13 +315,19 @@ function fixedTables(): [Huffman, Huffman] {
   return [FIXED_LIT, FIXED_DIST]
 }
 
-function inflate(data: Uint8Array, start: number, expected: number): Uint8Array {
+/**
+ * inflate：expected = 按格式算出的期望输出（预分配），maxOut = 输出上限（默认 64 MiB）。
+ * 上限必须有：一个几百字节的 zlib 流可以解出任意多的字节（解压炸弹），曾经的 ensure 会无限翻倍直到进程被内存打死
+ */
+function inflate(data: Uint8Array, start: number, expected: number, maxOut: number = INFLATE_MAX_OUTPUT): Uint8Array {
+  if (!(expected >= 0) || expected > maxOut) throw new Error(`inflate: expected output ${expected} bytes > limit ${maxOut}`)
   const r = new BitReader(data, start)
   let out = new Uint8Array(Math.max(expected, 256))
   let n = 0
   const ensure = (extra: number): void => {
+    if (n + extra > maxOut) throw new Error(`inflate: output larger than ${maxOut} bytes（坏文件 / 解压炸弹）`)
     if (n + extra > out.length) {
-      const nb = new Uint8Array(Math.max(out.length * 2, n + extra))
+      const nb = new Uint8Array(Math.min(Math.max(out.length * 2, n + extra), maxOut))
       nb.set(out.subarray(0, n))
       out = nb
     }
@@ -472,11 +486,16 @@ export function decodePng(bytes: Uint8Array): PixelBuffer {
   }
   if (!ihdrSeen || idat.length === 0) throw new Error('decodePng: missing IHDR / IDAT')
   if (bitDepth !== 8 || (colorType !== 6 && colorType !== 2) || interlace !== 0) throw new Error(`decodePng: unsupported PNG (bitDepth ${bitDepth}, colorType ${colorType}, interlace ${interlace})`)
+  // 尺寸上限：IHDR 的 w / h 是任意的 32 位数，一个 65535×65535 的头就能让 createPixels 申请 17 GB。文件来自外部交付
+  // （neg assets import），页面里也解码 —— 头部一读完就判，不等到分配（外部评审抓到）
+  if (!(w > 0 && h > 0)) throw new Error(`decodePng: bad size ${w}×${h}`)
+  if (w > PNG_MAX_DIMENSION || h > PNG_MAX_DIMENSION || w * h > PNG_MAX_PIXELS) throw new Error(`decodePng: image too large ${w}×${h}（上限 每边 ${PNG_MAX_DIMENSION}、共 ${PNG_MAX_PIXELS} 像素）`)
   const z = idat.length === 1 ? idat[0]! : concat(idat)
   if (z.length < 2 || ((z[0]! << 8) | z[1]!) % 31 !== 0) throw new Error('decodePng: bad zlib header')
   const bpp = colorType === 6 ? 4 : 3
   const stride = w * bpp
-  const raw = inflate(z, 2, (stride + 1) * h)
+  // 像素数据的长度由 IHDR 唯一确定：解出来比它多就是坏文件 / 解压炸弹 —— 输出上限就是期望值本身
+  const raw = inflate(z, 2, (stride + 1) * h, (stride + 1) * h)
   if (raw.length < (stride + 1) * h) throw new Error('decodePng: truncated pixel data')
   const buf = createPixels(w, h)
   const line = new Uint8Array(stride)

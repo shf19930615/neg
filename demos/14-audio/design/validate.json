@@ -1,0 +1,74 @@
+{
+ "demo": "14-audio",
+ "report": "14-audio-20261207-094906.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "a632ab77c320a6fb",
+ "content": "515c48f59da1ece9",
+ "results": [
+  {
+   "metric": "audioPlayed_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "audioDropped_mean",
+   "bot": "idle",
+   "op": "between",
+   "expected": "∈ [35, 45]",
+   "actual": 40,
+   "ok": true
+  },
+  {
+   "metric": "audioPlayed_mean",
+   "bot": "drummer",
+   "op": "between",
+   "expected": "∈ [90, 100]",
+   "actual": 95,
+   "ok": true
+  },
+  {
+   "metric": "audioDropped_mean",
+   "bot": "drummer",
+   "op": "between",
+   "expected": "∈ [3, 8]",
+   "actual": 5,
+   "ok": true
+  },
+  {
+   "metric": "audioPlayed_mean",
+   "bot": "mixer",
+   "op": "above",
+   "expected": "> 30",
+   "actual": 39,
+   "ok": true
+  },
+  {
+   "metric": "volMaster_mean",
+   "bot": "mixer",
+   "op": "between",
+   "expected": "∈ [0.95, 1]",
+   "actual": 1,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "idle": [
+   "ebed96bd2d1bb509",
+   "ebed96bd2d1bb509"
+  ],
+  "drummer": [
+   "9fa5a396866dfef4",
+   "9fa5a396866dfef4"
+  ],
+  "mixer": [
+   "9ff51d04772d2b06",
+   "9ff51d04772d2b06"
+  ]
+ }
+}

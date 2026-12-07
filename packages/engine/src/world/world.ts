@@ -86,6 +86,34 @@ function clonePlain<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T
 }
 
+/**
+ * 组件数据的"JSON 可往返"检查：返回第一处不合规的位置（如 `tint`、`frames[2].x`），合规 → null。
+ * 快照 / 存档 / 哈希都建立在"组件是纯数据"上：clonePlain 是 JSON 往返，NaN / Infinity / 函数 / 类实例 / Map / Date 一旦混进组件，
+ * 快照就静默失真、restore 之后哈希对不上 —— 所以写入（spawn / add）时就报错（此前只有 blackboard 过滤，add / set 不校验）。
+ * undefined 值的键算合规（JSON 往返会去掉它，哈希也不计它）；数字必须有限。
+ */
+function nonJsonPath(v: unknown, path = '', seen: Set<object> = new Set()): string | null {
+  if (v === null || v === undefined || typeof v === 'string' || typeof v === 'boolean') return null
+  if (typeof v === 'number') return Number.isFinite(v) ? null : `${path || '(根)'} = ${String(v)}`
+  if (typeof v !== 'object') return `${path || '(根)'} 是 ${typeof v}`
+  const o = v as object
+  if (seen.has(o)) return `${path || '(根)'} 有循环引用`
+  const proto = Object.getPrototypeOf(o)
+  if (!Array.isArray(o) && proto !== Object.prototype && proto !== null) return `${path || '(根)'} 是 ${proto?.constructor?.name ?? '非纯对象'}（类实例 / Map / Date… 不进快照）`
+  seen.add(o)
+  let bad: string | null = null
+  if (Array.isArray(o)) {
+    for (let i = 0; i < o.length && !bad; i++) bad = nonJsonPath(o[i], `${path}[${i}]`, seen)
+  } else {
+    for (const [k, x] of Object.entries(o)) {
+      bad = nonJsonPath(x, path ? `${path}.${k}` : k, seen)
+      if (bad) break
+    }
+  }
+  seen.delete(o)
+  return bad
+}
+
 export class World {
   tick = 0
 
@@ -231,6 +259,8 @@ export class World {
    */
   queryRaw(names: readonly string[], fn: (id: EntityId, ...data: unknown[]) => void): void {
     const n = names.length
+    // 实现只展开到 4 个组件（下面的分支到 s3 为止）：更多时曾静默丢弃第 5 个 —— 明确报错（外部评审抓到）
+    if (n > 4) throw new Error(`queryRaw: 最多 4 个组件（收到 ${n}：${names.join(', ')}）—— 拆成两次查询，或用 Tag / 层掩码分组`)
     if (n === 0) {
       for (const id of this.ids()) fn(id)
       return
@@ -371,6 +401,9 @@ export class World {
 
   private put(id: EntityId, inst: ComponentInstance): void {
     const name = inst.def.name
+    // 写入时校验（spawn / add / spawnFrom 都经过这里）：组件数据必须 JSON 可往返，否则快照静默失真
+    const bad = nonJsonPath(inst.data)
+    if (bad) throw new Error(`component ${name}: 数据必须 JSON 可往返 —— ${bad}`)
     let store = this.stores.get(name)
     if (!store) {
       store = new Map()

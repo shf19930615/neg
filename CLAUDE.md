@@ -8,17 +8,17 @@ neg 是一个 **AI-first 的 2D 游戏引擎**（无头、确定性、数据驱�
 ## 硬规则（违反即打回）
 
 1. **Headless first**：任何功能先在 Node 无头可运行、可测试，再接渲染。
-2. **L0 纯净**：`packages/engine` 零依赖，禁止 DOM / Node / 定时器 / `Math.random` / `Date.now` / `performance.now`。这由 tsconfig（lib 无 dom、types []）+ eslint + `pnpm verify:layering` 反证强制，不靠自觉。
+2. **L0 纯净**：`packages/engine` 零依赖，禁止 DOM / Node / 定时器 / `Math.random` / `Date.now` / `performance.now`。这由 tsconfig（lib 无 dom、types []）+ eslint（字面写法**和**间接写法：`globalThis` / 别名 / `new Date()` / `(0, Date).now()` / `eval` / `Function` / `Promise` / `async` / 动态 `import()`）+ `pnpm verify:layering` 反证 + 测试进程里的运行时陷阱（`tools/l0-trap.mjs`：模拟层源码真的调到墙钟 / 非种子随机，用例失败）强制。**诚实边界：防顺手，不防蓄意绕过**（字符串拼接出来的动态访问只能靠陷阱覆盖到的路径与 review）。
 3. **demo 的逻辑层也是 L0**：`demos/<id>/demo.ts|bots.ts|probes.ts|view.ts|content.ts|test/*.ts` 没有 DOM、没有非确定性；只有 `web/*.ts` 能碰 DOM（`tsconfig.web.json`）。逻辑层只能 `import type` 表现层类型，不能 import 值。
 4. **单一时钟**：逻辑只用 `world.tick`（固定 1/60 s）；渲染插值是表现层的事；帧时间来自平台 rAF 回调参数。
 5. **种子随机**：逻辑随机只经 `world.rng.stream(name)`；表现层随机不得触碰逻辑流（要破例须 `eslint-disable-next-line` 并写理由）。
-6. **逻辑状态进哈希**：要可回放 / 可快照的状态必须放在组件或 `blackboard` 里（纯数据，键名不以 `_` 开头 —— `_` 前缀 = 私有状态，不进哈希 / 快照 / 指标）；控制器等对象的状态请每 tick 镜像进组件，否则回放验证不到它。
+6. **逻辑状态进哈希**：要可回放 / 可快照的状态必须放在组件或 `blackboard` 里（纯数据，键名不以 `_` 开头 —— `_` 前缀 = 私有状态，不进哈希 / 快照 / 指标）；控制器等对象的状态请每 tick 镜像进组件，否则回放验证不到它。组件数据必须是 **JSON 可往返**的纯数据：`spawn / add / spawnFrom` 时校验，NaN / Infinity / 函数 / 类实例 / Map / Date 直接报错（原地改写绕过校验的，restore 后哈希对不上 —— 被发现，不是被掩盖）。`world.query` 最多 4 个组件（多了抛错）。
 7. **组件以名字为身份**：项目内组件名唯一且稳定；内置名（`Position/Velocity/Collider/Visual/Tag`…）保留，`defineComponent` 碰到会抛错。
 8. **不要在 `world.query` 回调里 spawn / despawn / 增删组件**：先收集，循环外执行；不要用 remove+add 改变组件。
 9. **数据驱动**：平衡数值、实体模板放 `data/*.yaml`（zod schema 在 `content.ts`）；系统里不出现可调魔法数字，一律 `world.data.get()`。
 10. **每个模块一个 demo，覆盖全部 API**：新模块必须同时有认领它的 `demos/<NN-name>`（`modules: [...]`），`neg coverage` 100% 才允许合入；同时它必须履行 `docs/api.plan.json`（计划书合同）里对该模块承诺的导出 —— 缺项直接红，刻意改名写 `renamed`、取舍写 `notes`，不允许沉默偏差。临时豁免写 `demos/coverage.ignore.json`（必须带 `reason` 与 `until`）。
 11. **闭环可验证**：系统合入前须有单元测试或 probe；涉及表现的有截图基线（`neg visual-diff`），且截图必须过健康检查；**多帧才暴露的问题（累积 / 泄漏 / 真人输入）必须有真实浏览器的直播回归测试** —— 确定性截图只渲染一帧（`neg screenshot`：无 JS 错误、非空白、绘制预算）。**性能有 `neg stress`**（门禁看**每帧成本** p50 ≤ 8 / p95 ≤ 17 ms、成本 > 40 ms 的帧数、soak 内存与场景树；帧节奏只对照同一浏览器里空画布的"环境基线"—— 无头软件合成下任何画布都只有 30 fps，不是游戏的问题，也不是 60 fps 的证据）、**发布有 `neg ship`**（生产构建 + 首屏字节 + 构建产物冒烟）：新 demo / 游戏要声明 `demo.stress` 标准参数；几百个运动的圆 / 粒子 / 瓦片必须是精灵（共享纹理），不是每帧重建的 Graphics。
-12. **约束不可证伪**：每个有 bots 的 demo 都有 `design/constraints.ts`（`neg coverage` 强制）；区间必须来自真实 `neg simulate` 报告，标准参数写在 `demo.simulate{ticks,runs,bots}`（note 写依据）；阈值超出 `maxTicks` 的规则会被 `neg validate` 标记为不可证伪；AI 不得为了让 validate 通过而放宽约束 —— 调数值（yaml）是平衡工作，改区间是人的决策。demo.ts 不要 import 约束文件（它依赖 core-api，不能进浏览器包；`loadProject` 按约定路径读取）。
+12. **约束不可证伪，而且是闸门**：每个有 bots 的 demo 都有 `design/constraints.ts`（`neg coverage` 强制）；区间必须来自真实 `neg simulate` 报告，标准参数写在 `demo.simulate{ticks,runs,bots}`（note 写依据）；阈值超出 `maxTicks` 的规则、`*_rate` 的阈值整个落在 [0, 1] 之外的规则，会被 `neg validate` 标记为不可证伪；AI 不得为了让 validate 通过而放宽约束 —— 调数值（yaml）是平衡工作，改区间是人的决策。**裁决是要提交的文件**：`neg validate --write-gate` 写 `design/validate.json`（每条规则当时的实际值 + 约束指纹 + 数值指纹 + 每个 bot 前 2 局的终局哈希），vitest 断言它是 pass 且与"现在"一致 —— 改区间 / 改 note / 改 yaml / 改逻辑或 bot 的行为，任何一处都会红，必须重跑 simulate + validate；区间的改动连同当时的实际值一起进 git 历史。demo.ts 不要 import 约束文件（它依赖 core-api，不能进浏览器包 —— eslint 禁止逻辑层值导入 core-api；`loadProject` 按约定路径读取）。
 13. **bot 必须确定性**：随机只用 `ctx.rng`；有记忆的 bot 实现 `reset()`。PartialInput 是合并语义：省略 = 保持，**给了 false / 0 就是指令**（松开 / 归零一定要显式给；跑 bot 的循环对任何提供了字段的输入都会 setInput）。
 14. **报告不污染**：测试写临时目录，不要往 `reports/` 写 fixture 产物（否则 `neg validate` 会读到错误的"最新报告"）。
 15. **资产是规格不是手工文件**：像素 / 音频资产由 `data/forge.yaml`（生成器 + 参数 + seed + 预算）经 `neg assets gen` 产出，`assets/` 里的 PNG / WAV 与 `manifest.json` 一起提交；预算 / 延续门禁不过一个文件都不写（`--force` 是人的决策）；改了生成器 / seed / raw 源文件必须 `gen` 并让 `neg assets check` 绿；探针 FAIL 不看图，全 ✓ 才 Read 联系表 / 波形图（`/asset`）。**人做资源走同一条管线**：交付物用 `neg assets import` 登记成 `generator: file`（必须 `--license`），不要手改 `assets/`；游戏代码只认 key，换资源零改动。
@@ -43,6 +43,8 @@ games/                 @neg/games：用引擎做的游戏（pnpm new 脚手架�
 tools/verify-layering.mjs   分层反证（内存虚拟探针 + ESLint lintText）
 tools/gen-demo.mjs          新建 demo 脚手架
 tools/gen-game.mjs          新建游戏脚手架（pnpm new）
+tools/l0-trap.mjs          L0 运行时陷阱：vitest 的 l0 工程（engine / content / core-api / demo / 游戏的测试）里，模拟层源码调到墙钟 / 非种子随机即失败
+<project>/design/validate.json   提交的平衡裁决（neg validate --write-gate）：每条规则当时的实际值 + 约束指纹 + 数值指纹 + 前 2 局哈希，vitest 对账
 demos/15-assets/assets/      锻造落盘的 PNG / WAV + manifest.json（neg assets gen 产出，提交）
 demos/15-assets/raw/         人 / 生图模型交付的源文件（generator: file 只读这里；提交）
 .mcp.json              注册 neg MCP server（改了 packages 必须 build，否则 MCP 跑旧代码）
@@ -57,12 +59,12 @@ reports/               reports/baseline/ 提交；shots/ diff/ *.simulate.* 本�
 ```bash
 corepack pnpm install
 corepack pnpm build                 # 按依赖顺序构建（tests / MCP / CLI 都依赖 dist）
-corepack pnpm check                 # typecheck + lint + build + 全部测试 + 分层反证 —— 提交前必须全绿
+corepack pnpm check                 # typecheck + lint + build + 全部测试 + 分层反证 —— 提交前必须全绿（CI 上加 NEG_STRICT_GATES=1：缺 Playwright / dist 的套件不再静默跳过而是失败）
 corepack pnpm neg list demos        # 有哪些 demo
 corepack pnpm neg probe --all       # 每个 demo 的 probes（两次哈希一致）；脚本解析输出用 `corepack pnpm --silent neg …` 或 `node packages/tools/dist/cli.js --root . …`（pnpm 会回显命令行）
 corepack pnpm neg coverage --write  # 100% + 计划合同 + 有 bots 必有 constraints；写 api.json 与 README 表
 corepack pnpm neg simulate --all    # 每个 demo 按 demo.simulate 跑报告（--games：全部游戏）
-corepack pnpm neg validate --all    # 每个有 constraints 的 demo 对最新报告验证
+corepack pnpm neg validate --all    # 每个有 constraints 的 demo 对最新报告验证；--write-gate 把通过的裁决写成可提交的 design/validate.json（闸门）
 corepack pnpm neg run --demo 00-smoke --bot spinner --ticks 120 --seed 1
 corepack pnpm neg inspect --demo 00-smoke --tick 60 --query "Position & Tag"
 corepack pnpm neg screenshot --all  # 确定性截图（Playwright Chromium）
@@ -73,7 +75,7 @@ corepack pnpm neg assets brief --demo 15-assets          # 给美术 / 音效师
 corepack pnpm neg stress --all                            # T4：每帧成本 p50/p95/p99 + 帧节奏（对照环境基线）+ soak（声明了 demo.stress 的 demo）
 corepack pnpm neg ship --all                               # T5：生产构建 + 首屏字节 + 构建产物冒烟 + 真机清单
 corepack pnpm new my-game "我的游戏"                      # 脚手架 games/my-game（不改任何共享文件）
-corepack pnpm neg probe --game my-game                     # --game / --games：对 games/ 而不是 demos/（simulate / validate / screenshot / stress / ship 同）
+corepack pnpm neg probe --game my-game                     # --game <id>：单个游戏；--games 须与 --all 连用（全部游戏）。simulate / validate / screenshot / stress / ship 同
 corepack pnpm neg dev --games                              # http://127.0.0.1:5174/my-game/
 corepack pnpm neg assets import raw/hero.png --as hero --demo 15-assets --license <作者 / 来源 / 许可>   # 登记人做资源（改 forge.yaml，之后 gen）
 corepack pnpm neg dev               # vite dev server（data/*.yaml 热重载）
@@ -110,6 +112,7 @@ MCP：`neg_list / neg_docs / neg_run / neg_inspect / neg_replay / neg_probe / ne
 - **B11 ✓ 适合度门禁**：`neg stress`（T4：**每帧成本** `Game.work()` + 软件光栅化是门禁；帧节奏先量环境基线；GC 后 soak；demo.stress 标准参数）、`neg ship`（T5：生产构建 + 首屏字节 + 构建产物冒烟 + 真机清单）、`games/` 包 + `pnpm new` 脚手架 + games 闸门、CLI `--game/--games`；压力测试抓到并修掉 Graphics 圆 / 粒子 / 瓦片重建几何体、文字重建视图、vite 多页构建漏入口
 - **T3 ✓ 三游戏适合度测试**（`docs/FITNESS.md`）：lights-out / swarm-arena / climb-peak 在无先验上下文的会话里做出，做游戏期间引擎改动 0 次、摩擦 47 条记进各自 FRICTION.md；据此修进引擎 / 工具 17 处（restore 别名、快速点击丢 tap、热重载串台、精灵 w/h、`-0` 哈希、控制器 `state/restore`、`uiSystem` 数据 root、probe `inputs` 函数、首帧前纹理钩子、壳 `settle`、瓦片 / 文字视图复用、stress 看成本…），其余 18 个排进待办（悬停鼠标、瓦片贴图、`Visual.tint/alpha`…，见 FITNESS §3）
 - **T6 ✓ 摩擦清零**：待办里的引擎缺口全部补上 —— `InputState.mouse`（悬停位置）、`Visual.tint / alpha`、同类型规格间复用显示对象（`PixiRenderer.rebuilds` 是观测点）、`TileLayer` 贴图（`tileset.image`）、3×5 像素字模 + `bitmapText` 视图、`Emitter.config`、`TweenManager.snapshot / restore`、`demo.simulate.metrics` 白名单、`ShellOptions.onFrame`、`negContent` 接管有 schema 的 JSON、forge 图片 / 音效分命名空间。**表现别再凑**：受击 / 无敌 / 淡出用 tint / alpha，震屏放 `onFrame`，卷轴地形用一个 `TileLayer` 实体，报告列用白名单（/build 15–18）
+- **R1 ✓ 外部评审修复**：另一个 AI 的 10 条评审逐条核实后修 —— 分层防线补间接写法（eslint + 13 个新反证，共 81 项）与 L0 测试的运行时陷阱（`tools/l0-trap.mjs`）、demo 逻辑层禁值导入 core-api；**平衡闭环成为闸门**（`neg validate --write-gate` → 提交 `design/validate.json`，vitest 对账 pass / 约束指纹 / 数值指纹 / 前 2 局哈希；21 个项目的裁决已提交）；`PixiRenderer.resize()`、PNG 解码上限、`queryRaw` 限 4 个组件、组件写入校验 JSON 可往返、`NEG_STRICT_GATES=1`。文档措辞改成"防顺手，不防蓄意绕过"
 - **B10 ✓ 人做资源的入口**：`generator: file`（raw/ 源文件 → 抠底 / 裁 / 缩放 / 减色 / 重采样 / 掐静音）走同一条探针 / 预算 / 清单 / 目检管线，必须 license；`neg assets import|brief`；15-assets 的 bg 改为外部文件资产（无头跳过 → 页面从 assets/ 换入）
 - **B9 ✓ 资产锻造**：L0 PNG 编解码 / 探针 / 预算 / 联系表 / 延续比对 / 波形图 / 音序合成 / WAV 解码 / ForgeSpec → runForge；CLI `neg assets gen|check`、MCP `neg_assets`、`/asset` 技能；15-assets 重做为"规格 → 文件 → 页面核对"；顺手修掉 isEmptyInput 吞松开（约束按修复后报告重导）与 WebAudio 不重采样
 - **B8 ✓ 99-showcase + WORKFLOW.md + 6 个 skill**：太空射击集成全部模块；probes 含 snapshot→600→restore→600 同哈希；constraints 区间来自 20 局 simulate 报告（random 中位 59 s、dodge 154 s）；validate 全绿、无不可证伪阈值

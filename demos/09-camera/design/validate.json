@@ -1,0 +1,57 @@
+{
+ "demo": "09-camera",
+ "report": "09-camera-20261207-094902.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "61860c3eb7c5c83a",
+ "content": "eadd343a054d1376",
+ "results": [
+  {
+   "metric": "cameraCount_mean",
+   "op": "above",
+   "expected": "> 2",
+   "actual": 3,
+   "ok": true
+  },
+  {
+   "metric": "lagDist_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "lagDist_mean",
+   "bot": "mover",
+   "op": "between",
+   "expected": "∈ [10, 120]",
+   "actual": 70.24,
+   "ok": true
+  },
+  {
+   "metric": "camZoom_mean",
+   "bot": "mover",
+   "op": "between",
+   "expected": "∈ [0.99, 1.01]",
+   "actual": 1,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "mover": [
+   "6bd06323db83d250",
+   "509759c8500f4427"
+  ],
+  "corner": [
+   "ea68c9e89193d9bb",
+   "85c593830a8e14a4"
+  ],
+  "idle": [
+   "e63939404c70b2d3",
+   "1bb2a6dbbcc5e444"
+  ]
+ }
+}

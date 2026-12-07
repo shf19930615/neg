@@ -1,0 +1,46 @@
+{
+ "demo": "00-smoke",
+ "report": "00-smoke-20261207-094856.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "90f71def7d859e73",
+ "content": "65af9821a2232235",
+ "results": [
+  {
+   "metric": "rotation_mean",
+   "bot": "spinner",
+   "op": "between",
+   "expected": "∈ [19, 21]",
+   "actual": 20,
+   "ok": true
+  },
+  {
+   "metric": "rectX_mean",
+   "bot": "drifter",
+   "op": "between",
+   "expected": "∈ [150, 250]",
+   "actual": 192,
+   "ok": true
+  },
+  {
+   "metric": "rectX_mean",
+   "bot": "spinner",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "spinner": [
+   "abd84a1295e0e146",
+   "abd84a1295e0e146"
+  ],
+  "drifter": [
+   "d0cfc1da366cc804",
+   "d24594af0de080a5"
+  ]
+ }
+}

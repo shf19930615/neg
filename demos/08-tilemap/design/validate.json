@@ -1,0 +1,53 @@
+{
+ "demo": "08-tilemap",
+ "report": "08-tilemap-20261207-094901.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "9d4fdfd77bd08b33",
+ "content": "7c7680dec68735fa",
+ "results": [
+  {
+   "metric": "jumps_mean",
+   "bot": "walker",
+   "op": "between",
+   "expected": "∈ [15, 30]",
+   "actual": 24,
+   "ok": true
+  },
+  {
+   "metric": "px_mean",
+   "bot": "walker",
+   "op": "between",
+   "expected": "∈ [60, 120]",
+   "actual": 87.99,
+   "ok": true
+  },
+  {
+   "metric": "px_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 40",
+   "actual": 24,
+   "ok": true
+  },
+  {
+   "metric": "rects_mean",
+   "op": "below",
+   "expected": "< 8",
+   "actual": 5,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "walker": [
+   "4f2cb99c15863152",
+   "4f2cb99c15863152"
+  ],
+  "idle": [
+   "feb5a96bf34f81e5",
+   "feb5a96bf34f81e5"
+  ]
+ }
+}

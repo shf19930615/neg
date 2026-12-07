@@ -3,13 +3,14 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { gate } from './_gates'
 import { findChromiumExecutable, firstScreenSizes, runShip } from '../src'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const ROOT = resolve(HERE, '..', '..', '..')
 const hasDeps = existsSync(join(ROOT, 'packages', 'core-api', 'dist', 'index.js')) && !!findChromiumExecutable()
 
-describe.skipIf(!hasDeps)('neg ship（T5）', () => {
+describe.skipIf(gate(hasDeps, 'core-api dist 与 Playwright Chromium'))('neg ship（T5）', () => {
   it('生产构建：入口都在产物里；首屏字节含共享 chunk（Pixi）；构建产物在 Chromium 里能跑且与无头哈希一致；预算可收紧', async () => {
     const outDir = mkdtempSync(join(tmpdir(), 'neg-ship-'))
     const r = await runShip({ root: ROOT, only: ['00-smoke', '99-showcase'], outDir })

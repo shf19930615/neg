@@ -116,6 +116,11 @@ async function main() {
   tsCheck('game L0 引用 document', GAMES_L0, DEMO_PROBE, 'export const bad = document.title;', { mustFail: true, codes: NAME, hints: ['Cannot find name'], why: '游戏逻辑层也是 L0（games/tsconfig.json 无 dom）' })
   tsCheck('game L0 import @neg/render-pixi 值（tsconfig 放行）', GAMES_L0, DEMO_PROBE, "import { PixiRenderer } from '@neg/render-pixi';\nexport const r = PixiRenderer;", { mustFail: false, why: '类型层允许；由 eslint 禁止值导入' })
   tsCheck('game web 引用 document（应通过）', GAMES_WEB, DEMO_WEB_PROBE, 'export const ok = document.title;', { mustFail: false, why: '游戏 web 入口有 DOM lib' })
+  // 诚实边界：类型层只认"名字存不存在"，下面这些间接写法它一律放行 —— 交给 eslint（间接写法用例）与运行时陷阱（tools/l0-trap.mjs）
+  tsCheck('engine globalThis.Math.random（tsconfig 放行）', ENGINE, CORE_PROBE, 'export const r = globalThis.Math.random();', { mustFail: false, why: 'globalThis 在 lib.es2020 里 → 类型层放行；由 eslint 与运行时陷阱拦截' })
+  tsCheck('engine new Date().getTime（tsconfig 放行）', ENGINE, CORE_PROBE, 'export const t = new Date().getTime();', { mustFail: false, why: 'Date 在 lib.es5 里 → 类型层放行；由 eslint 与运行时陷阱拦截' })
+  tsCheck('engine async / Promise（tsconfig 放行）', ENGINE, CORE_PROBE, 'export const f = async (): Promise<number> => 1;', { mustFail: false, why: 'Promise 在 lib.es2015 里 → 类型层放行；由 eslint 拦截' })
+  tsCheck('demo L0 import @neg/core-api 值（tsconfig 放行）', DEMOS_L0, DEMO_PROBE, "import { simulate } from '@neg/core-api';\nexport const s = simulate;", { mustFail: false, why: '类型层允许（demos 依赖 core-api）；由 eslint 禁止值导入' })
 
   console.log('\n[eslint] 规则强制：tsconfig 挡不住的非确定性来源与值导入')
   await lintCheck('engine Math.random', 'packages/engine/src/x.ts', 'export const r = Math.random();', 'no-restricted-properties', true, '破坏确定性')
@@ -149,6 +154,30 @@ async function main() {
   await lintCheck('tools Math.random（应通过）', 'packages/tools/src/x.ts', 'export const r = Math.random();', 'no-restricted-properties', false, '工具层不设限')
   await lintCheck('engine test Math.random（应通过）', 'packages/engine/test/x.test.ts', 'export const r = Math.random();', 'no-restricted-properties', false, '测试不设限')
 
+  console.log('\n[eslint] 间接写法：上面那些规则只认字面拼写，外部评审用这些写法穿过了 eslint 与 tsc')
+  const INDIRECT_WHY = '与被禁的字面写法是同一种东西：墙钟 / 非种子随机 / 不由 tick 决定的异步 / 动态代码'
+  await lintCheck('engine globalThis.Math.random', 'packages/engine/src/x.ts', 'export const r = globalThis.Math.random();', 'no-restricted-globals', true, `globalThis 是访问被禁全局的后门：${INDIRECT_WHY}`)
+  await lintCheck('engine const M = Math; M.random()', 'packages/engine/src/x.ts', 'const M = Math;\nexport const r = M.random();', 'no-restricted-syntax', true, `别名之后再调用：${INDIRECT_WHY}`)
+  await lintCheck('engine new Date().getTime()', 'packages/engine/src/x.ts', 'export const t = new Date().getTime();', 'no-restricted-syntax', true, `Date 对象也是系统时钟：${INDIRECT_WHY}`)
+  await lintCheck('engine (void 0, Date).now()', 'packages/engine/src/x.ts', 'export const t = (void 0, Date).now();', 'no-restricted-syntax', true, `逗号运算符绕开 object 字面匹配：${INDIRECT_WHY}`)
+  await lintCheck('engine eval', 'packages/engine/src/x.ts', "export const v = eval('1 + 1');", 'no-eval', true, `动态代码：${INDIRECT_WHY}`)
+  await lintCheck('engine Function 构造', 'packages/engine/src/x.ts', "export const v = Function('return 1')();", 'no-new-func', true, `动态代码：${INDIRECT_WHY}`)
+  await lintCheck('engine setTimeout(字符串)', 'packages/engine/src/x.ts', "setTimeout('1 + 1', 0);", 'no-restricted-globals', true, `定时器本身在 L0 就是被禁的全局（no-implied-eval 在 ES module 作用域里不报告 —— 反证跑出来的，不靠它）`)
+  await lintCheck('engine async 函数 + await', 'packages/engine/src/x.ts', 'export async function f(): Promise<number> { return await 1; }', 'no-restricted-syntax', true, `完成时机不由 tick 决定：${INDIRECT_WHY}`)
+  await lintCheck('engine 动态 import()', 'packages/engine/src/x.ts', "export const m = () => import('./index');", 'no-restricted-syntax', true, `返回 Promise：${INDIRECT_WHY}`)
+  await lintCheck('engine Promise', 'packages/engine/src/x.ts', 'export const p = Promise.resolve(1);', 'no-restricted-globals', true, INDIRECT_WHY)
+  await lintCheck('engine Reflect.get(Math, "random")', 'packages/engine/src/x.ts', "export const r = Reflect.get(Math, 'random');", 'no-restricted-globals', true, `反射访问被禁成员：${INDIRECT_WHY}`)
+  await lintCheck('demo async 函数', 'demos/01-x/demo.ts', 'export const f = async (): Promise<number> => 1;', 'no-restricted-syntax', true, 'demo 逻辑层也是 L0')
+  await lintCheck('demo new Date()', 'demos/01-x/demo.ts', 'export const d = new Date();', 'no-restricted-syntax', true, 'demo 逻辑层也是 L0')
+  await lintCheck('game new Date()', 'games/01-x/demo.ts', 'export const d = new Date();', 'no-restricted-syntax', true, '游戏逻辑层也是 L0')
+  await lintCheck('demo import @neg/core-api 值', 'demos/01-x/demo.ts', "import { simulate } from '@neg/core-api';\nexport const s = simulate;", 'no-restricted-imports', true, 'core-api 依赖 node / tsx：进浏览器包会炸；demo.ts 也会借此绕开"约束由 loadProject 按约定路径读取"（§9 教训表里的事故）')
+  await lintCheck('game import @neg/core-api 值', 'games/01-x/demo.ts', "import { simulate } from '@neg/core-api';\nexport const s = simulate;", 'no-restricted-imports', true, '游戏逻辑层同一条线')
+  await lintCheck('demo import type DemoDef（应通过）', 'demos/01-x/demo.ts', "import type { DemoDef } from '@neg/core-api';\nexport const d: DemoDef | null = null;", 'no-restricted-imports', false, '类型导入编译后消失，允许')
+  await lintCheck('design/constraints.ts import core-api 值（应通过）', 'demos/01-x/design/constraints.ts', "import { defineConstraints } from '@neg/core-api';\nexport const c = defineConstraints('x', () => {});", 'no-restricted-imports', false, '约束文件是 Node 侧文件，由 loadProject 读取，不进浏览器包')
+  await lintCheck('demo web async（应通过）', 'demos/01-x/web/main.ts', 'export const f = async (): Promise<number> => 1;', 'no-restricted-syntax', false, 'web 入口允许异步')
+  await lintCheck('demo test async（应通过）', 'demos/01-x/test/x.test.ts', 'export const f = async (): Promise<number> => 1;', 'no-restricted-syntax', false, '测试允许异步')
+  await lintCheck('game vite.config async（应通过）', 'games/vite.config.ts', 'export const f = async (): Promise<number> => 1;', 'no-restricted-syntax', false, 'vite 配置允许异步')
+
   console.log('\n[lint] 真实仓库 lint 必须干净')
   const real = await eslint.lintFiles(['.'])
   const errs = real.reduce((a, r) => a + r.errorCount, 0)
@@ -161,7 +190,8 @@ async function main() {
     console.log('\n\x1b[31m结论：有约束没有"失败得正确" —— 分层强制存在漏洞。\x1b[0m')
     process.exit(1)
   }
-  console.log('\n\x1b[32m结论：平台无关性与确定性由类型系统 + lint 强制，不依赖纪律；每条规则都有反证。\x1b[0m')
+  console.log('\n\x1b[32m结论：平台无关性与确定性由类型系统 + lint 强制 —— 字面写法与"被拦住之后顺手换的间接写法"都有反证；\x1b[0m')
+  console.log('\x1b[32m诚实边界：防顺手，不防蓄意绕过（字符串拼接出来的动态访问只能靠测试进程里的运行时陷阱 tools/l0-trap.mjs 与 review）。\x1b[0m')
 
 }
 

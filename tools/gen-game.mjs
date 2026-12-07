@@ -4,7 +4,7 @@
 // data/*.yaml / web/main.ts / index.html / test/probes.test.ts / README.md / FRICTION.md（适合度测试的摩擦记录）
 // 加游戏不需要改任何共享文件（入口 / schema / 测试 / hub 都按目录自动发现）。
 // 之后：pnpm install（首次）→ neg assets gen --game <name> → neg probe --game <name> → neg simulate --game <name> →
-//      neg validate --game <name> → neg screenshot --games --demo <name> → neg stress --games --demo <name> → neg ship --games
+//      neg validate --game <name> --write-gate → neg screenshot --games --demo <name> → neg stress --games --demo <name> → neg ship --games
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -438,7 +438,7 @@ write('README.md', `
 用 neg 做的游戏（\`pnpm new\` 脚手架）。
 
 - 浏览器：\`corepack pnpm neg dev --games\` → http://127.0.0.1:5174/${id}/
-- 无头：\`corepack pnpm neg probe --game ${id}\` / \`neg simulate --game ${id}\` / \`neg validate --game ${id}\`
+- 无头：\`corepack pnpm neg probe --game ${id}\` / \`neg simulate --game ${id}\` / \`neg validate --game ${id} --write-gate\`
 - 资产：\`corepack pnpm neg assets gen --game ${id} --pretty\`（data/forge.yaml + forge.ts → assets/；换人做资源：\`neg assets import\`）
 - 门禁：\`neg screenshot --games --demo ${id}\` · \`neg stress --games --demo ${id}\` · \`neg ship --games\`
 - 适合度记录：FRICTION.md（造游戏时引擎哪里别扭 —— 这是引擎改进的依据）
@@ -465,6 +465,6 @@ console.log(`✓ games/${id}  (${title})
   corepack pnpm install                         # 首次加 games/ 工作区时
   corepack pnpm neg assets gen --game ${id} --pretty
   corepack pnpm neg probe --game ${id}
-  corepack pnpm neg simulate --game ${id} && corepack pnpm neg validate --game ${id}
+  corepack pnpm neg simulate --game ${id} && corepack pnpm neg validate --game ${id} --write-gate
   corepack pnpm neg dev --games                  # http://127.0.0.1:5174/${id}/
 `)

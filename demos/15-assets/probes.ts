@@ -1,5 +1,5 @@
 import {
-  AUDIO_BUDGETS, AUDIO_GENERATORS, FORGE_GENERATORS, MemoryStorage, PrefixStorage, Rng, SilentAudio, Visual, analyzeAudio, atlasOverlaps, attachAudio, audioSinkOf, audioSystem, defineProbe,
+  AUDIO_BUDGETS, AUDIO_GENERATORS, FORGE_GENERATORS, INFLATE_MAX_OUTPUT, PNG_MAX_DIMENSION, PNG_MAX_PIXELS, MemoryStorage, PrefixStorage, Rng, SilentAudio, Visual, analyzeAudio, atlasOverlaps, attachAudio, audioSinkOf, audioSystem, defineProbe,
   checkAudioBudget, checkForgeManifest, checkImageBudget, composeAtlas, contactSheet, createPixels, crc32, decodePng, decodeWav, deflateZlib, diffManifests, encodePng, encodeWav, fadeEdges, FileSourceUnavailable,
   fillPixels, filterLowpass, forgeRng, getAlpha, getPixel, hashBytes, hashPixels, inflateZlib, keyColor, makePlaceholder, makeSheet, mergeAudioBudget, mixAudio, normalizeAudio, packAtlas, pixelsEqual, probeImage,
   quantizePalette, requestBgm, requestSfx, resampleAudio, runForge, scalePixels, setPixel, sheetDiff, sliceSheet, synthAudio, synthMelody, trimSilence, trimPixels, validateForgeSpec, validateManifest,
@@ -155,6 +155,27 @@ export const probes: Probe<S>[] = [
       const raw = new Uint8Array(hero.buf.data)
       t.eq(hashBytes(inflateZlib(deflateZlib(raw))), hashBytes(raw), 'deflateZlib → inflateZlib 字节一致')
       t.truthy(throws(() => inflateZlib(new Uint8Array([0x78, 0x02, 0]))), '坏 zlib 头抛错')
+      // 解码上限（外部评审抓到）：IHDR 的 w / h 是任意 32 位数、inflate 的输出曾经没有上限 —— 文件来自外部交付，页面里也解码
+      t.eq([PNG_MAX_DIMENSION, PNG_MAX_PIXELS, INFLATE_MAX_OUTPUT], [4096, 1 << 24, 64 << 20], '上限：单边 4096 px、共 1677 万像素、通用 zlib 解压 64 MiB')
+      const msgOf = (fn: () => unknown): string => {
+        try {
+          fn()
+          return 'no throw'
+        } catch (e) {
+          return (e as Error).message
+        }
+      }
+      const withWidth = (w: number): Uint8Array => {
+        const out = png.slice()
+        new DataView(out.buffer).setUint32(16, w) // 签名 8 + 长度 4 + 类型 4 → IHDR 的 width
+        new DataView(out.buffer).setUint32(29, crc32(out.subarray(12, 29))) // CRC 在尺寸检查之前校验 → 重算
+        return out
+      }
+      t.truthy(msgOf(() => decodePng(withWidth(70000))).includes('too large 70000'), 'IHDR 宽 70000 → 一读完头部就拒绝，不等分配')
+      // 解压炸弹：几十个字节的 zlib 流能解出 1000 字节；调用方只允许 300
+      const bomb = deflateZlib(new Uint8Array(1000))
+      t.lt(bomb.length, 100, '炸弹本体很小')
+      t.truthy(msgOf(() => inflateZlib(bomb, 300)).includes('larger than 300'), '解压输出超过上限 → 抛错，不再无限翻倍')
       // 延续：追加帧不动旧帧
       const frames = sliceSheet(hero.buf, heroSpec.w, heroSpec.h)
       t.eq(frames.map(hashPixels), [...frames.map(hashPixels)], '切片稳定')

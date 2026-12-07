@@ -1,0 +1,40 @@
+{
+ "demo": "06-collision",
+ "report": "06-collision-20261207-094900.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "2b48d6e1ebb74b5d",
+ "content": "449b99bfa348d82b",
+ "results": [
+  {
+   "metric": "begin_mean",
+   "op": "between",
+   "expected": "∈ [50, 80]",
+   "actual": 62.8,
+   "ok": true
+  },
+  {
+   "metric": "ballWall_mean",
+   "bot": "idle",
+   "op": "between",
+   "expected": "∈ [30, 45]",
+   "actual": 37.8,
+   "ok": true
+  },
+  {
+   "metric": "meanSpeed_mean",
+   "op": "between",
+   "expected": "∈ [60, 100]",
+   "actual": 80.6074,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "idle": [
+   "e6241def22a1c57b",
+   "c5fa7707f7113c87"
+  ]
+ }
+}

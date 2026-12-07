@@ -20,7 +20,21 @@ corepack pnpm neg simulate --demo 99-showcase            # = --bots random,dodge
 # 4. 重跑 simulate，直到数值满足设计表述
 # 5. 把真实区间写进 design/constraints.ts（note 写报告日期与数值）
 corepack pnpm neg validate --demo 99-showcase          # exit 1 = 某条不满足或有不可证伪阈值
+# 6. 把通过的裁决写成要提交的文件（闸门）：每条规则当时的实际值 + 约束指纹 + 数值指纹 + 每个 bot 前 2 局的终局哈希
+corepack pnpm neg validate --demo 99-showcase --write-gate   # → design/validate.json，和 constraints.ts 一起提交
 ```
+
+## 裁决是闸门，不是 reports/ 里的一个本地文件
+
+以前通过 / 失败只写进被 gitignore 的 `reports/*.validate.md`，测试只断言"指标存在" —— 改区间与"放宽到通过"在机制上无法区分。
+现在 `demos/_shared/constraints.test.ts` 与 `games/_shared/games.test.ts` 对着提交的 `design/validate.json` 断言：
+
+1. 裁决是 **pass**（每条规则当时的实际值都在文件里，git diff 可见区间改动前后的数值）；
+2. 裁决之后**约束文件**（区间 / note）没被改过；
+3. 裁决之后**数值**（`data/`）没被改过；
+4. 每个 bot 前 2 局（seed 1、2）的终局哈希与现在一致 —— 逻辑 / bot 的行为没变。
+
+任何一处变了，`pnpm check` 就红：先 `neg simulate`（标准参数）→ `neg validate --write-gate` → 把 `design/validate.json` 与改动一起提交，并在提交说明里写为什么要改区间。只改 note 也会红（它属于约束指纹）—— 这是有意的：动过约束文件就要重新看一眼实际值。
 
 ## 每个 demo 都有约束（不只是游戏）
 

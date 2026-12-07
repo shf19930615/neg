@@ -158,6 +158,9 @@ describe('query', () => {
     const none: number[] = []
     w.queryRaw(['NoSuch'], (id) => none.push(id))
     expect(none).toEqual([])
+    // 第 5 个组件：曾静默丢弃（实现只展开到 4 个）→ 现在明确报错（any：故意绕过 4 个参数的重载，模拟调用方多给了一个组件）
+    expect(() => (w.query as any)(Position, Velocity, Tag, Visual, Position, () => {})).toThrow(/最多 4 个组件/)
+    expect(() => w.queryRaw(['Position', 'Velocity', 'Tag', 'Visual', 'Position'], () => {})).toThrow(/最多 4 个组件（收到 5：Position, Velocity, Tag, Visual, Position）/)
   })
 
   it('回调里收集、循环外执行：不要在 query 内 spawn/despawn', () => {
@@ -342,6 +345,43 @@ describe('hash / snapshot / save', () => {
     const saved = w.save()
     w.load(saved)
     expect(w.hash()).toBe(h)
+  })
+
+  it('组件数据必须 JSON 可往返：NaN / Infinity / 函数 / Map / Date / 类实例 / 循环引用在 spawn / add 时就报错（曾静默进快照 → restore 后失真）；undefined 值的键可以', () => {
+    const w = createWorld(makeScene())
+    const msg = (fn: () => unknown): string => {
+      try {
+        fn()
+        return 'no throw'
+      } catch (e) {
+        return (e as Error).message
+      }
+    }
+    const Probe = defineComponent<{ v?: unknown }>('PureProbe', (i) => ({ v: 0, ...i }))
+    expect(msg(() => w.spawn(Probe({ v: NaN })))).toBe('component PureProbe: 数据必须 JSON 可往返 —— v = NaN')
+    expect(msg(() => w.spawn(Probe({ v: -Infinity })))).toMatch(/v = -Infinity/)
+    expect(msg(() => w.spawn(Probe({ v: new Map() })))).toMatch(/v 是 Map（/)
+    expect(msg(() => w.spawn(Probe({ v: new Date(0) })))).toMatch(/v 是 Date（/)
+    expect(msg(() => w.spawn(Probe({ v: () => 1 })))).toMatch(/v 是 function/)
+    class Vec {
+      x = 0
+    }
+    expect(msg(() => w.spawn(Probe({ v: { a: [1, { b: new Vec() }] } })))).toMatch(/v\.a\[1\]\.b 是 Vec（/)
+    const cyc: Record<string, unknown> = {}
+    cyc.self = cyc
+    expect(msg(() => w.spawn(Probe({ v: cyc })))).toMatch(/v\.self 有循环引用/)
+    // 合法：有限数 / 字符串 / 布尔 / null / 数组 / 纯对象 / undefined 值的键（JSON 往返去掉它，哈希也不计它）
+    const id = w.spawn(Probe({ v: undefined }))
+    expect(w.get(id, Probe)).toEqual({})
+    const pid = w.spawn(Position({ x: 1 }), Tag({ value: 'p' }))
+    expect(msg(() => w.add(pid, Probe({ v: [1, 2, { ok: true, no: undefined }] })))).toBe('no throw')
+    expect(msg(() => w.add(pid, Probe({ v: [1, -Infinity] })))).toMatch(/component PureProbe: 数据必须 JSON 可往返 —— v\[1\] = -Infinity/)
+    // 原地改写绕过了写入校验（world.get(...).x = NaN）：哈希不替它圆谎 —— restore 之后 NaN 经 JSON 变成 null，差异被暴露而不是被掩盖
+    w.get(pid, Position)!.x = NaN
+    const before = w.hash()
+    w.restore(w.snapshot())
+    expect(w.get(pid, Position)!.x).toBeNull()
+    expect(w.hash()).not.toBe(before)
   })
 
   it('同一快照可以 restore 多次：组件数据必须克隆（曾引用快照里的对象 → 第二次分支拿到第一条分支改过的状态）', () => {

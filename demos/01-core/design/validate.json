@@ -1,0 +1,49 @@
+{
+ "demo": "01-core",
+ "report": "01-core-20261207-094857.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "afa8be157bf3adc9",
+ "content": "d661f631b22bd9c5",
+ "results": [
+  {
+   "metric": "pulses_mean",
+   "op": "between",
+   "expected": "∈ [9, 11]",
+   "actual": 10,
+   "ok": true
+  },
+  {
+   "metric": "followerDist_mean",
+   "bot": "random",
+   "op": "below",
+   "expected": "< 15",
+   "actual": 9.379,
+   "ok": true
+  },
+  {
+   "metric": "alignment_mean",
+   "bot": "pulsar",
+   "op": "between",
+   "expected": "∈ [-1, -0.5]",
+   "actual": -0.8480000000000001,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "pulsar": [
+   "3919c603d4927825",
+   "197c58b5a5ddee93"
+  ],
+  "random": [
+   "0bffa46252643580",
+   "06950800277fce32"
+  ],
+  "idle": [
+   "e084822d65da8beb",
+   "2b8ad2fec4405948"
+  ]
+ }
+}

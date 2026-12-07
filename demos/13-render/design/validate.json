@@ -1,0 +1,56 @@
+{
+ "demo": "13-render",
+ "report": "13-render-20261207-094905.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "31fb57247913c030",
+ "content": "00b3ffb4dadda630",
+ "results": [
+  {
+   "metric": "total_mean",
+   "op": "between",
+   "expected": "∈ [130, 140]",
+   "actual": 139,
+   "ok": true
+  },
+  {
+   "metric": "visible_mean",
+   "bot": "idle",
+   "op": "between",
+   "expected": "∈ [60, 90]",
+   "actual": 80,
+   "ok": true
+  },
+  {
+   "metric": "culled_mean",
+   "bot": "runner",
+   "op": "between",
+   "expected": "∈ [40, 80]",
+   "actual": 59,
+   "ok": true
+  },
+  {
+   "metric": "visibleNoCull_mean",
+   "op": "above",
+   "expected": "> 130",
+   "actual": 139,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "idle": [
+   "e61fc30112dcad22",
+   "b72679d2085e0279"
+  ],
+  "runner": [
+   "d8d1a1daea97d0d9",
+   "c5501d49f5167b82"
+  ],
+  "wanderer": [
+   "0e783e900c7b260d",
+   "726e10b5c7e9229a"
+  ]
+ }
+}

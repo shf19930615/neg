@@ -1,0 +1,117 @@
+{
+ "demo": "15-assets",
+ "report": "15-assets-20261207-094907.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "1ba9f40ceaafdad8",
+ "content": "57ada8c1974a56e5",
+ "results": [
+  {
+   "metric": "fixedIssues_mean",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "forgeAssets_mean",
+   "op": "between",
+   "expected": "∈ [7, 7]",
+   "actual": 7,
+   "ok": true
+  },
+  {
+   "metric": "forgeIssues_mean",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "frameCount_mean",
+   "op": "between",
+   "expected": "∈ [6, 6]",
+   "actual": 6,
+   "ok": true
+  },
+  {
+   "metric": "forgeFiles_mean",
+   "op": "between",
+   "expected": "∈ [1, 1]",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "forgeSkipped_mean",
+   "bot": "idle",
+   "op": "between",
+   "expected": "∈ [1, 1]",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "heroPalette_mean",
+   "op": "between",
+   "expected": "∈ [5, 8]",
+   "actual": 6,
+   "ok": true
+  },
+  {
+   "metric": "atlasRects_mean",
+   "op": "between",
+   "expected": "∈ [10, 10]",
+   "actual": 10,
+   "ok": true
+  },
+  {
+   "metric": "atlasOverlaps_mean",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "wavSampleRate_mean",
+   "op": "between",
+   "expected": "∈ [22000, 22100]",
+   "actual": 22050,
+   "ok": true
+  },
+  {
+   "metric": "audioPlayed_mean",
+   "bot": "clicker",
+   "op": "between",
+   "expected": "∈ [28, 32]",
+   "actual": 30,
+   "ok": true
+  },
+  {
+   "metric": "audioPlayed_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "currentFrame_mean",
+   "bot": "idle",
+   "op": "between",
+   "expected": "∈ [0, 5]",
+   "actual": 2,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "idle": [
+   "fae9d795bc426d4b",
+   "fae9d795bc426d4b"
+  ],
+  "clicker": [
+   "b09c476fefb869f1",
+   "b09c476fefb869f1"
+  ]
+ }
+}

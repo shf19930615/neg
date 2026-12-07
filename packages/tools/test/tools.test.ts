@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
+import { gate } from './_gates'
 import { diffPng, latestReport, readReport, shotName, writeSimulateReport, writeValidationReport } from '../src'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -70,7 +71,7 @@ describe('reports', () => {
   })
 })
 
-describe.skipIf(!hasDist)('neg CLI (dist)', () => {
+describe.skipIf(gate(hasDist, 'dist（先 corepack pnpm build）'))('neg CLI (dist)', () => {
   /** 异步跑 CLI：execFileSync / spawnSync 会卡住 vitest worker 的事件循环几十秒 → onTaskUpdate RPC 超时（用例全绿却退出码 1） */
   const exec = (args: string[]): Promise<{ code: number; stdout: string; stderr: string }> =>
     new Promise((resolve) => {

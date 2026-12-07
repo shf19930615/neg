@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Rng } from '../src/core/rng'
 import {
-  AUDIO_BUDGETS, AUDIO_GENERATORS, FORGE_GENERATORS, analyzeAudio, atlasOverlaps, checkAudioBudget, checkForgeManifest, checkImageBudget, composeAtlas, contactSheet, crc32, decodePng, decodeWav,
+  AUDIO_BUDGETS, AUDIO_GENERATORS, FORGE_GENERATORS, INFLATE_MAX_OUTPUT, PNG_MAX_DIMENSION, PNG_MAX_PIXELS, analyzeAudio, atlasOverlaps, checkAudioBudget, checkForgeManifest, checkImageBudget, composeAtlas, contactSheet, crc32, decodePng, decodeWav,
   deflateZlib, diffManifests, encodePng, encodeWav, fadeEdges, FileSourceUnavailable, fillPixels, filterLowpass, hashBytes, hashPixels, inflateZlib, keyColor, makeSheet, mixAudio, normalizeAudio,
   packAtlas, pixelsEqual, probeImage, quantizePalette, runForge, scalePixels, setPixel, sheetDiff, synthAudio, synthMelody, trimSilence, trimPixels, validateForgeSpec, waveformImage, wavInfo,
   type AudioAssetSpec, type ForgeSpec, type ImageAssetSpec, type PixelBuffer,
@@ -63,6 +63,67 @@ describe('png codec', () => {
     sig[1] = 0
     expect(() => decodePng(sig)).toThrow(/signature/)
     expect(() => decodePng(new Uint8Array(3))).toThrow(/signature/)
+  })
+
+  it('解码上限：IHDR 的尺寸一读完就判（不等分配），inflate 的输出不能超过期望值（解压炸弹）；通用 zlib 解压有绝对上限', () => {
+    // 手工拼 PNG：签名 + IHDR(w,h,8,RGBA) + IDAT + IEND（CRC 用 crc32 算，保证能走到尺寸 / 解压那一步）
+    const chunk = (type: string, data: Uint8Array): Uint8Array => {
+      const body = new Uint8Array(4 + data.length)
+      body.set([...type].map((ch) => ch.charCodeAt(0)))
+      body.set(data, 4)
+      const out = new Uint8Array(12 + data.length)
+      const dv = new DataView(out.buffer)
+      dv.setUint32(0, data.length)
+      out.set(body, 4)
+      dv.setUint32(8 + data.length, crc32(body))
+      return out
+    }
+    const join = (parts: Uint8Array[]): Uint8Array => {
+      const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+      let o = 0
+      for (const p of parts) {
+        out.set(p, o)
+        o += p.length
+      }
+      return out
+    }
+    const pngOf = (w: number, h: number, idat: Uint8Array): Uint8Array => {
+      const ihdr = new Uint8Array(13)
+      const dv = new DataView(ihdr.buffer)
+      dv.setUint32(0, w)
+      dv.setUint32(4, h)
+      ihdr.set([8, 6, 0, 0, 0], 8)
+      return join([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', new Uint8Array(0))])
+    }
+    // 一个 stored 块（BFINAL=1, BTYPE=00）：LEN 字节原样输出
+    const zlibStored = (len: number): Uint8Array => {
+      const out = new Uint8Array(2 + 5 + len)
+      out.set([0x78, 0x01, 0x01, len & 0xff, (len >> 8) & 0xff, ~len & 0xff, (~len >> 8) & 0xff])
+      return out
+    }
+    const msg = (fn: () => unknown): string => {
+      try {
+        fn()
+        return 'no throw'
+      } catch (e) {
+        return (e as Error).message
+      }
+    }
+    expect([PNG_MAX_DIMENSION, PNG_MAX_PIXELS, INFLATE_MAX_OUTPUT]).toEqual([4096, 1 << 24, 64 << 20])
+    expect(msg(() => decodePng(pngOf(0, 1, zlibStored(5))))).toMatch(/bad size 0×1/)
+    expect(msg(() => decodePng(pngOf(70000, 1, zlibStored(5))))).toMatch(/too large 70000×1/)
+    expect(msg(() => decodePng(pngOf(3000, 6000, zlibStored(5))))).toMatch(/too large 3000×6000/)
+    // 1×1 RGBA 的像素数据只有 5 字节，IDAT 却解出 1000 字节：解压炸弹 → 解到第 6 个字节就停
+    expect(msg(() => decodePng(pngOf(1, 1, zlibStored(1000))))).toMatch(/larger than 5 bytes/)
+    // 上限之内：1×1 的合法数据照常解
+    const ok = zlibStored(5)
+    expect(decodePng(pngOf(1, 1, ok)).w).toBe(1)
+    // 通用 zlib：几十个字节的流解出 1000 字节（真正的炸弹形状），上限 300
+    const small = deflateZlib(new Uint8Array(1000))
+    expect(small.length).toBeLessThan(100)
+    expect(msg(() => inflateZlib(small, 300))).toMatch(/larger than 300 bytes/)
+    expect(inflateZlib(zlibStored(100), 400)).toHaveLength(100) // 上限之内照常解（期望值按输入的 3 倍预估：107 × 3 = 321 ≤ 400）
+    expect(msg(() => inflateZlib(zlibStored(100), 10))).toMatch(/expected output 321 bytes > limit 10/)
   })
 
   it('zlib：stored / fixed 块都能解；任意字节 round-trip', () => {

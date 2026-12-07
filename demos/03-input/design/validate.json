@@ -1,0 +1,54 @@
+{
+ "demo": "03-input",
+ "report": "03-input-20261207-094859.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "aa3b4673db9eb767",
+ "content": "c3d8efd21d1f6e96",
+ "results": [
+  {
+   "metric": "count_tap_mean",
+   "bot": "tapper",
+   "op": "between",
+   "expected": "∈ [15, 25]",
+   "actual": 20,
+   "ok": true
+  },
+  {
+   "metric": "count_longPress_mean",
+   "bot": "holder",
+   "op": "between",
+   "expected": "∈ [5, 15]",
+   "actual": 10,
+   "ok": true
+  },
+  {
+   "metric": "flashes_mean",
+   "bot": "walker",
+   "op": "above",
+   "expected": "> 0",
+   "actual": 4.2,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "tapper": [
+   "7cc657af68505fb8",
+   "7cc657af68505fb8"
+  ],
+  "holder": [
+   "561c75d137f722fa",
+   "561c75d137f722fa"
+  ],
+  "walker": [
+   "846c6de5e1855d79",
+   "6fa21a2cdf39b2ba"
+  ],
+  "idle": [
+   "3b991e4cde32876a",
+   "3b991e4cde32876a"
+  ]
+ }
+}

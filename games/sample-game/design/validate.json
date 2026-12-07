@@ -1,0 +1,54 @@
+{
+ "demo": "sample-game",
+ "report": "sample-game-20261207-094927.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "1800543c66eac6a8",
+ "content": "f24bc14e4b4674d2",
+ "results": [
+  {
+   "metric": "score_mean",
+   "bot": "runner",
+   "op": "between",
+   "expected": "∈ [2, 3]",
+   "actual": 3,
+   "ok": true
+  },
+  {
+   "metric": "x_mean",
+   "bot": "runner",
+   "op": "between",
+   "expected": "∈ [310, 340]",
+   "actual": 326,
+   "ok": true
+  },
+  {
+   "metric": "x_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 41",
+   "actual": 40,
+   "ok": true
+  },
+  {
+   "metric": "score_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "idle": [
+   "2d2b0c157e932acc",
+   "2d2b0c157e932acc"
+  ],
+  "runner": [
+   "7aff990d273bbb2b",
+   "7aff990d273bbb2b"
+  ]
+ }
+}

@@ -4,8 +4,8 @@
     "assets",
     "@neg/render-pixi"
   ],
-  "total": 103,
-  "covered": 103,
+  "total": 106,
+  "covered": 106,
   "exports": [
     {
       "module": "assets",
@@ -225,6 +225,15 @@
     },
     {
       "module": "assets",
+      "name": "INFLATE_MAX_OUTPUT",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
       "name": "ImageAssetSpec",
       "kind": "type",
       "coveredIn": [
@@ -317,6 +326,24 @@
       "module": "assets",
       "name": "NoteSpec",
       "kind": "type",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "PNG_MAX_DIMENSION",
+      "kind": "value",
+      "coveredIn": [
+        "15-assets"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "assets",
+      "name": "PNG_MAX_PIXELS",
+      "kind": "value",
       "coveredIn": [
         "15-assets"
       ],

@@ -1,0 +1,72 @@
+{
+ "demo": "07-physics",
+ "report": "07-physics-20261207-094901.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "eb557d924ba885e6",
+ "content": "fdb2e23db68fac69",
+ "results": [
+  {
+   "metric": "px_mean",
+   "bot": "jumper",
+   "op": "between",
+   "expected": "∈ [300, 420]",
+   "actual": 369.99,
+   "ok": true
+  },
+  {
+   "metric": "py_mean",
+   "bot": "jumper",
+   "op": "between",
+   "expected": "∈ [110, 250]",
+   "actual": 204.09,
+   "ok": true
+  },
+  {
+   "metric": "py_mean",
+   "bot": "hopper",
+   "op": "between",
+   "expected": "∈ [240, 250]",
+   "actual": 244.99,
+   "ok": true
+  },
+  {
+   "metric": "px_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 40",
+   "actual": 30,
+   "ok": true
+  },
+  {
+   "metric": "topdownX_mean",
+   "op": "between",
+   "expected": "∈ [50, 150]",
+   "actual": 108,
+   "ok": true
+  },
+  {
+   "metric": "traceLen_mean",
+   "op": "above",
+   "expected": "> 500",
+   "actual": 600,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "jumper": [
+   "7296d04061adddbb",
+   "7296d04061adddbb"
+  ],
+  "hopper": [
+   "74a6e484561df9f4",
+   "74a6e484561df9f4"
+  ],
+  "idle": [
+   "74a6e484561df9f4",
+   "74a6e484561df9f4"
+  ]
+ }
+}

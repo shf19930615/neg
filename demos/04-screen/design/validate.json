@@ -1,0 +1,50 @@
+{
+ "demo": "04-screen",
+ "report": "04-screen-20261207-094859.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "0a68b2aa4089fbe6",
+ "content": "7499e74492cb5548",
+ "results": [
+  {
+   "metric": "modeIndex_mean",
+   "bot": "cycler",
+   "op": "between",
+   "expected": "∈ [1, 3]",
+   "actual": 3,
+   "ok": true
+  },
+  {
+   "metric": "modeIndex_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "modeChanges_mean",
+   "bot": "tall",
+   "op": "above",
+   "expected": "> 0",
+   "actual": 1,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "cycler": [
+   "dd508ce0507dff68",
+   "dd508ce0507dff68"
+  ],
+  "tall": [
+   "f5ed61d6fbcee41c",
+   "f5ed61d6fbcee41c"
+  ],
+  "idle": [
+   "d84e68ac8b6c8ade",
+   "d84e68ac8b6c8ade"
+  ]
+ }
+}

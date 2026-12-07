@@ -184,6 +184,52 @@ describe('位图文字（13-render）', () => {
   })
 })
 
+describe('PixiRenderer.resize（13-render）：视口变了，画布 / 剔除 / 相机一起变', () => {
+  it('放大视口 → 可见条目变多、canvas 跟着变；非法尺寸抛错；改回去复原（曾只改 Pixi 的画布：剔除与相机继续用构造时的尺寸）', async () => {
+    const dev = await startDevServer(resolve(ROOT, 'demos'), { logLevel: 'silent' })
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+    try {
+      const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+      await page.goto(demoUrl(dev.url, '13-render'))
+      await page.waitForFunction(() => (window as unknown as { __neg?: { isReady?: boolean } }).__neg?.isReady === true, null, { timeout: 120_000 })
+      await page.waitForTimeout(500)
+      const read = (): Promise<{ visible: number; culled: number; viewport: { w: number; h: number }; canvas: [number, number] }> =>
+        page.evaluate(() => {
+          const h = window as unknown as { __neg: { stats(): { visible: number; culled: number }; renderer: { viewport: { w: number; h: number } } } }
+          const c = document.querySelector('#game') as HTMLCanvasElement
+          return { visible: h.__neg.stats().visible, culled: h.__neg.stats().culled, viewport: h.__neg.renderer.viewport, canvas: [c.width, c.height] }
+        })
+      const a = await read()
+      expect(a.viewport).toEqual({ w: 400, h: 300 })
+      expect(a.culled).toBeGreaterThan(20) // 800×600 的棋盘只看到 400×300
+      await page.evaluate(() => (window as unknown as { __neg: { renderer: { resize(w: number, h: number): void } } }).__neg.renderer.resize(800, 600))
+      await page.waitForTimeout(400)
+      const b = await read()
+      expect([b.viewport, b.canvas]).toEqual([{ w: 800, h: 600 }, [800, 600]])
+      expect(b.visible).toBeGreaterThan(a.visible + 30) // 视口盖住整个棋盘：被剔除的都回来了
+      expect(b.culled).toBe(0)
+      const err = await page.evaluate(() => {
+        const r = (window as unknown as { __neg: { renderer: { resize(w: number, h: number): void } } }).__neg.renderer
+        try {
+          r.resize(0, 100)
+          return 'no throw'
+        } catch (e) {
+          return (e as Error).message
+        }
+      })
+      expect(err).toMatch(/正数/)
+      await page.evaluate(() => (window as unknown as { __neg: { renderer: { resize(w: number, h: number): void } } }).__neg.renderer.resize(400, 300))
+      await page.waitForTimeout(400)
+      const c = await read()
+      expect([c.viewport, c.visible]).toEqual([{ w: 400, h: 300 }, a.visible])
+      await page.close()
+    } finally {
+      await browser.close()
+      await dev.close()
+    }
+  })
+})
+
 describe('TileLayer 贴图（climb-peak）', () => {
   it('tileset.image 指向的纹理已上传 → 瓦片用子纹理画（不染色）、视图登记在表里、连渲染三帧场景树不增长（无贴图的 08-tilemap 由基线守住纯色回退）', async () => {
     const dev = await startDevServer(resolve(ROOT, 'games'), { logLevel: 'silent' })

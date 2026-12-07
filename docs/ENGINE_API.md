@@ -296,7 +296,9 @@ interface StorageBridge { get  set  remove  keys?() }   // L0 权威定义；pla
 class MemoryStorage { get set remove keys() size clear() }   class PrefixStorage(inner, prefix) { get set remove keys() }   // 键前缀隔离；inner 无 keys → []
 // ---- 锻造管线（B9，ege forge 的流程移植到 L0）----
 crc32(bytes)   encodePng(buf): Uint8Array   decodePng(bytes): PixelBuffer   // 零依赖：逐行滤波 0–4 + 定长哈夫曼 LZ77；解码支持 stored / fixed / dynamic，校验每块 CRC
-deflateZlib(bytes)   inflateZlib(bytes)     // 通用 zlib（stored / fixed / dynamic）
+deflateZlib(bytes)   inflateZlib(bytes, maxOut = 64 MiB)     // 通用 zlib（stored / fixed / dynamic）；输出超过 maxOut 抛错（解压炸弹）
+PNG_MAX_DIMENSION = 4096   PNG_MAX_PIXELS = 1 << 24   INFLATE_MAX_OUTPUT = 64 << 20
+// decodePng：IHDR 的 w / h 一读完就按上限判（外部交付的文件不可信，页面里也解码）；像素数据的 inflate 输出不得多于 IHDR 推出的长度
 hashBytes(bytes)     // = hashPixels(data)：文件清单的哈希
 probeImage(buf, { frameW? }): { w; h; alphaRatio; paletteSize; frameDiffs; bbox }     // 透明 = alpha < 128；frameDiffs = 相邻帧差异比例
 checkImageBudget(probe, { alphaMin = 0.1; alphaMax = 0.9; paletteMax = 32; frameDiffMin; maxBytes }?, bytes?): string[]   // 空 = 通过；铺满型写 alphaMin: 0
@@ -350,8 +352,9 @@ class World {
   tick  seed  fixedDt  rng  events  data  blackboard  input  setInput(p)
   statics: StaticGrid   spatialCellSize   indexStatic(id)   // 静态碰撞体常驻索引
   spawn(...instances)  spawnFrom(template, overrides)  add(id, ...)  remove(id, def)  despawn(id)（延迟）  alive(id)
+  // 写入时校验：组件数据必须 JSON 可往返 —— NaN / Infinity / 函数 / 类实例 / Map / Date / 循环引用直接抛错并指出位置（曾静默进快照 → restore 后失真）
   get(id, def)  has(id, ...defs)  count(def)  ids()
-  query(a, fn)  query(a, b, fn)  query(a, b, c, fn)  query(a, b, c, d, fn)  queryRaw(names, fn)
+  query(a, fn)  query(a, b, fn)  query(a, b, c, fn)  query(a, b, c, d, fn)  queryRaw(names, fn)   // 最多 4 个组件：多了抛错（曾静默丢弃第 5 个）
   querySolids(rect, mask?)       // 与矩形相交的碰撞体（静态走索引 + 动态扫描）
   step(n = 1)  hash()  snapshot()  restore(s)  save()  load(json)  reload(data)
   dump(names, limit)  stats()  systems()  eventCounts()  recentEvents(n)
@@ -419,6 +422,8 @@ class TextureStore { solid(color)  checker(key, w, h, c1, c2, cell)  put(key, te
                     fromPixels(key, buf: PixelBuffer, scale = 1)（L0 像素 → 纹理；scale > 1 最近邻放大）
                     fromAtlas(key, buf, rects)（整张图集上传一次，按矩形切子纹理：key = rect.key） }
 PixiRenderer.refresh()   // 纹理在首帧后才就位（如 fromPixels 在 ready 之后）：销毁缓存视图，下一帧重建
+PixiRenderer.resize(w, h)   // 改视口（横竖屏 / 窗口缩放）：画布与"剔除 / 相机视口 / 瓦片范围"用的尺寸一起改；viewport 读当前值。
+                            // 只改渲染器 —— 逻辑层的视口（tuning.view / uiSystem 的 root）是数据，由壳 / 游戏自己 reloadKey；仓库里还没有把窗口 / 方向变化接到它的壳代码
 class TileLayerViews { sync(world, viewW, viewH): { layers; tiles }  pooled  texturedTiles  reset() }   // TileLayer 实体 → 按相机范围画瓦片（精灵池）
 // tileset.image 指向的纹理已上传 → 贴图瓦片：键 = 文件名去扩展名（terrain.png → terrain，整张精灵表按 tileSourceRect 切）或 terrain_<本地 id>（sliceSheet 的帧）；
 // 都没有 → 调色板纯色（DEFAULT_TILE_PALETTE / TilePalette）。纹理晚到时 PixiRenderer.refresh() 会让它重新布局
@@ -453,6 +458,14 @@ writeAssetBrief(project, { outDir }): BriefResult   // 给美术 / 音效师的�
 simulate({ scene, bots, botNames, runs?, ticks?, seedStart?, data?, metrics? }): SimulateResult   summarize(runs, metrics?)
 // metrics = 公开 blackboard 键的白名单（ticks 总是有）：报告只聚合这些列（swarm-arena 180+ 列 → 56 列）；约束用到白名单外的指标 → validate 报 actual null
 defineConstraints(name, c => ...)   validateConstraints(constraints, result): ValidationResult（含 unfalsifiable）
+// unfalsifiable：ticks_* 的阈值落在 maxTicks 之外；*_rate 的阈值整个落在 [0, 1] 之外（比例恒在 0–1）
+// ── 平衡闸门（裁决是要提交的文件）────────────────────────────────────────────
+constraintsFingerprint(constraints)   contentFingerprint(content)       // 规则（含 note）/ world.data 的稳定哈希
+buildValidationGate(v, result, { constraints; content; report }): ValidationGate
+checkValidationGate(gate | null, { constraints; content; result; standard: { ticks; runs } }): string[]   // 问题列表，空 = 通过
+// ValidationGate = { demo; report; maxTicks; runsPerBot; pass; unfalsifiable; constraints; content; results[]; runs: { bot: 前 2 局终局哈希 } }
+// neg validate --write-gate 把它写成 <project>/design/validate.json；vitest 对账：pass、两个指纹、按标准参数现场跑 2 局的哈希
+// —— 改区间 / note / yaml / 逻辑 / bot 行为，任何一处都会红，必须重跑 neg simulate + neg validate --write-gate
 // 规则带 bot = 只看该序列；不带 bot = 对该指标的每个 bot 序列都必须成立（场景级不变量）；没有该指标的序列不参与
 Probe.inputs: readonly ScriptedInput[] | ((world) => readonly ScriptedInput[])   // 函数 = setup 之后按世界求值（格子中心要从 tuning / 关卡算时用）；setup 或函数抛错 → errors['setup: …']
 runDemoProbes(demo, { data?, seed?, components? })   DemoDef { id; title; modules; includes?; components?; scene; view?; bots?; probes?; constraints?; simulate?: { ticks; runs; bots; metrics?: string[] }; screenshot?: { tick; bot?; seed?; budget?: { maxBatches?; minVisible?; maxVisible?; minColors? } };
@@ -476,8 +489,8 @@ neg replay --file record.json
 neg probe [--demo <id> | --all]
 neg simulate [--demo] [--bots a,b] [--runs] [--ticks] [--seed-start]   默认 = demo.simulate；→ reports/<demo>-<stamp>.simulate.{json,md}
 neg simulate --all                                                   每个 demo 按各自的 demo.simulate 跑（批次闸门用）
-neg validate [--demo] [--report file]                                退出码 1 = 不通过或有不可证伪阈值
-neg validate --all                                                  每个有 constraints 的 demo 对最新报告验证；缺报告也算失败
+neg validate [--demo] [--report file] [--write-gate]                  退出码 1 = 不通过或有不可证伪阈值；--write-gate：通过的裁决写成 design/validate.json（闸门）
+neg validate --all [--write-gate]                                   每个有 constraints 的 demo 对最新报告验证；缺报告也算失败
 neg coverage [--write]                                               退出码 1 = 未达 100% / 计划缺项 / 有 bots 无 constraints；--write 同时写 api.json 与 README 的 API 覆盖表
 neg screenshot [--demo <id> | --all] [--tick] [--bot] [--seed] [--out]   健康：无 JS 错误、色数 ≥ 8 且墨水比 ≥ 0.5%、demo.screenshot.budget（Pixi batches / visible）；不健康退出码 1
 neg visual-diff --demo <id> [--update]                              先过健康检查再比对基线
@@ -498,6 +511,7 @@ neg ship [--demo <id> | --all] [--games] [--out dir] [--max-kb n] [--no-build] [
                                                             T5：vite 生产构建 → 每个入口首屏字节（html + 入口脚本静态 import + modulepreload + css）→ 用 Chromium 加载构建产物
                                                             （0 JS 错误 / 0 加载失败 / 与无头哈希对照）→ 打印真机清单。退出码 1 = 超预算 / 冒烟失败
 --game <id> / --games（全局）                              对 games/<id> 而不是 demos/<id>：probe / simulate / validate / screenshot / visual-diff / stress / ship / assets 都认
+                                                            （--games 须与 --all 连用：单独给会报 "provide --demo <id> / --game <id> or --all"；单个游戏用 --game <id>）
 neg dev [--port]
 ```
 

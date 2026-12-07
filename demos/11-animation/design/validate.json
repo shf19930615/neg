@@ -1,0 +1,66 @@
+{
+ "demo": "11-animation",
+ "report": "11-animation-20261207-094903.simulate.json",
+ "maxTicks": 600,
+ "runsPerBot": 5,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "3ce3fbb71775700b",
+ "content": "f8d5fdf9454e9e25",
+ "results": [
+  {
+   "metric": "hitEnds_mean",
+   "bot": "walker",
+   "op": "between",
+   "expected": "∈ [5, 9]",
+   "actual": 7,
+   "ok": true
+  },
+  {
+   "metric": "replays_mean",
+   "bot": "walker",
+   "op": "between",
+   "expected": "∈ [4, 8]",
+   "actual": 6,
+   "ok": true
+  },
+  {
+   "metric": "heroSpeed_mean",
+   "bot": "walker",
+   "op": "between",
+   "expected": "∈ [1.9, 2.1]",
+   "actual": 2,
+   "ok": true
+  },
+  {
+   "metric": "hitEnds_mean",
+   "bot": "idle",
+   "op": "below",
+   "expected": "< 1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "heroFrame_mean",
+   "bot": "switcher",
+   "op": "above",
+   "expected": "> 0",
+   "actual": 7,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "idle": [
+   "3702942cef2c8b42",
+   "3702942cef2c8b42"
+  ],
+  "walker": [
+   "0057fe2bebc6641b",
+   "0057fe2bebc6641b"
+  ],
+  "switcher": [
+   "e3cef8df97cd8037",
+   "e3cef8df97cd8037"
+  ]
+ }
+}

@@ -63,8 +63,10 @@ corepack pnpm neg dev --demo 99-showcase           # 浏览器里看一眼最终
 
 ```bash
 corepack pnpm neg simulate --demo <id> --bots random,dodge,camper --runs 20 --ticks 18000
-corepack pnpm neg validate --demo <id>
+corepack pnpm neg validate --demo <id> --write-gate     # 通过的裁决 → design/validate.json，和 constraints.ts 一起提交（闸门）
 ```
+
+改区间 / 改 note / 改 yaml / 改逻辑之后必须重跑这两条：`pnpm check` 对着提交的裁决断言 pass + 约束指纹 + 数值指纹 + 每个 bot 前 2 局的终局哈希，任何一处不一致都会红（区间的改动连同当时的实际值一起进 git 历史，可审计）。
 
 读 `ticks_p50`（存活）、`score_mean`（正反馈）、`*_rate`（是否真的结束）。只改 yaml；区间最后写一次；`unfalsifiable` 必须为空。范本：`demos/99-showcase/design/constraints.ts` 与 `/balance` 技能里的两次迭代表。
 
@@ -96,7 +98,7 @@ corepack pnpm neg validate --demo <id>
 | 看 inspect | `corepack pnpm neg inspect --demo 99-showcase --tick 120 --query "Position & Tag"` |
 | probes | `corepack pnpm neg probe --demo <id> [--all]` |
 | 覆盖率 + 计划合同 + constraints 规则 | `corepack pnpm neg coverage [--write]`（红 = 未达 100% / `docs/api.plan.json` 缺项 / 有 bots 无 constraints） |
-| 平衡（默认 demo.simulate 参数） | `corepack pnpm neg simulate --demo <id>` → `corepack pnpm neg validate --demo <id>`；全部 demo：`neg simulate --all` → `neg validate --all` |
+| 平衡（默认 demo.simulate 参数） | `corepack pnpm neg simulate --demo <id>` → `corepack pnpm neg validate --demo <id> --write-gate`；全部 demo：`neg simulate --all` → `neg validate --all --write-gate`（游戏各加 `--games`） |
 | 截图（含健康检查：JS 错误 / 空白 / 绘制预算） | `corepack pnpm neg screenshot --demo <id>` → `corepack pnpm neg visual-diff --demo <id> [--update]` |
 | 资产锻造 | `corepack pnpm neg assets gen --demo <id> --pretty`（探针 / 预算先于目检；目检图在 reports/assets/<id>/）→ `neg assets check --demo <id>` |
 | 换人做资源 | `corepack pnpm neg assets brief --demo <id>`（交付合同）→ `neg assets import raw/<key>.png --as <key> --license <许可>` → `neg assets gen` → `neg assets check` |

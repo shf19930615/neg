@@ -1,0 +1,90 @@
+{
+ "demo": "99-showcase",
+ "report": "99-showcase-20261207-094917.simulate.json",
+ "maxTicks": 18000,
+ "runsPerBot": 20,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "d7ccb1ba09f9ec1e",
+ "content": "38230825e5fe3cb9",
+ "results": [
+  {
+   "metric": "ticks_p50",
+   "bot": "random",
+   "op": "between",
+   "expected": "∈ [1800, 7200]",
+   "actual": 3547,
+   "ok": true
+  },
+  {
+   "metric": "ticks_stopped_rate",
+   "bot": "random",
+   "op": "above",
+   "expected": "> 0.9",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "ticks_p50",
+   "bot": "dodge",
+   "op": "above",
+   "expected": "> 6000",
+   "actual": 9265.5,
+   "ok": true
+  },
+  {
+   "metric": "gameOver_rate",
+   "bot": "dodge",
+   "op": "above",
+   "expected": "> 0.9",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "kills_mean",
+   "bot": "dodge",
+   "op": "above",
+   "expected": "> 30",
+   "actual": 42.75,
+   "ok": true
+  },
+  {
+   "metric": "score_mean",
+   "bot": "camper",
+   "op": "above",
+   "expected": "> 300",
+   "actual": 541,
+   "ok": true
+  },
+  {
+   "metric": "powerups_mean",
+   "bot": "camper",
+   "op": "below",
+   "expected": "< 3",
+   "actual": 0.25,
+   "ok": true
+  },
+  {
+   "metric": "hits_mean",
+   "bot": "random",
+   "op": "below",
+   "expected": "< 4",
+   "actual": 3.1,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "random": [
+   "aaebb7fc0ed8e0bd",
+   "e28e2e448aceac61"
+  ],
+  "dodge": [
+   "7b55c15c0b210872",
+   "16eefea12cf4e553"
+  ],
+  "camper": [
+   "d3347821a4ba3fe7",
+   "e7a75e071453ac4b"
+  ]
+ }
+}

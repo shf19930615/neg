@@ -1,0 +1,170 @@
+{
+ "demo": "lights-out",
+ "report": "lights-out-20261207-094926.simulate.json",
+ "maxTicks": 4000,
+ "runsPerBot": 6,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "bf816a15ee2db571",
+ "content": "020e8ee0d24a918c",
+ "results": [
+  {
+   "metric": "allClear_rate",
+   "bot": "solver",
+   "op": "above",
+   "expected": "> 0.9",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "levelsSolved_mean",
+   "bot": "solver",
+   "op": "between",
+   "expected": "∈ [12, 12]",
+   "actual": 12,
+   "ok": true
+  },
+  {
+   "metric": "starsTotal_mean",
+   "bot": "solver",
+   "op": "between",
+   "expected": "∈ [36, 36]",
+   "actual": 36,
+   "ok": true
+  },
+  {
+   "metric": "moves_mean",
+   "bot": "solver",
+   "op": "between",
+   "expected": "∈ [10, 10]",
+   "actual": 10,
+   "ok": true
+  },
+  {
+   "metric": "undos_mean",
+   "bot": "solver",
+   "op": "below",
+   "expected": "< 0.5",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "ticks_p50",
+   "bot": "solver",
+   "op": "between",
+   "expected": "∈ [1500, 2500]",
+   "actual": 1841,
+   "ok": true
+  },
+  {
+   "metric": "ticks_stopped_rate",
+   "bot": "solver",
+   "op": "above",
+   "expected": "> 0.9",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "saveWrites_mean",
+   "bot": "solver",
+   "op": "between",
+   "expected": "∈ [12, 12]",
+   "actual": 12,
+   "ok": true
+  },
+  {
+   "metric": "allClear_rate",
+   "bot": "clicker",
+   "op": "below",
+   "expected": "< 0.1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "levelsSolved_mean",
+   "bot": "clicker",
+   "op": "below",
+   "expected": "< 3",
+   "actual": 0.6666666666666666,
+   "ok": true
+  },
+  {
+   "metric": "undos_mean",
+   "bot": "clicker",
+   "op": "below",
+   "expected": "< 0.5",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "litCount_p50",
+   "bot": "clicker",
+   "op": "above",
+   "expected": "> 2",
+   "actual": 5,
+   "ok": true
+  },
+  {
+   "metric": "undos_mean",
+   "bot": "fumbler",
+   "op": "above",
+   "expected": "> 100",
+   "actual": 131.5,
+   "ok": true
+  },
+  {
+   "metric": "resets_mean",
+   "bot": "fumbler",
+   "op": "between",
+   "expected": "∈ [70, 78]",
+   "actual": 74,
+   "ok": true
+  },
+  {
+   "metric": "moves_max",
+   "bot": "fumbler",
+   "op": "below",
+   "expected": "< 5",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "levelsLoaded_mean",
+   "bot": "fumbler",
+   "op": "between",
+   "expected": "∈ [70, 80]",
+   "actual": 75,
+   "ok": true
+  },
+  {
+   "metric": "levelsSolved_mean",
+   "bot": "fumbler",
+   "op": "between",
+   "expected": "∈ [3, 20]",
+   "actual": 9.833333333333334,
+   "ok": true
+  },
+  {
+   "metric": "allClear_rate",
+   "bot": "fumbler",
+   "op": "below",
+   "expected": "< 0.1",
+   "actual": 0,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "solver": [
+   "68e7e634f90318fd",
+   "9affa238dc2df9d7"
+  ],
+  "clicker": [
+   "ccde17d79b83271e",
+   "ea728c0de61f829a"
+  ],
+  "fumbler": [
+   "34f19ef6bdf5b4c7",
+   "9b79c9c7e5771298"
+  ]
+ }
+}

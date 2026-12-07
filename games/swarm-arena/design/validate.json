@@ -1,0 +1,197 @@
+{
+ "demo": "swarm-arena",
+ "report": "swarm-arena-20261207-094936.simulate.json",
+ "maxTicks": 18000,
+ "runsPerBot": 12,
+ "pass": true,
+ "unfalsifiable": [],
+ "constraints": "71a8b798039f9784",
+ "content": "0d25cf743f477d38",
+ "results": [
+  {
+   "metric": "ticks_p50",
+   "bot": "random",
+   "op": "between",
+   "expected": "∈ [1800, 3300]",
+   "actual": 2948.5,
+   "ok": true
+  },
+  {
+   "metric": "ticks_stopped_rate",
+   "bot": "random",
+   "op": "above",
+   "expected": "> 0.9",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "gameOver_rate",
+   "bot": "random",
+   "op": "above",
+   "expected": "> 0.9",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "wave_mean",
+   "bot": "random",
+   "op": "below",
+   "expected": "< 7",
+   "actual": 5.333333333333333,
+   "ok": true
+  },
+  {
+   "metric": "ticks_p50",
+   "bot": "dodge",
+   "op": "above",
+   "expected": "> 3300",
+   "actual": 3989,
+   "ok": true
+  },
+  {
+   "metric": "ticks_p50",
+   "bot": "dodge",
+   "op": "below",
+   "expected": "< 4000",
+   "actual": 3989,
+   "ok": true
+  },
+  {
+   "metric": "score_mean",
+   "bot": "dodge",
+   "op": "above",
+   "expected": "> 6500",
+   "actual": 9949.166666666666,
+   "ok": true
+  },
+  {
+   "metric": "maxCombo_mean",
+   "bot": "dodge",
+   "op": "above",
+   "expected": "> 60",
+   "actual": 126.16666666666667,
+   "ok": true
+  },
+  {
+   "metric": "gameOver_rate",
+   "bot": "dodge",
+   "op": "above",
+   "expected": "> 0.9",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "ticks_p50",
+   "bot": "kiter",
+   "op": "above",
+   "expected": "> 4000",
+   "actual": 4953.5,
+   "ok": true
+  },
+  {
+   "metric": "wave_mean",
+   "bot": "kiter",
+   "op": "above",
+   "expected": "> 7",
+   "actual": 8.75,
+   "ok": true
+  },
+  {
+   "metric": "score_mean",
+   "bot": "kiter",
+   "op": "above",
+   "expected": "> 8000",
+   "actual": 12683.333333333334,
+   "ok": true
+  },
+  {
+   "metric": "pickups_mean",
+   "bot": "kiter",
+   "op": "above",
+   "expected": "> 0.5",
+   "actual": 1.0833333333333333,
+   "ok": true
+  },
+  {
+   "metric": "gameOver_rate",
+   "bot": "kiter",
+   "op": "above",
+   "expected": "> 0.9",
+   "actual": 1,
+   "ok": true
+  },
+  {
+   "metric": "ticks_p50",
+   "bot": "camper",
+   "op": "between",
+   "expected": "∈ [1800, 3300]",
+   "actual": 2630,
+   "ok": true
+  },
+  {
+   "metric": "ticks_p50",
+   "bot": "camper",
+   "op": "below",
+   "expected": "< 2949",
+   "actual": 2630,
+   "ok": true
+  },
+  {
+   "metric": "score_mean",
+   "bot": "camper",
+   "op": "above",
+   "expected": "> 2500",
+   "actual": 2722.5,
+   "ok": true
+  },
+  {
+   "metric": "pickups_mean",
+   "bot": "camper",
+   "op": "below",
+   "expected": "< 0.1",
+   "actual": 0,
+   "ok": true
+  },
+  {
+   "metric": "maxCombo_mean",
+   "bot": "camper",
+   "op": "below",
+   "expected": "< 60",
+   "actual": 31.25,
+   "ok": true
+  },
+  {
+   "metric": "wave_mean",
+   "bot": "camper",
+   "op": "below",
+   "expected": "< 7",
+   "actual": 4.583333333333333,
+   "ok": true
+  },
+  {
+   "metric": "hits_mean",
+   "op": "below",
+   "expected": "< 4",
+   "actual": 3,
+   "ok": true
+  }
+ ],
+ "runs": {
+  "random": [
+   "adfca5c66a9386d3",
+   "64eb33b4e8e0cb1d"
+  ],
+  "dodge": [
+   "a541e6f79369f3cd",
+   "45a708d7f8289fe6"
+  ],
+  "kiter": [
+   "9612c9386e90f274",
+   "53b9d68f88961c60"
+  ],
+  "camper": [
+   "1642b3977d3a1b23",
+   "c0c0101e54a76a26"
+  ]
+ }
+}

@@ -7,7 +7,7 @@ import {
   replayRecord, runDemoProbes, runHeadless, simulate, validateConstraints, writeApiJson, writeReadmeTables,
   type ListKind, type ValidationResultLike,
 } from '@neg/core-api'
-import { latestReport, readReport, reportsDir, writeJson, writeSimulateReport, writeValidationReport } from './reports'
+import { latestReport, readReport, reportsDir, writeJson, writeSimulateReport, writeValidationGate, writeValidationReport } from './reports'
 import { baselinePath, diffPath, diffPng, shotName } from './visual-diff'
 import { registerAssetsCommand } from './assets-command'
 import { formatStress, runStress, stressTargets } from './stress'
@@ -223,7 +223,8 @@ async function main(): Promise<void> {
     .description('Check the latest simulate report against design constraints (exit 1 on fail); --all = every demo with bots')
     .option('--report <file>', 'simulate json (default: latest for this demo/scene)')
     .option('--all', 'validate every demo under demos/ against its latest report')
-    .action(async (local: { report?: string; all?: boolean }) => {
+    .option('--write-gate', 'also write the verdict to <project>/design/validate.json (committable: tests assert pass + fingerprints + run hashes against it)')
+    .action(async (local: { report?: string; all?: boolean; writeGate?: boolean }) => {
       const o = opts()
       if (local.all) {
         const results = []
@@ -239,9 +240,11 @@ async function main(): Promise<void> {
           }
           const v = validateConstraints(p.constraints ?? { name: d.id, rules: [] }, readReport(file))
           writeValidationReport(o.root, v, d.id)
+          // 不通过 / 不可证伪的裁决不落成闸门文件：提交一份"失败"的裁决没有意义，先调数值
+          const gate = local.writeGate && v.pass && v.unfalsifiable.length === 0 ? writeValidationGate(p, v, readReport(file), file) : undefined
           ok &&= v.pass && v.unfalsifiable.length === 0
-          results.push({ demo: d.id, pass: v.pass, unfalsifiable: v.unfalsifiable, failed: v.results.filter((r) => !r.ok).map((r) => `${r.metric}${r.bot ? `[${r.bot}]` : ''} ${r.expected} actual ${r.actual}`) })
-          if (o.pretty) console.log(`${v.pass && v.unfalsifiable.length === 0 ? '✓' : '✗'} ${d.id}: ${v.results.length} 条规则${v.results.some((r) => !r.ok) ? '，失败 ' + v.results.filter((r) => !r.ok).length : ''}${v.unfalsifiable.length ? '，不可证伪 ' + v.unfalsifiable.length : ''}`)
+          results.push({ demo: d.id, pass: v.pass, unfalsifiable: v.unfalsifiable, failed: v.results.filter((r) => !r.ok).map((r) => `${r.metric}${r.bot ? `[${r.bot}]` : ''} ${r.expected} actual ${r.actual}`), ...(gate ? { gate } : {}) })
+          if (o.pretty) console.log(`${v.pass && v.unfalsifiable.length === 0 ? '✓' : '✗'} ${d.id}: ${v.results.length} 条规则${v.results.some((r) => !r.ok) ? '，失败 ' + v.results.filter((r) => !r.ok).length : ''}${v.unfalsifiable.length ? '，不可证伪 ' + v.unfalsifiable.length : ''}${gate ? '，裁决已写入 design/validate.json' : ''}`)
         }
         emit({ ok, results })
         if (!ok) process.exitCode = 1
@@ -253,7 +256,8 @@ async function main(): Promise<void> {
       if (!file) throw new Error(`no simulate report for "${prefix}" under ${reportsDir(o.root)} — run \`neg simulate\` first`)
       const result = validateConstraints(p.constraints ?? { name: prefix, rules: [] }, readReport(file))
       const md = writeValidationReport(o.root, result, prefix)
-      emit({ ...result, report: file, markdown: md })
+      const gate = local.writeGate && result.pass && result.unfalsifiable.length === 0 ? writeValidationGate(p, result, readReport(file), file) : undefined
+      emit({ ...result, report: file, markdown: md, ...(gate ? { gate } : {}) })
       if (!result.pass) process.exitCode = 1
     })
 

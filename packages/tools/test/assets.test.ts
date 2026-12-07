@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PNG } from 'pngjs'
 import { describe, expect, it } from 'vitest'
+import { gate } from './_gates'
 import { checkAssets, generateAssets, importAsset, loadProject, writeAssetBrief, type Project } from '@neg/core-api'
 import { createPixels, decodePng, encodePng, encodeWav, hashPixels, pixelsEqual, setPixel, type PixelBuffer } from '@neg/engine'
 
@@ -66,7 +67,7 @@ function logoSource(): PixelBuffer {
   return buf
 }
 
-describe.skipIf(!hasDist)('neg assets', () => {
+describe.skipIf(gate(hasDist, 'dist（先 corepack pnpm build）'))('neg assets', () => {
   it('gen：写出 7 个资产 + manifest + 7 张目检图；确定性（两次字节一致）；check 读回全一致', async () => {
     const p = await loadProject(DEMO)
     const out = mkdtempSync(join(tmpdir(), 'neg-assets-'))
