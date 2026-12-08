@@ -138,4 +138,24 @@ describe.skipIf(gate(hasDist, 'dist（先 corepack pnpm build）'))('neg font', 
     const bad = await cli(['font', 'bake', '--project', dir, '--font', 'monospace', '--size', '8', '--chars', 'A', '--threshold', '256', '--as', 'nope8'])
     expect([bad.code, bad.json['ok'], bad.json['empty']]).toEqual([1, false, ['A']])
   }, 120_000)
+
+  it.skipIf(gate(hasChromium, 'Playwright Chromium'))('bake 自动适配：全部字符的墨水包围盒居中进格子（带_descender / 重音的字也不裁顶）', async () => {
+    const dir = tempProject()
+    const r = await cli(['font', 'bake', '--project', dir, '--font', 'monospace', '--size', '16', '--chars', 'Ágjp', '--as', 'fit16'])
+    expect(r.code).toBe(0)
+    const f = fontsYaml(dir).fonts['fit16'] as { w: number; h: number; rows: Record<string, string[]> }
+    const ink = (rows: string[], py: number): boolean => rows[py]!.includes('#')
+    // 并集的上下边距：居中（相差 ≤ 1）；包围盒比格子高时两边都贴边（对称裁，而不是只裁天顶）
+    let top = -1
+    let bottom = -1
+    for (let py = 0; py < f.h; py++) {
+      if (!Object.values(f.rows).some((rows) => ink(rows, py))) continue
+      if (top < 0) top = py
+      bottom = py
+    }
+    const head = top
+    const tail = f.h - 1 - bottom
+    expect(Math.abs(head - tail), `上边距 ${head} / 下边距 ${tail}`).toBeLessThanOrEqual(1)
+    expect(top, '有墨水').toBeGreaterThanOrEqual(0)
+  }, 120_000)
 })

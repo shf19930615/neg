@@ -43,7 +43,11 @@ function writeFontFile(file: string, ff: FontFile): void {
   writeFileSync(file, '# 位图字体（neg font bake / import 生成；运行时不依赖系统字体）。schema 在 content.ts 的 schemas.fonts\n' + YAML.stringify(ff, { lineWidth: 0 }) + '\n')
 }
 
-/** 在无头 Chromium 里把字符栅格化成 size×size 的像素字模（alpha ≥ threshold 点亮） */
+/**
+ * 在无头 Chromium 里把字符栅格化成 size×size 的像素字模（alpha ≥ threshold 点亮）。
+ * 没给 --x / --y 时自动适配：先在大画布上量全部字符的墨水包围盒（alphabetic 基线），再把它居中到格子里。
+ * （曾直接用 textBaseline='top' 画在 (0,0)：CJK 字形的顶部在 'top' 线之上 2~4 px，Microsoft YaHei 40 px 烘出来的每个字天顶都被裁掉。）
+ */
 export async function bakeGlyphs(opts: { font: string; chars: string; size: number; threshold?: number; x?: number; y?: number }): Promise<Record<string, string[]>> {
   const browser = await launchChromium()
   try {
@@ -55,14 +59,52 @@ export async function bakeGlyphs(opts: { font: string; chars: string; size: numb
         canvas.height = size
         const ctx = canvas.getContext('2d', { willReadFrequently: true })
         if (!ctx) throw new Error('no 2d context')
+        let baseline: CanvasTextBaseline = 'top'
+        let ox = x ?? 0
+        let oy = y ?? 0
+        if (x === undefined && y === undefined) {
+          // 自适应：全部字符画在 3 倍大的画布上（笔位置 (size, 2·size)），取墨水并集的包围盒，居中到格子
+          const big = size * 3
+          const m = document.createElement('canvas')
+          m.width = big
+          m.height = big
+          const mctx = m.getContext('2d', { willReadFrequently: true })
+          if (mctx) {
+            mctx.font = font
+            mctx.textBaseline = 'alphabetic'
+            mctx.fillStyle = '#000'
+            for (const ch of chars) if (ch !== '\n' && ch !== ' ') mctx.fillText(ch, size, size * 2)
+            const md = mctx.getImageData(0, 0, big, big).data
+            let top = -1
+            let bottom = -1
+            let left = -1
+            let right = -1
+            for (let r = 0; r < big; r++) {
+              for (let c = 0; c < big; c++) {
+                if (md[(r * big + c) * 4 + 3]! < threshold) continue
+                if (top < 0) top = r
+                bottom = r
+                if (left < 0 || c < left) left = c
+                if (c > right) right = c
+              }
+            }
+            if (top >= 0) {
+              const w = right - left + 1
+              const h = bottom - top + 1
+              baseline = 'alphabetic'
+              ox = Math.round((size - w) / 2) - (left - size)
+              oy = Math.round((size - h) / 2) - (top - size * 2)
+            }
+          }
+        }
         const out: Record<string, string[]> = {}
         for (const ch of chars) {
           if (ch === '\n' || ch === ' ') continue
           ctx.clearRect(0, 0, size, size)
           ctx.font = font
-          ctx.textBaseline = 'top'
+          ctx.textBaseline = baseline
           ctx.fillStyle = '#000'
-          ctx.fillText(ch, x, y)
+          ctx.fillText(ch, ox, oy)
           const d = ctx.getImageData(0, 0, size, size).data
           const rows: string[] = []
           for (let py = 0; py < size; py++) {
@@ -74,7 +116,7 @@ export async function bakeGlyphs(opts: { font: string; chars: string; size: numb
         }
         return out
       },
-      { font: opts.font, chars: opts.chars, size: opts.size, threshold: opts.threshold ?? 128, x: opts.x ?? 0, y: opts.y ?? 0 },
+      { font: opts.font, chars: opts.chars, size: opts.size, threshold: opts.threshold ?? 128, x: opts.x, y: opts.y },
     )
   } finally {
     await browser.close()
@@ -96,7 +138,7 @@ export function registerFontCommand(program: Command, deps: FontCommandDeps): vo
     .option('--chars <text>', 'bake: characters to bake (anything not in here draws as the missing-glyph box)')
     .option('--chars-file <file>', 'bake: read the characters from a UTF-8 text file')
     .option('--threshold <alpha>', 'bake: alpha ≥ this counts as lit (0–255)', int)
-    .option('--x <px>', 'bake: draw offset inside the cell (x)', int)
+    .option('--x <px>', 'bake: draw offset inside the cell (x); 给了 --x/--y 就关掉自动适配（textBaseline=top 画在 (x, y)）', int)
     .option('--y <px>', 'bake: draw offset inside the cell (y)', int)
     .option('--page <png>', 'import: page image (default: the .fnt page file next to it)')
     .option('--license <text>', 'import: license of the font / page image (required)')
