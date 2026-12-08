@@ -112,12 +112,13 @@ const DIGITS: Record<string, number[]> = {
 }
 
 /**
- * 联系表拼版：棋盘衬底（透明可视）+ 最近邻放大 + 分隔线 + 序号；输出 ≤ 1100px（看不清就减 scale / 列数）。
+ * 联系表拼版：棋盘衬底（透明可视）+ 最近邻放大 + 分隔线 + 序号；输出 ≤ 1100px：放不下先自动降放大倍数，
+ * 倍数降到 1 还放不下（大背景 / 整张 UI 卡）就按比例最近邻缩小 —— 不再抛错（cube-hop 的 1000×1600 面板曾让整份 forge 失败）。
  * 给 AI 的"眼睛"用：Read 这张图检查形态走形 / 帧序连贯 / 脏边 / 风格一致。
  */
 export function contactSheet(bufs: ReadonlyArray<PixelBuffer>, opts: { scale?: number; cols?: number; labels?: boolean } = {}): PixelBuffer {
   if (bufs.length === 0) throw new Error('contactSheet: no images')
-  const scale = Math.max(1, Math.round(opts.scale ?? 4))
+  let scale = Math.max(1, Math.round(opts.scale ?? 4))
   const cols = Math.max(1, Math.min(bufs.length, opts.cols ?? 5))
   const labels = opts.labels ?? true
   let maxW = 0
@@ -129,12 +130,19 @@ export function contactSheet(bufs: ReadonlyArray<PixelBuffer>, opts: { scale?: n
   const labelH = labels ? 10 : 0
   const pad = 2
   const line = 1
-  const cellW = maxW * scale + line
-  const cellH = maxH * scale + labelH + line
   const rows = Math.ceil(bufs.length / cols)
+  const fits = (k: number): boolean => cols * (Math.floor(maxW * k) + line) + pad * 2 - line <= 1100 && rows * (Math.floor(maxH * k) + labelH + line) + pad * 2 - line <= 1100
+  while (scale > 1 && !fits(scale)) scale--
+  // 倍数 1 还放不下：按比例缩小（最近邻），保证输出 ≤ 1100
+  // 每格能占的宽 / 高（含分隔线 / 序号带），再反推缩放系数
+  const colBudget = Math.floor((1100 - pad * 2 + line) / cols)
+  const rowBudget = Math.floor((1100 - pad * 2 + line) / rows)
+  const down = fits(scale) ? 1 : Math.min((colBudget - line + 0.999) / (maxW * scale), (rowBudget - labelH - line + 0.999) / (maxH * scale))
+  const k = scale * down
+  const cellW = Math.floor(maxW * k) + line
+  const cellH = Math.floor(maxH * k) + labelH + line
   const W = cols * cellW + pad * 2 - line
   const H = rows * cellH + pad * 2 - line
-  if (W > 1100 || H > 1100) throw new Error(`contactSheet: 输出 ${W}x${H} 超 1100px，减少 scale / 列数或拆分`)
   const out = createPixels(W, H)
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
@@ -145,10 +153,10 @@ export function contactSheet(bufs: ReadonlyArray<PixelBuffer>, opts: { scale?: n
   bufs.forEach((img, idx) => {
     const ox = pad + (idx % cols) * cellW
     const oy = pad + ((idx / cols) | 0) * cellH
-    for (let y = 0; y < img.h * scale; y++) {
-      for (let x = 0; x < img.w * scale; x++) {
-        const sx = (x / scale) | 0
-        const sy = (y / scale) | 0
+    for (let y = 0; y < Math.floor(img.h * k); y++) {
+      for (let x = 0; x < Math.floor(img.w * k); x++) {
+        const sx = Math.min(img.w - 1, (x / k) | 0)
+        const sy = Math.min(img.h - 1, (y / k) | 0)
         const o = (sy * img.w + sx) * 4
         if (img.data[o + 3]! >= 128) setPixel(out, ox + x, oy + y, ((img.data[o]! << 16) | (img.data[o + 1]! << 8) | img.data[o + 2]!) >>> 0)
       }
@@ -157,7 +165,7 @@ export function contactSheet(bufs: ReadonlyArray<PixelBuffer>, opts: { scale?: n
     if (labels) {
       // 序号画在图像下方的专属带里（不压在像素上：16×16 的精灵放大后也就 128px，压在左上角会盖住大半个精灵）
       const s = String(idx)
-      const ly = oy + maxH * scale + 1
+      const ly = oy + Math.floor(maxH * k) + 1
       for (let ci = 0; ci < s.length; ci++) {
         const glyph = DIGITS[s[ci]!]
         if (!glyph) continue

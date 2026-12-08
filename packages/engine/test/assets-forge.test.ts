@@ -196,7 +196,7 @@ describe('image probe / budget / contact sheet / sheet diff', () => {
     expect(checkImageBudget(probeImage({ w: 4, h: 4, data: new Uint8ClampedArray(64) }))).toEqual([expect.stringContaining('alphaRatio 1.000 > 0.9')])
   })
 
-  it('contactSheet：尺寸公式、棋盘底、放大像素、序号、超 1100 抛错', () => {
+  it('contactSheet：尺寸公式、棋盘底、放大像素、序号；放不下自动降倍数 / 按比例缩小', () => {
     const frames = [opaque(4, 4, 0xff0000), opaque(4, 4, 0x00ff00), opaque(4, 4, 0x0000ff), opaque(4, 4, 0xffffff)]
     const sheet = contactSheet(frames, { scale: 3, cols: 2 })
     // cell = 4×3 + 1 = 13 宽；高 12 + 10（序号）+ 1 = 23 → W = 2×13 + 4 − 1 = 29，H = 2×23 + 4 − 1 = 49
@@ -208,7 +208,11 @@ describe('image probe / budget / contact sheet / sheet diff', () => {
     expect(px(sheet, 2 + 2, 2 + 12 + 1)).toBe(0x141414) // 序号 "0" 画在图像下方的带里
     expect(px(sheet, 2 + 1, 2 + 12 + 1)).toBe(0xc8c8c8) // 带的其余部分是棋盘底
     expect(contactSheet(frames, { scale: 3, cols: 2, labels: false }).h).toBe(29)
-    expect(() => contactSheet([opaque(300, 10, 0)], { scale: 4 })).toThrow(/超 1100px/)
+    // 300 宽 × 4 = 1200 放不下 → 自动降到 3 倍（904）；1000×1600 的大图倍数 1 也放不下 → 按比例缩小到 ≤ 1100，不抛错
+    expect(contactSheet([opaque(300, 10, 0)], { scale: 4 }).w).toBe(904)
+    const big = contactSheet([opaque(1000, 1600, 0xff00ff)], { scale: 1 })
+    expect(big.w <= 1100 && big.h <= 1100, `${big.w}x${big.h}`).toBe(true)
+    expect(px(big, 2 + 300, 2 + 300)).toBe(0xff00ff)
     expect(() => contactSheet([], {})).toThrow(/no images/)
   })
 
