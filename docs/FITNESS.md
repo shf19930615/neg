@@ -53,9 +53,9 @@ demo 侧的压力负载（每帧成本 p50 / p95，含软件光栅化）：06-co
 | | cube-hop |
 |---|---|
 | 类型 | 关卡制休闲：方块贴着实心面恒速走，点一下跳到对面的面，走到终点门通关；金币 / 尖刺 / 巡逻怪；镜头自由跟随（关卡可比屏幕高） |
-| 规模 | 2.66 k 行逻辑层 TS + 0.5 k 行测试 / 壳 · 508 行数据（tuning / forge / entities yaml + 10 关 JSON）· 17 张图 + 7 段音频（全部 forge）· 中文字模 187 个 |
-| probe / 约束 | 18 / 19（含 `route_clears_every_level`：同一世界连续跑 10 关，写死每关实测 tick） |
-| 首次可玩 | 2 h 10 min 墙钟（脚手架 → Phase 1 提交）；10 关 + 全部门禁绿 3 h 45 min |
+| 规模 | 2.66 k 行逻辑层 TS + 0.5 k 行测试 / 壳 · 508 行数据（tuning / forge / entities yaml + 12 关 JSON）· 17 张图 + 7 段音频（全部 forge）· 中文字模 187 个 |
+| probe / 约束 | 18 / 19（含 `route_clears_every_level`：同一世界连续跑 12 关，写死每关实测 tick） |
+| 首次可玩 | 2 h 10 min 墙钟（脚手架 → Phase 1 提交）；10 关 + 全部门禁绿 3 h 45 min；之后按用户反馈补了两关封闭房间（12 关） |
 | 引擎改动 | **0** |
 | 摩擦条目 | 14（[cube-hop/FRICTION.md](../../cube-hop/FRICTION.md)）：bug 3、缺能力 1、别扭 5、文档 3、脚手架 2 |
 | 门禁 | probe 18/18 · validate 19/19（unfalsifiable []）· screenshot / visual-diff 0 · ship 首屏 767 KB、冒烟哈希 = 无头哈希 · stress work p50 2.2 / p95 6.4 ms（×8：39 可见，1 批次，soak 内存 +3.8%） |
