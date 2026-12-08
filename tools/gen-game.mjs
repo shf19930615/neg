@@ -541,7 +541,8 @@ const pkg = {
     screenshot: 'neg --project . screenshot',
     stress: 'neg --project . stress',
     ship: 'neg --project . ship',
-    check: 'pnpm typecheck && pnpm lint && pnpm test && pnpm probe && pnpm validate && pnpm screenshot && pnpm ship',
+    // 链式脚本用 corepack pnpm run（与本仓库一致：pnpm 不一定在 PATH 上）；validate 放在 test 之前 —— test/gate.test.ts 对账 design/validate.json，首次 check 时它要由 validate --write-gate 先写出来（cube-hop FRICTION #1 / #2）
+    check: 'corepack pnpm run typecheck && corepack pnpm run lint && corepack pnpm run validate && corepack pnpm run test && corepack pnpm run probe && corepack pnpm run screenshot && corepack pnpm run ship',
   },
   dependencies: {
     '@neg/content': link('content'),
@@ -749,7 +750,7 @@ write('README.md', `
 - \`pnpm probe\` / \`pnpm simulate\` / \`pnpm validate\`：无头探针 / 平衡模拟 / 约束闸门
 - \`pnpm neg assets gen --project .\`：data/forge.yaml + forge.ts → assets/（换人做资源：\`pnpm neg assets import\`）
 - \`pnpm screenshot\` · \`pnpm stress\` · \`pnpm ship\`：截图健康 / 帧成本 / 生产构建 + 冒烟（产物在 dist/，报告在 reports/）
-- \`pnpm check\`：typecheck + lint + test + probe + validate + screenshot + ship 一条龙
+- \`pnpm check\`：typecheck + lint + validate + test + probe + screenshot + ship 一条龙（validate 在 test 前：闸门对账测试要 design/validate.json）
 - 任何 neg 命令：\`pnpm neg <command>\`（= \`neg --project . <command>\`；\`--project\` 让 CLI 用本目录的 vite.config.ts 与 reports/）
 
 纪律随脚手架带出来了：逻辑层（demo.ts / bots.ts / probes.ts / view.ts / content.ts / forge.ts、design/）是 L0 ——
@@ -762,5 +763,5 @@ console.log(`✓ ${dir}  (${title})
   pnpm install          # 引擎包用 link: 指回 ${fwd(ENGINE)}（先在那里 pnpm build）
   pnpm validate         # simulate + validate --write-gate（写 design/validate.json，提交它）
   pnpm dev              # http://127.0.0.1:5173/
-  pnpm check            # typecheck + lint + test + probe + validate + screenshot + ship
+  pnpm check            # typecheck + lint + validate + test + probe + screenshot + ship
 `)

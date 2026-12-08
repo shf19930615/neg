@@ -46,6 +46,26 @@
 
 demo 侧的压力负载（每帧成本 p50 / p95，含软件光栅化）：06-collision ×20（200 个球）1.3 / 2.2 ms · 12-particles ×10（30 个发射器）3.0 / 4.2 ms · 13-render ×8（≈ 950 个精灵）2.0 / 2.8 ms（机器被占用时 5.0 / 7.7 · 5.8 / 6.9 · 5.3 / 6.3），全部 1 个批次。
 
+### 第二轮 T3：仓库外的第一个正式游戏 cube-hop《跳跳方块》（2026-12-08）
+
+`neg init D:\MrSong\game-ai\cube-hop "跳跳方块"` 生成的**独立项目**（引擎包 `link:` 指回本仓库），不是 `games/` 下的 demo：竖屏 9:16 单指休闲、10 关、三颗星各自独立判定、标题 / 选关 / 结算 / 设置四屏 + localStorage 存档、后续目标是微信小游戏。这是 T8（仓库外可用）第一次被一个完整游戏走通。
+
+| | cube-hop |
+|---|---|
+| 类型 | 关卡制休闲：方块贴着实心面恒速走，点一下跳到对面的面，走到终点门通关；金币 / 尖刺 / 巡逻怪；镜头自由跟随（关卡可比屏幕高） |
+| 规模 | 2.66 k 行逻辑层 TS + 0.5 k 行测试 / 壳 · 508 行数据（tuning / forge / entities yaml + 10 关 JSON）· 17 张图 + 7 段音频（全部 forge）· 中文字模 187 个 |
+| probe / 约束 | 18 / 19（含 `route_clears_every_level`：同一世界连续跑 10 关，写死每关实测 tick） |
+| 首次可玩 | 2 h 10 min 墙钟（脚手架 → Phase 1 提交）；10 关 + 全部门禁绿 3 h 45 min |
+| 引擎改动 | **0** |
+| 摩擦条目 | 14（[cube-hop/FRICTION.md](../../cube-hop/FRICTION.md)）：bug 3、缺能力 1、别扭 5、文档 3、脚手架 2 |
+| 门禁 | probe 18/18 · validate 19/19（unfalsifiable []）· screenshot / visual-diff 0 · ship 首屏 767 KB、冒烟哈希 = 无头哈希 · stress work p50 2.2 / p95 6.4 ms（×8：39 可见，1 批次，soak 内存 +3.8%） |
+| 直播试玩 | 真实 Chromium 触控 2 条（标题 → 选关 → 进关 → 跳 → 吃满 → 结算 → 下一关 → 刷新后设置 / 进度仍在）；**没有真人** |
+
+- **第一轮"已修"的能力在这一轮兑现**：`Visual.tint / alpha`、`bitmapText` + `neg font bake` 中文、`Emitter.config`、`ShellOptions.onFrame`、`demo.simulate.metrics`、`buttonRect` 类布局需求 —— FRICTION 里一条都没有再出现对应条目；首次可玩从"≈ 45 轮"变成 2 小时。
+- **做游戏发现的真 bug（不是单测 / probe 发现的）**：`despawn()` 延迟到 tick 末而 `query()` 不过滤排队中的实体 —— 在系统里换关后同一拍的后续系统看到新旧两套实体（旧怪撞死出生点的主角、下标越界抛异常、白捡金币）。游戏侧按 `alive()` 过滤 + probe 守着；引擎侧待办：`query` 默认跳过 `!alive`。
+- **1080×1920 的压力门禁要带理由放宽**：软件光栅化是填充率瓶颈（本机 25–30 ms/Mpx），clear + 全屏背景就 ≈ 2× 空画布基线；work p50 只有 2.2 ms。建议环境基线改成"clear + 一张不透明全屏底图"。
+- 其余建议：`Visual.scaleX / scaleY`（拉伸 / 压扁现在用 7 个 sprite 规格离散近似）、screen 层永远在世界之上要写进文档、`neg font bake` 不要剥掉空格、脚手架 `check` 脚本（**已修**：`corepack pnpm run` + validate 在 test 前）。
+
 ## 3. 摩擦 → 修复
 
 来源：三个 `games/*/FRICTION.md`（L = lights-out，S = swarm-arena，C = climb-peak）。"命中"= 多少个游戏独立撞到。
@@ -133,6 +153,6 @@ demo 侧的压力负载（每帧成本 p50 / p95，含软件光栅化）：06-co
 ## 5. 下一步（按性价比）
 
 1. **T7**：找人在真机上按 `neg ship` 的真机清单测一轮，并试玩 climb-peak 10 分钟 —— 这是现在唯一没有证据的一层
-2. 拿这三个"已修"的能力再做一轮游戏（第二轮 T3）：验证悬停瞄准、TileLayer 贴图、`tint / alpha`、`bitmapText`、`Emitter.config` 在新会话里真的让"别扭"变少（FRICTION 条数与首次可玩轮次应下降）
+2. ✓ 第二轮 T3（部分）：仓库外的 cube-hop 验证了 `tint / alpha`、`bitmapText`、`Emitter.config`、`onFrame`、`metrics` 白名单在新会话里确实让"别扭"变少（14 条 vs 第一轮 14–19 条，但首次可玩 2 h；见 §2b）；悬停瞄准与 TileLayer 贴图还没被第二轮游戏用到。新暴露的待办：`query` 跳过排队中的 despawn、`Visual.scaleX / scaleY`、压力基线按"clear + 全屏底图"
 3. ✓ T11：中文字模（`neg font bake` / `import` → data/fonts.yaml）与跨存档的 tween（`sampleTween` 轨道）
 4. 之后才轮到微信适配（`Platform.target` 已预留，但渲染层依赖 canvas / WebGL）
