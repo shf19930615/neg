@@ -617,10 +617,10 @@ declare module '*.yaml' {
 `)
 
 write('vite.config.ts', `
-import { realpathSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { negContent, type NegContentOptions } from '@neg/content/vite'
 import type { SchemaMap } from '@neg/content'
 
@@ -635,6 +635,37 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 const require = createRequire(import.meta.url)
 const engineRoot = realpathSync(require.resolve('@neg/engine')).replace(/\\\\/g, '/').split('/packages/engine/')[0]!
 
+/**
+ * content.ts 改了（给 tuning 加字段）→ 重新加载 schema、作废数据模块的缓存、整页刷新。
+ * vite 只在启动时求一次配置：不这么做的话 dev server 还拿启动时的旧 zod schema 校验 data/*.yaml，新字段被悄悄剥掉 ——
+ * 页面上是新代码 + 旧数据，进关第一步就读 undefined（cube-hop FRICTION #15）。
+ */
+function schemaHotReload(contentFile: string, schemas: SchemaMap): Plugin {
+  const norm = (p: string): string => p.replace(/\\\\/g, '/')
+  return {
+    name: 'neg-content-schema-reload',
+    apply: 'serve',
+    buildStart() {
+      // content.ts 只在 Node 侧（zod）用，不在浏览器的模块图里：vite 不会盯着它，得显式加进监视列表
+      this.addWatchFile(contentFile)
+    },
+    async handleHotUpdate(ctx) {
+      if (norm(ctx.file) !== norm(contentFile)) return undefined
+      try {
+        // 缓存键用文件的 mtime（不用 Date.now：L0 lint 禁墙钟，哪怕这里是 dev 工具）
+        const next = (await import(pathToFileURL(contentFile).href + '?t=' + statSync(contentFile).mtimeMs)) as { schemas?: SchemaMap }
+        for (const k of Object.keys(schemas)) delete schemas[k]
+        Object.assign(schemas, next.schemas ?? {})
+        for (const m of ctx.server.moduleGraph.idToModuleMap.values()) if (m.id && /\\/data\\/.*\\.(ya?ml|neg-content)$/.test(m.id)) ctx.server.moduleGraph.invalidateModule(m)
+        ctx.server.ws.send({ type: 'full-reload', path: '*' })
+      } catch (err) {
+        ctx.server.config.logger.error('[neg-content-schema-reload] content.ts 重新加载失败：' + (err instanceof Error ? err.message : String(err)))
+      }
+      return []
+    },
+  }
+}
+
 export default defineConfig(async () => {
   const contentFile = fileURLToPath(new URL('./content.ts', import.meta.url))
   const mod = (await import(pathToFileURL(contentFile).href)) as { schemas?: SchemaMap } // Windows 绝对路径必须是 file:// URL
@@ -644,7 +675,7 @@ export default defineConfig(async () => {
     root,
     base: './',
     // 两份 vite 类型（本项目的与 @neg/content 自己解析到的引擎仓库那份）在 TS 看来是两个声明：结构相同，显式转一次
-    plugins: [negContent(contentOptions) as import('vite').Plugin],
+    plugins: [negContent(contentOptions) as import('vite').Plugin, schemaHotReload(contentFile, schemas)],
     server: { host: '127.0.0.1', port: 5173, strictPort: false, fs: { allow: [root, engineRoot] } },
     preview: { port: 4173 },
     build: { outDir: './dist', emptyOutDir: true, target: 'es2022' },
