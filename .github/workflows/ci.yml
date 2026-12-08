@@ -21,7 +21,7 @@ on:
 
 jobs:
   check:
-    name: pnpm check（typecheck + lint + build + 测试 + 分层反证）
+    name: pnpm check（build + typecheck + lint + 测试 + 分层反证）
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

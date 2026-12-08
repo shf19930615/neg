@@ -64,7 +64,7 @@ reports/               reports/baseline/ 提交；shots/ diff/ *.simulate.* 本�
 ```bash
 corepack pnpm install
 corepack pnpm build                 # 按依赖顺序构建（tests / MCP / CLI 都依赖 dist）
-corepack pnpm check                 # typecheck + lint + build + 全部测试 + 分层反证 —— 提交前必须全绿（CI 上加 NEG_STRICT_GATES=1：缺 Playwright / dist 的套件不再静默跳过而是失败）
+corepack pnpm check                 # build + typecheck + lint + 全部测试 + 分层反证（typecheck 读各包 dist 的类型：新 clone 必须先 build）—— 提交前必须全绿（CI 上加 NEG_STRICT_GATES=1：缺 Playwright / dist 的套件不再静默跳过而是失败）
 corepack pnpm neg list demos        # 有哪些 demo
 corepack pnpm neg probe --all       # 每个 demo 的 probes（两次哈希一致）；脚本解析输出用 `corepack pnpm --silent neg …` 或 `node packages/tools/dist/cli.js --root . …`（pnpm 会回显命令行）
 corepack pnpm neg coverage --write  # 100% + 计划合同 + 有 bots 必有 constraints；写 api.json 与 README 表

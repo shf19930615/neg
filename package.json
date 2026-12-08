@@ -15,7 +15,7 @@
     "test:only": "vitest run",
     "verify:layering": "node tools/verify-layering.mjs",
     "verify:mutation": "node tools/mutate.mjs",
-    "check": "corepack pnpm run typecheck && corepack pnpm run lint && corepack pnpm run test && corepack pnpm run verify:layering",
+    "check": "corepack pnpm run build && corepack pnpm run typecheck && corepack pnpm run lint && corepack pnpm run test && corepack pnpm run verify:layering",
     "neg": "node packages/tools/dist/cli.js --root .",
     "mcp": "node packages/tools/dist/mcp.js --root .",
     "probe": "corepack pnpm neg probe --all",
