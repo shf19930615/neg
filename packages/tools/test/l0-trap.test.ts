@@ -37,6 +37,15 @@ describe('L0 运行时陷阱：调用栈里哪一帧算"模拟层源码"', () =>
     expect(simFrameOf('')).toBeNull()
   })
 
+  it('simFrameOf：POSIX 路径（Linux CI）—— 模拟层那一帧能定位，测试文件 / 依赖 / node:internal 那一帧不算（曾只认 Windows 盘符路径：整行当路径，测试文件自己 new Date() 也被判成模拟层）', () => {
+    const posixSim = ['Error', '    at Object.get (file:///home/runner/work/neg/neg/demos/03-input/demo.ts:27:41)', '    at /home/runner/work/neg/neg/demos/03-input/test/probes.test.ts:9:1'].join('\n')
+    expect(simFrameOf(posixSim)).toBe('/home/runner/work/neg/neg/demos/03-input/demo.ts')
+    const posixEngine = ['Error', '    at Date.now (/home/runner/work/neg/neg/packages/engine/src/world/world.ts:416:26)', '    at /home/runner/work/neg/neg/packages/engine/test/world.test.ts:9:1'].join('\n')
+    expect(simFrameOf(posixEngine)).toBe('/home/runner/work/neg/neg/packages/engine/src/world/world.ts')
+    const posixTestOnly = ['Error', '    at Object.<anonymous> (/home/runner/work/neg/neg/demos/_shared/coverage.test.ts:62:19)', '    at /home/runner/work/neg/neg/node_modules/.pnpm/vitest@3/node_modules/vitest/dist/runner.js:1:1', '    at async Promise.all (index 0)', '    at Timeout.<anonymous> (node:internal/timers:514:17)'].join('\n')
+    expect(simFrameOf(posixTestOnly)).toBeNull()
+  })
+
   it('陷阱包装不改变行为：Math.random 仍是 [0,1) 的数、Date.now 是整数、new Date() 仍是 Date 实例且 instanceof Date', () => {
     const r = globalThis.Math.random()
     expect(r).toBeGreaterThanOrEqual(0)

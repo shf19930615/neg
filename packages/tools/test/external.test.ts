@@ -21,9 +21,11 @@ const NODE = process.execPath
 const fwd = (p: string): string => p.replace(/\\/g, '/')
 const hasDeps = existsSync(join(ROOT, 'packages', 'core-api', 'dist', 'index.js')) && !!findChromiumExecutable()
 
-// pnpm 不在 PATH（本机经 corepack）：直接跑 corepack 自带的 pnpm.js，避免 Windows 下的 .cmd 与 shell
-const corepackPnpm = join(dirname(NODE), 'node_modules', 'corepack', 'dist', 'pnpm.js')
-const pnpm = existsSync(corepackPnpm) ? { cmd: NODE, pre: [corepackPnpm] } : { cmd: process.platform === 'win32' ? 'corepack.cmd' : 'corepack', pre: [] }
+// pnpm 不在 PATH（本机经 corepack）：直接跑 corepack 自带的 pnpm.js，避免 Windows 下的 .cmd 与 shell。
+// corepack 的位置有两种：Windows 安装器在 <node>/node_modules/corepack，官方 tarball（Linux CI 的 setup-node）在 <node>/lib/node_modules/corepack；
+// 都没有就用 corepack 命令 —— 必须是 `corepack pnpm …`（曾漏了 pnpm：`corepack install --offline` 是 corepack 自己的子命令，什么都不装就退出 0）
+const corepackPnpm = [join(dirname(NODE), 'node_modules', 'corepack', 'dist', 'pnpm.js'), join(dirname(NODE), 'lib', 'node_modules', 'corepack', 'dist', 'pnpm.js')].find((p) => existsSync(p))
+const pnpm = corepackPnpm ? { cmd: NODE, pre: [corepackPnpm] } : { cmd: process.platform === 'win32' ? 'corepack.cmd' : 'corepack', pre: ['pnpm'] }
 const pnpmRun = (args: string[], cwd: string) => run(pnpm.cmd, [...pnpm.pre, ...args], { cwd, maxBuffer: 16 * 1024 * 1024 })
 const neg = (args: string[], cwd: string) => run(NODE, [CLI, '--project', '.', ...args], { cwd, maxBuffer: 16 * 1024 * 1024 })
 /** 命令必须失败，且输出（tsc / eslint 写 stdout，pnpm 写 stderr）里要有那句话 */

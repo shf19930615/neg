@@ -23,12 +23,16 @@ export function isSimSource(path) {
 }
 
 /** 从一段调用栈里找出第一帧落在模拟层源码上的位置（没有 → null）。栈帧行形如
- *    at fn (D:\a\b\x.ts:10:5) / at fn (file:///D:/a/b/x.ts:10:5) / at file:///D:/a/b/x.ts:10:5 / at async fn (...) */
+ *    at fn (D:\a\b\x.ts:10:5) / at fn (file:///D:/a/b/x.ts:10:5) / at /home/x/a/b/x.ts:10:5 / at async fn (...) */
 export function simFrameOf(stack) {
   for (const line of String(stack).split('\n')) {
     const norm = line.replace(/\\/g, '/')
-    const m = /(?:file:\/\/\/)?[A-Za-z]:\/[^:\s()]+?:\d+:\d+/.exec(norm)
-    const path = m ? m[0].replace(/^file:\/\/\//, '').replace(/:\d+:\d+$/, '') : norm.trim()
+    // Windows 盘符路径，或 POSIX 路径（可带 file://）。曾只认 [A-Za-z]:/ —— Linux CI 上整行被当成路径，
+    // demos/_shared/coverage.test.ts 自己的 new Date() 也被判成模拟层代码（测试文件名后面跟着 :62:19，排除规则对不上）
+    const win = /(?<![A-Za-z])(?:file:\/\/\/)?[A-Za-z]:\/[^:\s()]+?:\d+:\d+/.exec(norm)
+    const hit = win ?? /(?:file:\/\/)?\/[^:\s()]+?:\d+:\d+/.exec(norm)
+    // Windows 的 file URL 是 file:///D:/…（去掉 file:/// 就是盘符路径）；POSIX 的是 file:///home/…（只能去掉 file://，留下 /home/…）
+    const path = hit ? hit[0].replace(win ? /^file:\/\/\// : /^file:\/\//, '').replace(/:\d+:\d+$/, '') : norm.trim()
     if (isSimSource(path)) return path
   }
   return null
