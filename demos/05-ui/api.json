@@ -3,8 +3,8 @@
   "modules": [
     "ui"
   ],
-  "total": 21,
-  "covered": 21,
+  "total": 40,
+  "covered": 40,
   "exports": [
     {
       "module": "ui",
@@ -44,6 +44,15 @@
     },
     {
       "module": "ui",
+      "name": "UI_CHANGE",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
       "name": "UI_DOWN",
       "kind": "value",
       "coveredIn": [
@@ -54,6 +63,15 @@
     {
       "module": "ui",
       "name": "UI_EVENTS_KEY",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UI_MOVE",
       "kind": "value",
       "coveredIn": [
         "05-ui"
@@ -80,6 +98,60 @@
     },
     {
       "module": "ui",
+      "name": "UiAlign",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiBox",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiBoxLayout",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiButton",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiButtonData",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiChangeEvent",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
       "name": "UiEvent",
       "kind": "type",
       "coveredIn": [
@@ -98,6 +170,15 @@
     },
     {
       "module": "ui",
+      "name": "UiJustify",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
       "name": "UiRect",
       "kind": "value",
       "coveredIn": [
@@ -108,6 +189,24 @@
     {
       "module": "ui",
       "name": "UiRectData",
+      "kind": "type",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiScroll",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "UiScrollData",
       "kind": "type",
       "coveredIn": [
         "05-ui"
@@ -143,6 +242,15 @@
     },
     {
       "module": "ui",
+      "name": "layoutChildren",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
       "name": "layoutRect",
       "kind": "value",
       "coveredIn": [
@@ -161,6 +269,33 @@
     },
     {
       "module": "ui",
+      "name": "pagerWindow",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "scrollBy",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "scrollClamp",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
       "name": "sliderValueAt",
       "kind": "value",
       "coveredIn": [
@@ -170,7 +305,34 @@
     },
     {
       "module": "ui",
+      "name": "stepClamp",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
       "name": "toggleApply",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "uiChanges",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "uiClipRect",
       "kind": "value",
       "coveredIn": [
         "05-ui"
@@ -189,6 +351,15 @@
     {
       "module": "ui",
       "name": "uiSystem",
+      "kind": "value",
+      "coveredIn": [
+        "05-ui"
+      ],
+      "ignored": false
+    },
+    {
+      "module": "ui",
+      "name": "uiWidgetsSystem",
       "kind": "value",
       "coveredIn": [
         "05-ui"

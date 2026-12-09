@@ -1,12 +1,12 @@
 {
  "demo": "05-ui",
- "report": "05-ui-20261207-154236.simulate.json",
+ "report": "05-ui-20261209-155218.simulate.json",
  "maxTicks": 600,
  "runsPerBot": 5,
  "pass": true,
  "unfalsifiable": [],
  "constraints": "2d9549fa076d2b86",
- "content": "b912d4a6f4246a9a",
+ "content": "f5904766a27dfc3a",
  "results": [
   {
    "metric": "clicks_mean",
@@ -43,20 +43,20 @@
  ],
  "runs": {
   "clicker": [
-   "0be307187c5eba66",
-   "0be307187c5eba66"
+   "e0cca294bd322660",
+   "e0cca294bd322660"
   ],
   "dragger": [
-   "20a236af978d023d",
-   "20a236af978d023d"
+   "b8ed3c6711e5cd13",
+   "b8ed3c6711e5cd13"
   ],
   "worldToucher": [
-   "8d5a2d1b0d5070c7",
-   "8d5a2d1b0d5070c7"
+   "f65ec3d61968892c",
+   "f65ec3d61968892c"
   ],
   "idle": [
-   "8dccd7997e4d6029",
-   "8dccd7997e4d6029"
+   "e287da93edb99821",
+   "e287da93edb99821"
   ]
  }
 }

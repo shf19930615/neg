@@ -559,3 +559,65 @@ describe('直播页面：脚手架游戏的声音（sample-game）', () => {
     }
   })
 })
+
+describe('UI 套件（05-ui）：九宫格改尺寸不重建、滚动列表被视口裁剪、拖动真的滚（真实 Chromium）', () => {
+  it('kitPill 的显示对象是同一个且 width 跟着 UiRect 变、rebuilds 不涨；列表里的行有 mask、面板没有；鼠标拖列表 → offset 变', async () => {
+    const dev = await startDevServer(resolve(ROOT, 'demos'), { logLevel: 'silent' })
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 900 } })
+      const errors: string[] = []
+      const logs: string[] = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      page.on('console', (m) => logs.push(`${m.type()}: ${m.text()}`))
+      await page.goto(demoUrl(dev.url, '05-ui'))
+      await page.waitForFunction(() => (window as unknown as { __neg?: { isReady?: boolean } }).__neg?.isReady === true, null, { timeout: 120_000 })
+      await page.waitForTimeout(400)
+      type Probe = { rebuilds: number; pillWidth: number; pillMarker: boolean; masked: number; unmasked: number; textureOk: boolean }
+      const probe = (): Promise<Probe> =>
+        page.evaluate(() => {
+          const h = window as unknown as { __neg: { renderer: { rebuilds: number; views: Map<number, { spec: { type: string }; display: { width: number; mask: unknown; __kitMarker?: boolean; texture?: { width: number } } }> } } }
+          let pillWidth = 0
+          let masked = 0
+          let unmasked = 0
+          let textureOk = false
+          for (const v of h.__neg.renderer.views.values()) {
+            if (v.display.mask !== null && v.display.mask !== undefined) masked++
+            else unmasked++
+            if (v.spec.type === 'nineSlice') {
+              v.display.__kitMarker = true
+              pillWidth = v.display.width
+              textureOk = (v.display.texture?.width ?? 0) === 24
+            }
+          }
+          return { rebuilds: h.__neg.renderer.rebuilds, pillWidth, pillMarker: [...h.__neg.renderer.views.values()].some((v) => v.display.__kitMarker === true), masked, unmasked, textureOk }
+        })
+      const a = await probe()
+      expect(a.textureOk, `九宫格用的是 24×24 的 pill9 纹理（不是品红占位）；pill ${JSON.stringify(a)}；console ${JSON.stringify(logs.slice(0, 6))}`).toBe(true)
+      await page.waitForTimeout(700) // pillUi.w 每 tick 按正弦变 → width 必然变过
+      const b = await probe()
+      expect(b.pillMarker, '九宫格视图还是同一个显示对象').toBe(true)
+      expect(b.rebuilds - a.rebuilds, '改 UiRect 尺寸不重建视图').toBe(0)
+      expect(b.pillWidth, 'width 跟着 UiRect（+ 留白）变').not.toBe(a.pillWidth)
+      expect(b.masked, '滚动列表里的行 / 标签 / 按钮都被视口裁剪').toBeGreaterThan(10)
+      expect(b.unmasked, '视口外的控件没有 mask').toBeGreaterThan(5)
+      // 鼠标拖列表：设计坐标 (400,130) 在第 1 行上；向上拖 60 px
+      const box = (await (await page.$('#game'))!.boundingBox())!
+      const k = box.width / 560
+      const scrollOf = (): Promise<number> => page.evaluate(() => Number((window as unknown as { __neg: { world: { blackboard: Map<string, unknown> } } }).__neg.world.blackboard.get('scroll')))
+      expect(await scrollOf()).toBe(0)
+      await page.mouse.move(box.x + 400 * k, box.y + 130 * k)
+      await page.mouse.down()
+      await page.mouse.move(box.x + 400 * k, box.y + 110 * k, { steps: 4 })
+      await page.mouse.move(box.x + 400 * k, box.y + 70 * k, { steps: 6 })
+      await page.mouse.up()
+      await page.waitForTimeout(200)
+      expect(await scrollOf(), '拖动真的滚了（offset ≥ 40）').toBeGreaterThanOrEqual(40)
+      expect(errors).toEqual([])
+      await page.close()
+    } finally {
+      await browser.close()
+      await dev.close()
+    }
+  })
+})

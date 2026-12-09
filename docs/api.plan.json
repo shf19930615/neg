@@ -69,12 +69,31 @@
         "SliderState",
         "sliderValueAt",
         "ToggleState",
-        "toggleApply"
+        "toggleApply",
+        "UiBox",
+        "UiBoxLayout",
+        "UiAlign",
+        "UiJustify",
+        "layoutChildren",
+        "uiClipRect",
+        "UiScroll",
+        "UiScrollData",
+        "scrollClamp",
+        "scrollBy",
+        "UI_MOVE",
+        "UiButton",
+        "UiButtonData",
+        "UI_CHANGE",
+        "UiChangeEvent",
+        "uiChanges",
+        "uiWidgetsSystem",
+        "stepClamp",
+        "pagerWindow"
       ],
       "renamed": {
         "resolveUi": "uiSystem"
       },
-      "notes": "resolveUi 拆为 uiSystem(root)（pre：布局 + 分发 + 记录）与 uiEvents(world)（游戏系统消费）；事件 ui:down/up/tap/cancel。 UiRect 没有 anchor 字段：锚点是 ax/ay（0..1 相对 root）+ ox/oy 偏移，比 anchor 枚举更一般。"
+      "notes": "resolveUi 拆为 uiSystem(root)（pre：布局 + 分发 + 记录）与 uiEvents(world)（游戏系统消费）；事件 ui:down/up/tap/cancel。 UiRect 没有 anchor 字段：锚点是 ax/ay（0..1 相对 root）+ ox/oy 偏移，比 anchor 枚举更一般。 第二批（cube-hop 编辑器 / 滚动列表拉动）：UiBox 容器布局（UiRect.parent，layoutChildren 纯排版）、UiScroll 滚动容器 + ui:move（只在涉及滚动容器的手势里发，别的手势事件序列不变）、UiButton 控件状态 + uiWidgetsSystem + ui:change、stepClamp / pagerWindow 小工具。"
     },
     "collision": {
       "exports": [
@@ -227,7 +246,7 @@
         "TextureStore",
         "TileLayerViews"
       ],
-      "notes": "计划里的视图文件 text.ts 并入 renderer.ts（PIXI.Text 视图）；tiles 用 Sprite 而非 ParticleContainer（百级瓦片差别可忽略，千级再换 —— 已记录的偏差）。 多相机合成已实现（RenderTexture 路线）。"
+      "notes": "计划里的视图文件 text.ts 并入 renderer.ts（PIXI.Text 视图）；tiles 用 Sprite 而非 ParticleContainer（百级瓦片差别可忽略，千级再换 —— 已记录的偏差）。 多相机合成已实现（RenderTexture 路线）。 VisualSpec.nineSlice（NineSlicePlane：四边不拉伸、中间拉伸；改 UiRect 尺寸原地改 width/height 不重建）、rect 吃 Visual.tint、uiClipRect 非空的屏幕空间条目用视口矩形当 mask（纯矩形 → scissor）—— 类型在 engine 的 render 模块，render-pixi 无新导出。"
     },
     "@neg/content/vite": {
       "exports": [

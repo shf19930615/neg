@@ -1,5 +1,5 @@
-import { Application, Container, Graphics, RenderTexture, Sprite, Text as PixiText, type IApplicationOptions } from 'pixi.js'
-import { BUILTIN_FONT, buildFrame, cameraSet, Collider, UiRect, type BitmapFont, type BitmapTextAlign, type CameraSet, type EntityId, type FrameItem, type FrameStats, type VisualRegistry, type VisualSpec, type World } from '@neg/engine'
+import { Application, Container, Graphics, NineSlicePlane, RenderTexture, Sprite, Text as PixiText, type IApplicationOptions } from 'pixi.js'
+import { BUILTIN_FONT, buildFrame, cameraSet, Collider, UiRect, uiClipRect, type BitmapFont, type BitmapTextAlign, type CameraSet, type EntityId, type FrameItem, type FrameStats, type VisualRegistry, type VisualSpec, type World } from '@neg/engine'
 import { BitmapTextView } from './bitmap-text'
 import { TileLayerViews, type TilePalette } from './tiles'
 import { ParticleViews } from './particles'
@@ -49,6 +49,8 @@ interface View {
   baseScaleY: number
   /** 当前显示的文字（变更时原地改 PixiText.text，不重建视图） */
   text: string
+  /** 滚动视口裁剪矩形（uiClipRect）的 key；变了才换 mask */
+  clipKey: string
   /** type = bitmapText 时的排版视图（文字变了只重排精灵） */
   bitmap?: BitmapTextView
 }
@@ -95,6 +97,8 @@ export class PixiRenderer implements Renderer {
   private tileViews!: TileLayerViews
   /** 非主相机的视口：世界层渲染进 RenderTexture，再贴到屏幕层对应视口 */
   private readonly subViews = new Map<EntityId, { sprite: Sprite; frame: Graphics; rt: RenderTexture; w: number; h: number }>()
+  /** 滚动视口的裁剪遮罩（按矩形共享；纯矩形 → Pixi 走 scissor，不用模板缓冲） */
+  private readonly masks = new Map<string, Graphics>()
   private lastStats: RenderStats = { views: 0, visible: 0, batches: 0, culled: 0, texts: 0 }
   private frameStats: FrameStats = { total: 0, visible: 0, culled: 0, world: 0, screen: 0, texts: 0 }
   get tiles(): TileLayerViews {
@@ -177,14 +181,16 @@ export class PixiRenderer implements Renderer {
       const text = item.text ?? ''
       // 精灵的画法尺寸只认 spec.w/h 与控件矩形（UiRect），不看 Collider：碰撞盒常常比美术大 / 小。
       // 曾对精灵也走 Collider 回退：带 32×32 碰撞盒、没写 w/h 的 16×16 装饰星被画成 2 倍大（三游戏适合度回归抓到）
-      const spriteW = spec.type === 'sprite' ? (spec.w ?? ui?.w) : undefined
-      const spriteH = spec.type === 'sprite' ? (spec.h ?? ui?.h) : undefined
-      const size = spec.type === 'sprite' ? { w: spriteW ?? 0, h: spriteH ?? 0, r: 0 } : sizeOf(spec, collider, ui, 16, 32, 32)
+      const margin = spec.type === 'nineSlice' ? (spec.margin ?? 0) : 0
+      const spriteW = spec.type === 'sprite' ? (spec.w ?? ui?.w) : spec.type === 'nineSlice' ? (spec.w ?? (ui ? ui.w + 2 * margin : undefined)) : undefined
+      const spriteH = spec.type === 'sprite' ? (spec.h ?? ui?.h) : spec.type === 'nineSlice' ? (spec.h ?? (ui ? ui.h + 2 * margin : undefined)) : undefined
+      const size = spec.type === 'sprite' || spec.type === 'nineSlice' ? { w: spriteW ?? 0, h: spriteH ?? 0, r: 0 } : sizeOf(spec, collider, ui, 16, 32, 32)
       // 重建键不含文字内容：文字变了只改 PixiText.text（Pixi 只在字符串真的变了时重新栅格化）。
       // 曾把 text 放进键 → HUD 文字每 tick 变一次就销毁 + 新建一个 Text（canvas 栅格化 + 纹理上传 + GC）：
       // 几百实体的游戏里 HUD 一行就吃掉一半帧预算（T3 swarm-arena / climb-peak）
       // 位图文字的颜色每帧经 tint 应用（Text.color 变化不重建）
-      const sizeKey = `${spriteW ?? size.w}x${spriteH ?? size.h}|${item.textSize}|${spec.type === 'bitmapText' ? `font:${spec.font ?? ''}` : item.textColor}`
+      // 九宫格的键不含尺寸：改 UiRect 尺寸只原地改 width/height（sync），不重建
+      const sizeKey = spec.type === 'nineSlice' ? `ns|${spec.left}|${spec.top}|${spec.right}|${spec.bottom}` : `${spriteW ?? size.w}x${spriteH ?? size.h}|${item.textSize}|${spec.type === 'bitmapText' ? `font:${spec.font ?? ''}` : item.textColor}`
       let view = this.views.get(item.id)
       if (!view) {
         view = this.makeView(item.key, spec, size, sizeKey, text, item.textSize, item.textColor)
@@ -212,12 +218,29 @@ export class PixiRenderer implements Renderer {
       view.display.rotation = item.rotation
       view.display.scale.set(item.scaleX * view.baseScaleX, item.scaleY * view.baseScaleY)
       view.display.zIndex = item.z
+      // 九宫格：尺寸按 UiRect（+ 留白）每帧对一次，中心对到 Position
+      if (view.display instanceof NineSlicePlane) this.sizeNineSlice(view.display, spec as { texture?: string }, size, item.key)
+      // 滚动视口裁剪：实体在某个 UiScroll 视口里 → 用视口矩形当 mask（矩形变了才换）
+      const clip = item.space === 'screen' ? uiClipRect(world, item.id) : null
+      const clipKey = clip ? `${clip.x}|${clip.y}|${clip.w}|${clip.h}` : ''
+      if (view.clipKey !== clipKey) {
+        view.clipKey = clipKey
+        view.display.mask = clip ? this.maskFor(clip) : null
+      }
       // 逐实体透明度 / 着色（Visual.alpha / Visual.tint）：受击闪白、无敌变色、淡出不再靠换 key 与缩放凑
       view.display.alpha = item.alpha ?? 1
-      const own = item.tint ?? (spec.type === 'sprite' ? spec.tint : spec.type === 'circle' ? spec.color : undefined)
-      // 着色对象：精灵 = 自己；圆 = 最上面那个（无描边时就是自己，有描边时是盖在描边上的填充）
-      const tinted = spec.type === 'circle' && view.display.children.length > 0 ? (view.display.children[view.display.children.length - 1] as Sprite) : view.display instanceof Sprite ? view.display : null
-      if (tinted && own !== undefined) tinted.tint = own
+      const own = item.tint ?? (spec.type === 'sprite' || spec.type === 'nineSlice' ? spec.tint : spec.type === 'circle' ? spec.color : undefined)
+      // 着色对象：精灵 / 九宫格 = 自己；圆 = 最上面那个（无描边时就是自己，有描边时是盖在描边上的填充）；矩形 = Graphics 本身（tint 与填充色相乘，白 = 不变）
+      const tinted =
+        spec.type === 'circle' && view.display.children.length > 0
+          ? (view.display.children[view.display.children.length - 1] as Sprite)
+          : view.display instanceof Sprite || view.display instanceof NineSlicePlane || (spec.type === 'rect' && view.display instanceof Graphics)
+            ? view.display
+            : null
+      if (tinted) {
+        if (spec.type === 'rect') tinted.tint = item.tint ?? 0xffffff
+        else if (own !== undefined) tinted.tint = own
+      }
     }
     this.frameStats = frame.stats
     for (const [id, view] of this.views) {
@@ -273,6 +296,14 @@ export class PixiRenderer implements Renderer {
       // 内容 / 颜色每帧同步（见 sync），换规格只需要改字段
     } else if (spec.type === 'rect' && view.spec.type === 'rect' && view.display instanceof Graphics) {
       drawRect(view.display, spec, size) // 原地重画：动态宽度的条每 tick 改 UiRect.w、按钮换按下态（有无描边都行），不必销毁 + 新建 Graphics
+    } else if (spec.type === 'nineSlice' && view.spec.type === 'nineSlice' && view.display instanceof NineSlicePlane) {
+      const p = view.display // 换主题 / 换切片：原地换纹理与四边（尺寸在 sync 里每帧对）
+      p.texture = this.textures.get(spec.texture ?? item.key)
+      p.leftWidth = spec.left
+      p.topHeight = spec.top
+      p.rightWidth = spec.right
+      p.bottomHeight = spec.bottom
+      p.tint = spec.tint ?? 0xffffff
     } else return false
     view.key = item.key
     view.spec = spec
@@ -312,6 +343,12 @@ export class PixiRenderer implements Renderer {
       baseScaleX = sprite.scale.x
       baseScaleY = sprite.scale.y
       display = sprite
+    } else if (spec.type === 'nineSlice') {
+      // 九宫格：四角不缩放、中间拉伸；baseScale 恒 1，尺寸由 width/height 决定（sync 每帧按 UiRect 对）
+      const plane = new NineSlicePlane(this.textures.get(spec.texture ?? key), spec.left, spec.top, spec.right, spec.bottom)
+      plane.tint = spec.tint ?? 0xffffff
+      this.sizeNineSlice(plane, spec, size, key)
+      display = plane
     } else if (spec.type === 'circle') {
       // 圆：共享圆形纹理的 Sprite（tint 着色、按直径缩放；描边 = 底下一个更大的同色圆）—— 几百个运动的圆进一个批次。
       // 曾每个圆一个 Graphics（各自一份几何体）：neg stress ×20（200 个球）在 SwiftShader 下掉到 30 fps，而 950 个 Sprite 精灵 60 fps（当天的帧节奏对比；门禁后来改看每帧成本）
@@ -336,13 +373,42 @@ export class PixiRenderer implements Renderer {
       drawRect(g, spec, size)
       display = g
     }
-    return { display, key, spec, sizeKey, baseScaleX, baseScaleY, text, bitmap }
+    return { display, key, spec, sizeKey, baseScaleX, baseScaleY, text, bitmap, clipKey: '' }
+  }
+
+  /** 九宫格的画法尺寸：UiRect + 2×margin（size）→ 纹理原尺寸（size 为 0）；中心对到 Position */
+  private sizeNineSlice(plane: NineSlicePlane, spec: { texture?: string }, size: { w: number; h: number }, key: string): void {
+    const tex = this.textures.get(spec.texture ?? key)
+    const w = size.w > 0 ? size.w : tex.width
+    const h = size.h > 0 ? size.h : tex.height
+    if (plane.width !== w) plane.width = w
+    if (plane.height !== h) plane.height = h
+    plane.pivot.set(w / 2, h / 2)
+  }
+
+  /** 裁剪矩形 → 共享的矩形遮罩（按矩形缓存；Pixi 识别为纯矩形 → scissor 路径，不额外 flush） */
+  private maskFor(r: { x: number; y: number; w: number; h: number }): Graphics {
+    const key = `${r.x}|${r.y}|${r.w}|${r.h}`
+    let g = this.masks.get(key)
+    if (!g) {
+      g = new Graphics()
+      g.beginFill(0xffffff)
+      g.drawRect(Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h))
+      g.endFill()
+      // 遮罩不必在场景树里（Pixi 画模板 / 算 scissor 时自己 render 它），挂上只为统一销毁；被当作 mask 的对象 Pixi 会自动 renderable = false
+      g.zIndex = -1
+      this.screenLayer.addChild(g)
+      this.masks.set(key, g)
+    }
+    return g
   }
 
   /** 纹理 / 视觉注册表在首帧之后才就位时调用：销毁全部缓存视图，下一帧按新纹理重建 */
   refresh(): void {
     for (const view of this.views.values()) view.display.destroy()
     this.views.clear()
+    for (const g of this.masks.values()) g.destroy()
+    this.masks.clear()
     this.tileViews?.reset() // 瓦片层也要重看一次有没有 tileset 贴图（相机没动时 key 不变，否则一直是纯色）
   }
 

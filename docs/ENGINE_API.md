@@ -108,13 +108,26 @@ contentRect(fit): Rect   // 内容在画布上的矩形（画布像素）
 ## ui 界面控件 ui
 
 ```ts
-interface UiRectData { interactive; ax; ay; ox; oy; w; h; disabled }   // UiRect 组件（锚点 0..1 相对 root）
-layoutRect(root, ui): Rect   hitTest(rect, x, y)   layoutUi(world, root)   // 写回 Position = 控件中心
-type UiEventType = 'down' | 'up' | 'tap' | 'cancel'   // UI_DOWN/UI_UP/UI_TAP/UI_CANCEL 事件：'ui:down' 等
-interface UiEvent { type; id; pointerId; x; y }
+interface UiRectData { interactive; ax; ay; ox; oy; w; h; disabled; parent? }   // UiRect 组件（锚点 0..1 相对 root）；parent = 容器（不给 = 根；键不写就不进哈希）
+layoutRect(root, ui): Rect   hitTest(rect, x, y)   layoutUi(world, root)   // 写回 Position = 控件中心；根按锚点，容器递归排子项（先父后子）；spawn 完可立刻调
+// 容器 = 带 UiBox 的 UiRect：UiRect.parent 指向它的实体由它排版（子项顺序 = 实体 id），自身锚点不生效；父不存在 / 不是容器 / 成环 → 子项退回扁平
+type UiAlign = 'start' | 'center' | 'end' | 'stretch'   type UiJustify = 'start' | 'center' | 'end' | 'between' | 'around'
+interface UiBoxLayout { dir: 'row' | 'col'; gap; padX; padY; align: UiAlign; justify: UiJustify; lineGap?; wrap? }   // UiBox 组件；wrap = 主轴放不下就换行（网格）
+layoutChildren(box, items: {w,h}[], opts, mainLimit?): Rect[]   // 纯排版：内容区 = box − padding；align 作用在交叉轴（单行相对容器，stretch 写回尺寸），justify 作用在每行主轴
+// 滚动容器 = UiBox + UiScroll：子项沿主轴无界排、整体上移 offset；contentH 按子项自动算；uiClipRect(world, id) = 实体所在视口（dispatchUi 不命中滚出去的控件，渲染层用它裁剪）
+interface UiScrollData { contentH; offset; threshold }   // UiScroll 组件（threshold = 判定拖动的位移）
+scrollClamp(offset, contentH, viewH): number   scrollBy(scroll, dy, viewH): number   // 钳进 [0, max(0, contentH − viewH)]；手指向下拖 = offset 减少
+type UiEventType = 'down' | 'up' | 'tap' | 'cancel' | 'move'   // UI_DOWN/UI_UP/UI_TAP/UI_CANCEL/UI_MOVE 事件：'ui:down' 等
+interface UiEvent { type; id; pointerId; x; y; dx?; dy?; x0?; y0? }   // dx/dy（相对上一 move，接管后第一个相对按下点）与 x0/y0 只有 move 带
 dispatchUi(world): UiEvent[]   // 逆 z 命中 → 捕获（pointer.blockedBy = 控件 id）直到抬起；滑出 → cancel
-uiSystem(root): System   // pre：布局 + 分发；事件写入 uiEvents(world)（blackboard 私有键 UI_EVENTS_KEY）
+// 滚动：按下点在 UiScroll 视口里的手势，移动超过 threshold = 拖动 → 目标是子控件就先给它 cancel、捕获转给容器（发 down），之后每次移动发 move；抬起时拖过 = cancel
+// 没有滚动容器的手势与以前完全一致（不发 move）
+uiSystem(root): System   // pre：布局 + 分发 + move → offset（滚了就再布局）；事件写入 uiEvents(world)（blackboard 私有键 UI_EVENTS_KEY）
 buttonApply(state, 'down'|'up'|'cancel', disabled?): clicked   sliderValueAt(state, rect, x): number   toggleApply(state): checked
+interface UiButtonData { group?; toggle?; value?; selected; pressed }   // UiButton 组件：group = 单选组（互斥）；toggle = 点一下翻转；都不给 = 普通动作按钮
+uiWidgetsSystem(): System   // pre，放 uiSystem 之后：pressed 跟 down/up；tap → selected（单选 / 开关）并发 UI_CHANGE（'ui:change'）；uiChanges(world) 读本 tick 的
+interface UiChangeEvent { type: 'change'; id; pointerId; group?; value? }
+stepClamp(value, dir: 1|-1, min, max, step): number   pagerWindow(total, perPage, page): { page; pages; start; count }
 ```
 
 ## spatial 空间索引 spatial
@@ -442,7 +455,10 @@ KEY_AXES  KEY_BUTTONS  silentAudio
 
 ```ts
 type VisualSpec = { type:'circle'; color; radius?; stroke?; strokeWidth? } | { type:'rect'; color; w?; h?; stroke?; strokeWidth? } | { type:'sprite'; texture?; w?; h?; tint? }
+                  | { type:'nineSlice'; texture?; w?; h?; left; top; right; bottom; margin?; tint? }   // 九宫格（NineSlicePlane）：四边不拉伸、中间拉伸；尺寸 = spec.w/h → UiRect + 2×margin → 纹理原尺寸；改 UiRect 尺寸原地改 width/height，不重建
                   // 尺寸：rect = spec.w/h → UiRect → Collider → 默认；sprite = spec.w/h → UiRect → 纹理原尺寸（不看 Collider）；最终 × Visual.scale。文字内容变化只改 Text.text，不重建视图
+// Visual.tint：sprite / circle / nineSlice = 自己；rect = Graphics（与填充色相乘，不给 = 白）。
+// uiClipRect(world, id) 非空的屏幕空间条目用视口矩形当 mask（纯矩形 → Pixi 走 scissor，不多 flush）；滚动列表靠它裁剪
                   | { type:'text'; font?; color?; size?; w?; h?; anchor? }   // 内容 / 字号 / 颜色来自 Text 组件；anchor 0.5 居中（默认）、0 左上（HUD）
 // rect 的尺寸优先级：spec.w/h → UiRect.w/h（控件按布局尺寸画）→ Collider → 32×32 默认
 type VisualRegistry = Record<string, VisualSpec>

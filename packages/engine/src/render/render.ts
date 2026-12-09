@@ -22,12 +22,18 @@ export const Text = defineBuiltin<TextData>('Text', (i) => ({ text: '', size: 12
 
 /**
  * 视觉规格（纯数据；表现层按它建视图）。尺寸优先级 —— rect：spec.w/h → UiRect（控件按布局画）→ Collider（调试画碰撞盒）→ 默认；
- * sprite：spec.w/h → UiRect → **纹理原尺寸**（不看 Collider：碰撞盒常常比美术大 / 小）；没写 w/h 的精灵 = 纹理尺寸 × Visual.scale
+ * sprite：spec.w/h → UiRect → **纹理原尺寸**（不看 Collider：碰撞盒常常比美术大 / 小）；没写 w/h 的精灵 = 纹理尺寸 × Visual.scale；
+ * nineSlice：spec.w/h → UiRect + 2×margin → 纹理原尺寸（改 UiRect 尺寸原地改 width/height，不重建视图）
  */
 export type VisualSpec =
   | { type: 'circle'; color: number; radius?: number; stroke?: number; strokeWidth?: number }
   | { type: 'rect'; color: number; w?: number; h?: number; stroke?: number; strokeWidth?: number }
   | { type: 'sprite'; texture?: string; w?: number; h?: number; tint?: number }
+  /**
+   * 九宫格：四角固定、中间拉伸的一张图（按钮 / 面板用任何尺寸）。left/top/right/bottom = 四边不拉伸的像素数（纹理像素）；
+   * margin = 图里逻辑矩形四周的留白（投影 / 描边），画法尺寸 = UiRect + 2×margin。
+   */
+  | { type: 'nineSlice'; texture?: string; w?: number; h?: number; left: number; top: number; right: number; bottom: number; margin?: number; tint?: number }
   /** 文本视图：内容 / 字号 / 颜色来自 Text 组件；anchor 0.5 = 居中（默认），0 = 左上对齐（HUD） */
   | { type: 'text'; font?: string; color?: number; size?: number; w?: number; h?: number; anchor?: number }
   /**

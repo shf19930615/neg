@@ -1,3 +1,9 @@
-view: { w: 400, h: 300 }
+view: { w: 560, h: 300 }
 slider: { min: 0, max: 100, value: 40 }
 dot: { speed: 100 }
+# 右侧的 UI 套件：页签文字 / 步进器范围 / 滚动列表行数与拖动阈值 / 九宫格按钮基准尺寸
+kit:
+  tabs: [A, B, C]
+  step: { min: 0, max: 10, step: 1, value: 3 }
+  list: { rows: 6, rowH: 40, threshold: 8 }
+  pill: { w: 120, h: 40 }
