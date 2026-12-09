@@ -395,7 +395,10 @@ export class PixiRenderer implements Renderer {
       g.beginFill(0xffffff)
       g.drawRect(Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h))
       g.endFill()
-      // 遮罩不必在场景树里（Pixi 画模板 / 算 scissor 时自己 render 它），挂上只为统一销毁；被当作 mask 的对象 Pixi 会自动 renderable = false
+      // 挂在屏幕层里让变换跟着更新，但永远不可见：Pixi 只在它被当作 mask 期间把 renderable 关掉 ——
+      // 用它的视图全部销毁后引用计数归零，Pixi 会把 renderable 翻回 true，一个白色矩形就留在画面上盖住世界
+      // （cube-hop：从我的关卡列表回到游戏，整块列表视口变成白布）。stencil / scissor 两条路径都不看 visible，照常生效
+      g.visible = false
       g.zIndex = -1
       this.screenLayer.addChild(g)
       this.masks.set(key, g)
@@ -492,6 +495,8 @@ export class PixiRenderer implements Renderer {
   destroy(): void {
     for (const view of this.views.values()) view.display.destroy()
     this.views.clear()
+    for (const g of this.masks.values()) g.destroy()
+    this.masks.clear()
     this.tileViews.destroy()
     this.particles.destroy()
     for (const v of this.subViews.values()) {

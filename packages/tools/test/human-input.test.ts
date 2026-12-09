@@ -613,6 +613,24 @@ describe('UI 套件（05-ui）：九宫格改尺寸不重建、滚动列表被�
       await page.mouse.up()
       await page.waitForTimeout(200)
       expect(await scrollOf(), '拖动真的滚了（offset ≥ 40）').toBeGreaterThanOrEqual(40)
+      // 用遮罩的视图全部销毁后（相当于离开列表页）：裁剪遮罩不能变成一块白布留在画面上
+      // （Pixi 在引用计数归零时把 mask 的 renderable 翻回 true；cube-hop 从列表回到关卡就被整块列表视口大小的白矩形盖住）
+      await page.evaluate(() => {
+        const h = window as unknown as { __neg: { world: { query: (a: unknown, fn: (id: number, t: { value: string }) => void) => void; despawn: (id: number) => void } } }
+        const ids: number[] = []
+        h.__neg.world.query({ name: 'Tag' }, (id, t) => {
+          if (t.value === 'kitRow' || t.value === 'kitScroll') ids.push(id)
+        })
+        for (const id of ids) h.__neg.world.despawn(id)
+      })
+      await page.waitForTimeout(500)
+      const strayMasks = await page.evaluate(() => {
+        const h = window as unknown as { __neg: { renderer: { app: { stage: { children: Array<{ children: Array<{ zIndex: number; visible: boolean; constructor: { name: string } }> }> } } } } }
+        let n = 0
+        for (const layer of h.__neg.renderer.app.stage.children) for (const c of layer.children) if (c.zIndex < 0 && c.visible && c.constructor.name.startsWith('_Graphics')) n++
+        return n
+      })
+      expect(strayMasks, '遮罩 Graphics 永远不可见（visible = false），用它的视图没了也不会画成白块').toBe(0)
       expect(errors).toEqual([])
       await page.close()
     } finally {

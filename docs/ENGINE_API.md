@@ -459,6 +459,7 @@ type VisualSpec = { type:'circle'; color; radius?; stroke?; strokeWidth? } | { t
                   // 尺寸：rect = spec.w/h → UiRect → Collider → 默认；sprite = spec.w/h → UiRect → 纹理原尺寸（不看 Collider）；最终 × Visual.scale。文字内容变化只改 Text.text，不重建视图
 // Visual.tint：sprite / circle / nineSlice = 自己；rect = Graphics（与填充色相乘，不给 = 白）。
 // uiClipRect(world, id) 非空的屏幕空间条目用视口矩形当 mask（纯矩形 → Pixi 走 scissor，不多 flush）；滚动列表靠它裁剪
+// 遮罩 Graphics 挂在屏幕层但 visible = false：Pixi 在引用计数归零（用它的视图都销毁）时会把 renderable 翻回 true，不藏起来就是一块白布
                   | { type:'text'; font?; color?; size?; w?; h?; anchor? }   // 内容 / 字号 / 颜色来自 Text 组件；anchor 0.5 居中（默认）、0 左上（HUD）
 // rect 的尺寸优先级：spec.w/h → UiRect.w/h（控件按布局尺寸画）→ Collider → 32×32 默认
 type VisualRegistry = Record<string, VisualSpec>
