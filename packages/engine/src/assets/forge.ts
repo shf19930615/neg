@@ -575,15 +575,18 @@ export function diffManifests(previous: ForgeManifest | null, next: ForgeManifes
 }
 
 /** 清单 ↔ 文件哈希核对（纯数据：调用方负责读文件算哈希）；缺失 / 不一致都列出 */
-export function checkForgeManifest(manifest: ForgeManifest, files: ReadonlyArray<{ key: string; hash: string; bytes: number }>): string[] {
+/** files 的条目带 file（文件名）时按文件名对账；图片与音效是两个命名空间，同一个 key 可以既是 coin.png 又是 coin.wav（只按 key 会串台） */
+export function checkForgeManifest(manifest: ForgeManifest, files: ReadonlyArray<{ key: string; file?: string; hash: string; bytes: number }>): string[] {
   const issues: string[] = []
+  const entries = [...manifest.images, ...manifest.audio]
+  const byFile = new Map(files.filter((f) => f.file !== undefined).map((f) => [f.file as string, f]))
   const byKey = new Map(files.map((f) => [f.key, f]))
-  for (const e of [...manifest.images, ...manifest.audio]) {
-    const f = byKey.get(e.key)
+  for (const e of entries) {
+    const f = byFile.get(e.file) ?? byKey.get(e.key)
     if (!f) issues.push(`${e.key}: 文件缺失或未读取（${e.file}）`)
     else if (f.hash !== e.hash) issues.push(`${e.key}: 文件哈希 ${f.hash} ≠ 清单 ${e.hash}（文件被改过或没重新 gen）`)
     else if (f.bytes !== e.bytes) issues.push(`${e.key}: 文件 ${f.bytes} B ≠ 清单 ${e.bytes} B`)
   }
-  for (const f of files) if (![...manifest.images, ...manifest.audio].some((e) => e.key === f.key)) issues.push(`${f.key}: 文件存在但清单里没有（重新 gen 或删掉）`)
+  for (const f of files) if (!entries.some((e) => (f.file !== undefined ? e.file === f.file : e.key === f.key))) issues.push(`${f.key}: 文件存在但清单里没有（重新 gen 或删掉）`)
   return issues
 }

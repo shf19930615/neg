@@ -428,6 +428,12 @@ describe('runForge', () => {
     expect(checkForgeManifest(a.manifest, [{ key: 'hero', hash: 'deadbeef', bytes: 1 }])).toEqual(['hero: 文件哈希 deadbeef ≠ 清单 ' + a.images[0]!.hash + '（文件被改过或没重新 gen）', 'tiles: 文件缺失或未读取（tiles.png）', 'bg: 文件缺失或未读取（bg.png）', 'jump: 文件缺失或未读取（jump.wav）', 'theme: 文件缺失或未读取（theme.wav）'])
     expect(checkForgeManifest(a.manifest, [{ key: 'hero', hash: a.images[0]!.hash, bytes: 1 }])).toEqual(['hero: 文件 1 B ≠ 清单 ' + a.images[0]!.png.length + ' B', 'tiles: 文件缺失或未读取（tiles.png）', 'bg: 文件缺失或未读取（bg.png）', 'jump: 文件缺失或未读取（jump.wav）', 'theme: 文件缺失或未读取（theme.wav）'])
     expect(checkForgeManifest(a.manifest, [...files, { key: 'zzz', hash: 'x', bytes: 0 }])).toEqual(['zzz: 文件存在但清单里没有（重新 gen 或删掉）'])
+    // 带文件名的条目按文件名对账：同一个 key 既是图片又是音效（cube-hop 的 coin.png / coin.wav）不再串台
+    expect(checkForgeManifest(a.manifest, files.map((f, i) => ({ ...f, file: [...a.images.map((x) => x.file), ...a.audio.map((x) => x.file)][i]! })))).toEqual([])
+    const dup = { ...a.manifest, audio: a.manifest.audio.map((x, i) => (i === 0 ? { ...x, key: a.images[0]!.key } : x)) }
+    expect(checkForgeManifest(dup, [{ key: a.images[0]!.key, file: a.images[0]!.file, hash: a.images[0]!.hash, bytes: a.images[0]!.png.length }, ...a.audio.map((x, i) => ({ key: (i === 0 ? a.images[0]!.key : x.key), file: x.file, hash: x.hash, bytes: x.wav.length }))])).toEqual([a.images[1]!.key + ': 文件缺失或未读取（' + a.images[1]!.file + '）', a.images[2]!.key + ': 文件缺失或未读取（' + a.images[2]!.file + '）'])
+    // 不带文件名（旧调用方）：退回按 key —— 两个同名条目拿同一个文件对账，第二个报哈希不符（仍能发现问题）
+    expect(checkForgeManifest({ ...dup, images: dup.images.slice(0, 1) }, [{ key: a.images[0]!.key, hash: a.images[0]!.hash, bytes: a.images[0]!.png.length }])).toEqual([a.images[0]!.key + ': 文件哈希 ' + a.images[0]!.hash + ' ≠ 清单 ' + a.audio[0]!.hash + '（文件被改过或没重新 gen）', a.audio[1]!.key + ': 文件缺失或未读取（' + a.audio[1]!.file + '）'])
     const changed = runForge({ ...spec, seed: 8 })
     expect(diffManifests(a.manifest, changed.manifest)).toEqual({ added: [], changed: ['image:tiles', 'audio:theme'], removed: [], unchanged: ['image:hero', 'image:bg', 'audio:jump'] })
     expect(diffManifests(null, a.manifest)).toMatchObject({ added: expect.arrayContaining(['image:hero', 'audio:theme']), unchanged: [] })

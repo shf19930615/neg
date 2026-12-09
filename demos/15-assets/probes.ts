@@ -197,7 +197,12 @@ export const probes: Probe<S>[] = [
       const sheet = contactSheet(frames, { scale: 8, cols: 6 })
       t.eq([sheet.w, sheet.h], [777, 142], '6 格 × (128 + 1) + 3 宽；(128 + 10 + 1) + 3 高')
       t.eq(getPixel(sheet, 2 + 9 * 8, 2 + 6 * 8), getPixel(frames[0]!, 9, 6), '第 0 帧 (9,6) 放大 8× 后的像素相等')
-      t.truthy(throws(() => contactSheet(frames, { scale: 20 })), '超 1100px 抛错')
+      // 放大到放不下：先降放大倍数（20 → 11 仍 ≤ 1100）；倍数 1 还放不下（整张 UI 卡）就按比例最近邻缩小 —— 不再抛错
+      const big = contactSheet(frames, { scale: 20 })
+      t.eq([big.w, big.h], [1048, 441], 'scale 20 放不下 → 自动降到 13 倍（默认 5 列 2 行）：5 × (208 + 1) + 3 宽，2 × (208 + 11) + 3 高')
+      const huge = contactSheet([createPixels(1000, 1600)], { scale: 1 })
+      t.eq([huge.w, huge.h], [683, 1100], '1000×1600 的面板 1 倍也放不下 → 按比例缩到 683×1100（≤ 1100），不抛错')
+      t.truthy(throws(() => contactSheet([])), '没有图片 → 抛错')
     },
   }),
   defineProbe({
